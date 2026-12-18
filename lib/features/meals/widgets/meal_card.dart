@@ -111,7 +111,9 @@ class MealCard extends StatelessWidget {
                     runSpacing: 6,
                     children: [
                       Text(
-                        formatRupiah((meal.price * servings).round()),
+                        meal.source == MealSource.cook
+                            ? 'Estimasi bahan ${formatRupiah((meal.price * servings).round())}'
+                            : formatRupiah((meal.price * servings).round()),
                         style: TextStyle(
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.w800,

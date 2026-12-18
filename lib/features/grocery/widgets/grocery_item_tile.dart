@@ -160,12 +160,6 @@ class GroceryItemTile extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            Text(
-                              'Pasar Tradisional',
-                              style: textTheme.labelSmall?.copyWith(
-                                color: colorScheme.outline,
-                              ),
-                            ),
                           ],
                         ),
                         const SizedBox(height: 4),
@@ -185,7 +179,7 @@ class GroceryItemTile extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          isChecked ? 'Selesai' : 'Tersedia',
+                          isChecked ? 'Selesai' : 'Belum dibeli',
                           style: textTheme.labelSmall?.copyWith(
                             color: isChecked
                                 ? colorScheme.primary

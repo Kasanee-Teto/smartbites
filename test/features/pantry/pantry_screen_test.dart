@@ -92,9 +92,14 @@ void main() {
       expect(proteinPosition < sayuranPosition, isTrue);
 
       // Verify all items are rendered
-      expect(find.text('Telur Ayam'), findsOneWidget);
-      expect(find.text('Bayam'), findsOneWidget);
       expect(find.text('Bawang Merah'), findsOneWidget);
+      expect(find.text('Telur Ayam'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Bayam'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Bayam'), findsOneWidget);
     });
 
     testWidgets('stepper updates item quantity on screen', (tester) async {
@@ -148,5 +153,54 @@ void main() {
       final element = widget.createElement();
       expect(element, isNotNull);
     });
+
+    testWidgets(
+      'SHOP-06: filters expired items and allows deleting expired item',
+      (tester) async {
+        String? deletedId;
+        final now = DateTime.now();
+        final items = [
+          PantryItem(
+            id: 'p1',
+            name: 'Telur Ayam',
+            category: 'Protein',
+            quantity: 6,
+            minQuantity: 2,
+            unit: 'butir',
+            expiryDate: now.add(const Duration(days: 7)),
+          ),
+          PantryItem(
+            id: 'p2',
+            name: 'Bayam',
+            category: 'Sayuran',
+            quantity: 1,
+            minQuantity: 1,
+            unit: 'ikat',
+            expiryDate: now.subtract(const Duration(days: 1)),
+          ),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: PantryScreen(
+                items: items,
+                onDeleteItem: (id) => deletedId = id,
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Kedaluwarsa (1)'));
+        await tester.pump();
+
+        expect(find.text('Bayam'), findsOneWidget);
+        expect(find.text('Telur Ayam'), findsNothing);
+
+        await tester.tap(find.text('Hapus dari Pantry'));
+        await tester.pump();
+        expect(deletedId, 'p2');
+      },
+    );
   });
 }

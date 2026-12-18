@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:budget_bites/core/constants/app_routes.dart';
+import 'package:budget_bites/core/services/local_storage.dart';
 import 'package:budget_bites/core/theme/app_colors.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
@@ -11,6 +12,7 @@ import 'package:budget_bites/core/widgets/app_bar.dart';
 import 'package:budget_bites/features/achievements/logic/badge_rules.dart';
 import 'package:budget_bites/features/achievements/models/achievement.dart';
 import 'package:budget_bites/features/achievements/screens/achievements_screen.dart';
+import 'package:budget_bites/features/achievements/widgets/badge_tile.dart';
 import 'package:budget_bites/features/food_waste/models/waste_record.dart';
 import 'package:budget_bites/features/food_waste/screens/food_waste_screen.dart';
 import 'package:budget_bites/features/grocery/models/grocery_item.dart';
@@ -83,6 +85,8 @@ class _MainNavigationState extends State<MainNavigation> {
   late List<WasteRecord> _wasteRecords;
   late List<DailyLog> _dailyLogs;
   late List<Achievement> _achievements;
+  bool _allGroceriesMovedToPantry = false;
+  late Set<String> _celebratedBadgeIds;
 
   static const List<String> _titles = [
     'Beranda',
@@ -161,7 +165,51 @@ class _MainNavigationState extends State<MainNavigation> {
     _wasteRecords = List<WasteRecord>.from(mockWasteRecords);
     _dailyLogs = List<DailyLog>.from(mockDailyLogs);
     _achievements = List<Achievement>.from(mockAchievements);
+    _allGroceriesMovedToPantry = false;
+    _celebratedBadgeIds = _evaluateBadges(calendarDay(DateTime.now()))
+        .where((b) => b.isUnlocked)
+        .map((b) => b.id)
+        .toSet();
     _stopDrinkSnoozeListener = listenForDrinkSnooze(_snoozeDrinkReminder);
+    unawaited(_restorePersistedState());
+  }
+
+  Future<void> _restorePersistedState() async {
+    final saved = await LocalStorage.load();
+    if (!mounted || saved == null) return;
+    final previousDarkMode = _profile.darkMode;
+    setState(() {
+      _profile = saved.profile;
+      _plan = List<PlannedMeal>.from(saved.plan);
+      _grocery = List<GroceryItem>.from(saved.grocery);
+      _pantry = List<PantryItem>.from(saved.pantry);
+      _waterRecords = List<WaterRecord>.from(saved.waterRecords);
+      _wasteRecords = List<WasteRecord>.from(saved.wasteRecords);
+      _dailyLogs = List<DailyLog>.from(saved.dailyLogs);
+      _allGroceriesMovedToPantry = saved.allGroceriesMovedToPantry;
+      _celebratedBadgeIds = Set<String>.from(saved.celebratedBadgeIds);
+    });
+    if (saved.profile.darkMode != previousDarkMode) {
+      widget.onThemeModeChanged?.call(
+        saved.profile.darkMode ? ThemeMode.dark : ThemeMode.light,
+      );
+    }
+  }
+
+  Future<void> _persistState() {
+    return LocalStorage.save(
+      PersistedAppState(
+        profile: _profile,
+        plan: _plan,
+        grocery: _grocery,
+        pantry: _pantry,
+        waterRecords: _waterRecords,
+        wasteRecords: _wasteRecords,
+        dailyLogs: _dailyLogs,
+        allGroceriesMovedToPantry: _allGroceriesMovedToPantry,
+        celebratedBadgeIds: _celebratedBadgeIds,
+      ),
+    );
   }
 
   @override
@@ -417,12 +465,18 @@ class _MainNavigationState extends State<MainNavigation> {
       _wasteRecords = List<WasteRecord>.from(mockWasteRecords);
       _dailyLogs = List<DailyLog>.from(mockDailyLogs);
       _achievements = List<Achievement>.from(mockAchievements);
+      _allGroceriesMovedToPantry = false;
+      _celebratedBadgeIds = _evaluateBadges(calendarDay(DateTime.now()))
+          .where((b) => b.isUnlocked)
+          .map((b) => b.id)
+          .toSet();
     });
     if (previousDarkMode != mockUserProfile.darkMode) {
       widget.onThemeModeChanged?.call(
         mockUserProfile.darkMode ? ThemeMode.dark : ThemeMode.light,
       );
     }
+    unawaited(LocalStorage.clear());
   }
 
   List<List<String>> _currentWeekPlan(DateTime today) {
@@ -436,21 +490,67 @@ class _MainNavigationState extends State<MainNavigation> {
     ];
   }
 
-  void _openAchievements() {
-    final today = calendarDay(DateTime.now());
-    final achievements = BadgeRules.evaluate(
+  int _weeklyPlanCost(DateTime today) {
+    final monday = mondayOf(today);
+    final weekEntries = _plan.where(
+      (e) =>
+          !e.scheduledAt.isBefore(monday) &&
+          e.scheduledAt.isBefore(calendarDay(monday, 7)),
+    );
+    return weeklyTotal(weekEntries, _meals);
+  }
+
+  List<int> _dailyPlanCosts(DateTime today) {
+    final monday = mondayOf(today);
+    return [
+      for (var day = 0; day < 7; day++)
+        weeklyTotal(mealsOnDay(_plan, calendarDay(monday, day)), _meals),
+    ];
+  }
+
+  List<Achievement> _evaluateBadges(DateTime today) {
+    final streakStatus = evaluateStreak(_dailyLogs, today);
+    return BadgeRules.evaluate(
       logs: _dailyLogs,
       waterTargetMl: _profile.waterTargetMl,
       weekPlan: _currentWeekPlan(today),
       meals: _meals,
       weeklyBudget: _profile.weeklyBudget,
       grocery: _grocery,
+      planTotal: _weeklyPlanCost(today),
+      allGroceriesMovedToPantry: _allGroceriesMovedToPantry,
+      currentStreak: streakStatus.streak,
     );
+  }
+
+  void _checkNewlyUnlockedBadges() {
+    final evaluated = _evaluateBadges(calendarDay(DateTime.now()));
+    final newlyUnlocked = evaluated
+        .where((b) => b.isUnlocked && !_celebratedBadgeIds.contains(b.id))
+        .toList();
+    if (newlyUnlocked.isEmpty) return;
+    _celebratedBadgeIds.addAll(newlyUnlocked.map((b) => b.id));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        showBadgeCelebrationDialog(
+          context,
+          newlyUnlocked,
+          onViewAchievements: _openAchievements,
+        ),
+      );
+    });
+  }
+
+  void _openAchievements() {
+    final today = calendarDay(DateTime.now());
+    final achievements = _evaluateBadges(today);
+    final streakStatus = evaluateStreak(_dailyLogs, today);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (navContext) => AchievementsScreen(
           achievements: achievements,
-          currentStreak: calculateStreak(_dailyLogs, today),
+          currentStreak: streakStatus.streak,
           onBack: () => Navigator.of(navContext).pop(),
         ),
       ),
@@ -496,6 +596,8 @@ class _MainNavigationState extends State<MainNavigation> {
   void _applyWithUndo(String message, VoidCallback apply, VoidCallback revert) {
     apply();
     if (!mounted) return;
+    _checkNewlyUnlockedBadges();
+    unawaited(_persistState());
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -508,6 +610,7 @@ class _MainNavigationState extends State<MainNavigation> {
             onPressed: () {
               if (mounted) {
                 revert();
+                unawaited(_persistState());
               }
             },
           ),
@@ -530,7 +633,12 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
-  void _addDrink(DrinkCategory category, int amount, {String? message}) {
+  void _addDrink(
+    DrinkCategory category,
+    int amount, {
+    String? message,
+    String? customLabel,
+  }) {
     if (amount <= 0) return;
     final now = DateTime.now();
     final drink = WaterRecord(
@@ -538,11 +646,12 @@ class _MainNavigationState extends State<MainNavigation> {
       amountMl: amount,
       time: now,
       category: category,
+      customLabel: customLabel,
     );
     _changeDrink(
       previous: null,
       next: drink,
-      message: message ?? '${category.label} $amount ml dicatat',
+      message: message ?? '${drink.displayLabel} $amount ml dicatat',
     );
   }
 
@@ -861,6 +970,45 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
+  void _updatePantryItem(PantryItem updated, {VoidCallback? onAfterChange}) {
+    final index = _pantry.indexWhere((item) => item.id == updated.id);
+    if (index < 0) return;
+    final previous = _pantry[index];
+    _applyWithUndo(
+      'Stok ${updated.name} diperbarui',
+      () {
+        setState(() => _pantry[index] = updated);
+        onAfterChange?.call();
+      },
+      () {
+        setState(() {
+          final currentIndex = _pantry.indexWhere((p) => p.id == previous.id);
+          if (currentIndex != -1) {
+            _pantry[currentIndex] = previous;
+          }
+        });
+        onAfterChange?.call();
+      },
+    );
+  }
+
+  void _deletePantryItem(String id, {VoidCallback? onAfterChange}) {
+    final index = _pantry.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    final removed = _pantry[index];
+    _applyWithUndo(
+      '${removed.name} dihapus dari Pantry',
+      () {
+        setState(() => _pantry.removeAt(index));
+        onAfterChange?.call();
+      },
+      () {
+        setState(() => _pantry.insert(index.clamp(0, _pantry.length), removed));
+        onAfterChange?.call();
+      },
+    );
+  }
+
   void _openPantry() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -870,14 +1018,18 @@ class _MainNavigationState extends State<MainNavigation> {
           body: StatefulBuilder(
             builder: (context, refresh) => PantryScreen(
               items: _pantry,
-              onUpdateItem: (updated) {
-                final index = _pantry.indexWhere(
-                  (item) => item.id == updated.id,
-                );
-                if (index < 0) return;
-                setState(() => _pantry[index] = updated);
-                refresh(() {});
-              },
+              onUpdateItem: (updated) => _updatePantryItem(
+                updated,
+                onAfterChange: () {
+                  if (context.mounted) refresh(() {});
+                },
+              ),
+              onDeleteItem: (id) => _deletePantryItem(
+                id,
+                onAfterChange: () {
+                  if (context.mounted) refresh(() {});
+                },
+              ),
             ),
           ),
         ),
@@ -914,13 +1066,7 @@ class _MainNavigationState extends State<MainNavigation> {
     final todayWater = plainWaterMl(drinksOn(_waterRecords, today));
 
     // Derive weekly plan cost dynamically from single source of truth (_plan & _meals) (FR-04, FR-13)
-    final monday = mondayOf(today);
-    final weekEntries = _plan.where(
-      (e) =>
-          !e.scheduledAt.isBefore(monday) &&
-          e.scheduledAt.isBefore(calendarDay(monday, 7)),
-    );
-    final weeklyPlanCost = weeklyTotal(weekEntries, _meals);
+    final weeklyPlanCost = _weeklyPlanCost(today);
 
     final mealMap = {for (final meal in _meals) meal.id: meal};
     final todayEntries = mealsOnDay(
@@ -963,6 +1109,7 @@ class _MainNavigationState extends State<MainNavigation> {
             builder: (navContext) => InsightScreen(
               currentSpent: weeklyPlanCost,
               weeklyBudget: _profile.weeklyBudget,
+              dailySpent: _dailyPlanCosts(today),
               onBack: () => Navigator.of(navContext).pop(),
             ),
           ),
@@ -1037,8 +1184,11 @@ class _MainNavigationState extends State<MainNavigation> {
         onClearChecked: () {
           final prevGrocery = List<GroceryItem>.from(_grocery);
           final prevPantry = List<PantryItem>.from(_pantry);
+          final prevMovedAll = _allGroceriesMovedToPantry;
           final checked = _grocery.where((g) => g.isChecked).toList();
           if (checked.isEmpty) return;
+          final movedAllNow =
+              prevGrocery.isNotEmpty && checked.length == prevGrocery.length;
           final now = DateTime.now();
           _applyWithUndo(
             '${checked.length} item dipindahkan ke Pantry',
@@ -1058,6 +1208,9 @@ class _MainNavigationState extends State<MainNavigation> {
                   ),
                 ),
               );
+              if (movedAllNow) {
+                _allGroceriesMovedToPantry = true;
+              }
             }),
             () => setState(() {
               _grocery
@@ -1066,16 +1219,14 @@ class _MainNavigationState extends State<MainNavigation> {
               _pantry
                 ..clear()
                 ..addAll(prevPantry);
+              _allGroceriesMovedToPantry = prevMovedAll;
             }),
           );
         },
         pantryView: PantryScreen(
           items: _pantry,
-          onUpdateItem: (updated) {
-            final index = _pantry.indexWhere((p) => p.id == updated.id);
-            if (index == -1) return;
-            setState(() => _pantry[index] = updated);
-          },
+          onUpdateItem: _updatePantryItem,
+          onDeleteItem: _deletePantryItem,
         ),
       ),
       _buildAirWaste(
@@ -1083,6 +1234,8 @@ class _MainNavigationState extends State<MainNavigation> {
           dailyTargetMl: _profile.waterTargetMl,
           records: _waterRecords,
           onAddDrink: _addDrink,
+          onAddCustomDrink: (category, amount, customLabel) =>
+              _addDrink(category, amount, customLabel: customLabel),
           onEditDrink: _editDrink,
           onDeleteRecord: _deleteDrink,
           reminder: _drinkReminder,
@@ -1114,7 +1267,7 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     final today = calendarDay(DateTime.now());
-    final currentStreak = calculateStreak(_dailyLogs, today);
+    final currentStreak = evaluateStreak(_dailyLogs, today).streak;
     final screens = _buildScreens();
     final extraTextHeight = MediaQuery.textScalerOf(context).scale(28) - 28;
     final appBarHeight = 64 + (extraTextHeight > 0 ? extraTextHeight : 0.0);
@@ -1135,6 +1288,7 @@ class _MainNavigationState extends State<MainNavigation> {
                   subtitle: _titles[_selectedIndex],
                   streakDays: currentStreak,
                   avatarAsset: _profile.avatarAsset,
+                  onStreakTap: _openAchievements,
                   onProfileTap: () => _openTab(AppRoutes.profile),
                 ),
           body: SafeArea(

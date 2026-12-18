@@ -5,6 +5,9 @@ import 'package:budget_bites/features/insights/models/daily_log.dart';
 /// Representasi kemajuan menuju badge pencapaian streak berikutnya.
 typedef StreakProgress = ({int target, int progress});
 
+/// Hasil evaluasi streak dengan dukungan masa tenggang 1 hari (FR-40).
+typedef StreakStatus = ({int streak, bool graceUsed, bool isBroken});
+
 /// Menentukan apakah [DailyLog] memiliki setidaknya satu aktivitas yang tercatat
 /// (asupan air minum > 0, menu makan selesai disantap, makanan terbuang, atau nihil sampah).
 bool hasActivity(DailyLog log) {
@@ -14,61 +17,79 @@ bool hasActivity(DailyLog log) {
       log.noWasteMarked;
 }
 
-/// Menghitung jumlah hari beruntun (streak) aktivitas pengguna.
-///
-/// Aturan perhitungan:
-/// - Menggunakan perbandingan tanggal saja (tahun, bulan, tanggal).
-/// - Mengabaikan tanggal di masa depan (isAfter(today)).
-/// - Streak berakhir pada [today] jika hari ini terdapat aktivitas.
-/// - Jika hari ini belum ada aktivitas, streak tetap hidup berakhir pada kemarin.
-/// - Celah 1 hari tanpa aktivitas (gap) mereset hitungan streak.
-int calculateStreak(List<DailyLog> logs, DateTime today) {
+/// Mengevaluasi streak aktivitas pengguna dengan masa tenggang opsional (FR-40).
+StreakStatus evaluateStreak(
+  List<DailyLog> logs,
+  DateTime today, {
+  int graceDays = 1,
+}) {
   final normalizedToday = DateTime(today.year, today.month, today.day);
+  final allowedGrace = graceDays < 0 ? 0 : graceDays;
 
-  // Kumpulkan tanggal-tanggal unik yang memiliki aktivitas dan tidak di masa depan.
-  final activeDays = <DateTime>{};
+  final active = <DateTime>{};
   for (final log in logs) {
     final logDate = DateTime(log.date.year, log.date.month, log.date.day);
     if (logDate.isAfter(normalizedToday)) {
       continue;
     }
     if (hasActivity(log)) {
-      activeDays.add(logDate);
+      active.add(logDate);
     }
   }
 
-  if (activeDays.isEmpty) {
-    return 0;
+  if (active.isEmpty) {
+    return (streak: 0, graceUsed: false, isBroken: false);
   }
 
-  final todayHasActivity = activeDays.contains(normalizedToday);
   final yesterday = DateTime(
     normalizedToday.year,
     normalizedToday.month,
     normalizedToday.day - 1,
   );
-  final yesterdayHasActivity = activeDays.contains(yesterday);
 
-  DateTime currentCheck;
-  if (todayHasActivity) {
-    currentCheck = normalizedToday;
-  } else if (yesterdayHasActivity) {
-    currentCheck = yesterday;
-  } else {
-    return 0;
-  }
-
+  var currentCheck = active.contains(normalizedToday)
+      ? normalizedToday
+      : yesterday;
+  var remainingGrace = allowedGrace;
+  var graceUsed = false;
   var streak = 0;
-  while (activeDays.contains(currentCheck)) {
-    streak++;
-    currentCheck = DateTime(
-      currentCheck.year,
-      currentCheck.month,
-      currentCheck.day - 1,
-    );
+
+  while (true) {
+    if (active.contains(currentCheck)) {
+      streak++;
+      currentCheck = DateTime(
+        currentCheck.year,
+        currentCheck.month,
+        currentCheck.day - 1,
+      );
+    } else if (remainingGrace > 0) {
+      final previousDay = DateTime(
+        currentCheck.year,
+        currentCheck.month,
+        currentCheck.day - 1,
+      );
+      if (active.contains(previousDay)) {
+        remainingGrace--;
+        graceUsed = true;
+        currentCheck = previousDay;
+      } else {
+        break;
+      }
+    } else {
+      break;
+    }
   }
 
-  return streak;
+  return (streak: streak, graceUsed: graceUsed, isBroken: streak == 0);
+}
+
+/// Menghitung jumlah hari beruntun (streak) aktivitas pengguna.
+///
+/// Secara bawaan [graceDays] bernilai `0` (ketat tanpa celah). Gunakan
+/// `graceDays: 1` atau [evaluateStreak] untuk menerapkan masa tenggang 1 hari
+/// sesuai FR-40.
+int calculateStreak(List<DailyLog> logs, DateTime today, {int graceDays = 0}) {
+  return evaluateStreak(logs, today, graceDays: graceDays).streak;
 }
 
 /// Menghitung level gamifikasi streak berdasarkan ambang batas lencana PRD:

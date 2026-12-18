@@ -23,6 +23,7 @@ class WaterTrackerScreen extends StatelessWidget {
     this.records = const [],
     this.onAddWater,
     this.onAddDrink,
+    this.onAddCustomDrink,
     this.onEditDrink,
     this.onDeleteRecord,
     this.reminder = const HydrationReminder(),
@@ -35,14 +36,17 @@ class WaterTrackerScreen extends StatelessWidget {
   final List<WaterRecord> records;
   final ValueChanged<int>? onAddWater;
   final void Function(DrinkCategory, int)? onAddDrink;
+  final void Function(DrinkCategory, int, String?)? onAddCustomDrink;
   final ValueChanged<WaterRecord>? onEditDrink;
   final ValueChanged<String>? onDeleteRecord;
   final HydrationReminder reminder;
   final ValueChanged<HydrationReminder>? onReminderChanged;
   final ValueChanged<int>? onGoalChanged;
 
-  void _add(DrinkCategory category, int volume) {
-    if (onAddDrink case final add?) {
+  void _add(DrinkCategory category, int volume, {String? customLabel}) {
+    if (onAddCustomDrink case final addCustom?) {
+      addCustom(category, volume, customLabel);
+    } else if (onAddDrink case final add?) {
       add(category, volume);
     } else if (category == DrinkCategory.water) {
       onAddWater?.call(volume);
@@ -51,7 +55,9 @@ class WaterTrackerScreen extends StatelessWidget {
 
   Future<void> _openEditor(BuildContext context, {WaterRecord? record}) async {
     final result =
-        await showModalBottomSheet<({DrinkCategory category, int volume})>(
+        await showModalBottomSheet<
+          ({DrinkCategory category, int volume, String? customLabel})
+        >(
           context: context,
           isScrollControlled: true,
           showDragHandle: true,
@@ -59,7 +65,7 @@ class WaterTrackerScreen extends StatelessWidget {
         );
     if (!context.mounted || result == null) return;
     if (record == null) {
-      _add(result.category, result.volume);
+      _add(result.category, result.volume, customLabel: result.customLabel);
     } else {
       onEditDrink?.call(
         WaterRecord(
@@ -67,6 +73,7 @@ class WaterTrackerScreen extends StatelessWidget {
           time: record.time,
           category: result.category,
           amountMl: result.volume,
+          customLabel: result.customLabel,
         ),
       );
     }
@@ -132,10 +139,15 @@ class WaterTrackerScreen extends StatelessWidget {
             ),
           ),
         _QuickDrinks(
-          canAddWater: onAddDrink != null || onAddWater != null,
-          canAddOthers: onAddDrink != null,
+          canAddWater:
+              onAddCustomDrink != null ||
+              onAddDrink != null ||
+              onAddWater != null,
+          canAddOthers: onAddCustomDrink != null || onAddDrink != null,
           onAdd: _add,
-          onCustom: onAddDrink == null ? null : () => _openEditor(context),
+          onCustom: (onAddCustomDrink == null && onAddDrink == null)
+              ? null
+              : () => _openEditor(context),
         ),
       ],
     );
@@ -513,9 +525,13 @@ class _DrinkHistory extends StatelessWidget {
             child: ListTileSpacing(
               child: ListTile(
                 leading: DrinkCategoryIcon(category: record.category),
-                title: Text(record.category.label),
+                title: Text(record.displayLabel),
                 subtitle: Text(
-                  TimeOfDay.fromDateTime(record.time).format(context),
+                  record.customLabel != null &&
+                          record.customLabel!.trim().isNotEmpty
+                      ? '${record.category.label} • '
+                            '${TimeOfDay.fromDateTime(record.time).format(context)}'
+                      : TimeOfDay.fromDateTime(record.time).format(context),
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,

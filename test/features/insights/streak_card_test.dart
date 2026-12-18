@@ -26,7 +26,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('5 Hari Beruntun 🔥'), findsOneWidget);
+      expect(find.text('5 Hari Beruntun'), findsOneWidget);
       expect(find.text('Level 2'), findsOneWidget);
       expect(
         find.text('Pertahankan kebiasaan sehat dan hematmu!'),
@@ -66,7 +66,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Mulai Beruntun Pertamamu! 🔥'), findsOneWidget);
+      expect(find.text('Mulai Beruntun Pertamamu!'), findsOneWidget);
       expect(find.text('Mulai streak pertamamu hari ini!'), findsOneWidget);
 
       // 4. Broken streak
@@ -91,4 +91,31 @@ void main() {
       );
     },
   );
+
+  testWidgets('FR-40: StreakCard displays grace period status when active', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const Scaffold(
+          body: StreakCard(
+            streak: 4,
+            level: 2,
+            nextTarget: 7,
+            progress: 4,
+            isLoggedToday: false,
+            isGracePeriodActive: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Freeze aktif'), findsOneWidget);
+    expect(
+      find.text('Masa tenggang 1 hari aktif. Catat hari ini ya!'),
+      findsOneWidget,
+    );
+  });
 }
