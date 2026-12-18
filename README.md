@@ -24,7 +24,7 @@ The following table describes the project feature scope. Implementation and comp
 | Area | Scope |
 | --- | --- |
 | Welcome and onboarding | Introduce the application and its planning experience. |
-| Home dashboard | Bring budget information, daily activity, and streak information into a common overview. |
+| Home dashboard | Editorial meal collection, budget/water summaries, the next planned meal, pantry priorities, and planning/shopping tips. |
 | Meal planning | Organize meal plans and view individual meal details. |
 | Budget visibility | Present sample food costs and budget information for planning. |
 | Grocery list | Manage items needed for shopping and their list status. |
@@ -332,3 +332,10 @@ These preferences are session-only, matching the current shared state model.
 ingredients. Vegan recipes also match Vegetarian. Untagged recipes and all
 current buy fixtures are excluded when a diet is selected; vendor composition
 is not verified. Allergy tags do not certify an allergen-free meal.
+
+### Updated Beranda and Menu Pilihan
+
+The editorial Home and collection layouts use current session data, existing meal
+photos, bundled Playfair headings, and platform sans-serif body text. See the
+[component/token and navigation specification](docs/home_design.md) for ownership,
+responsive behavior, data meanings, and accessibility adaptations.

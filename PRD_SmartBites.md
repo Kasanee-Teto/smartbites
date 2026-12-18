@@ -228,7 +228,7 @@ Total: approximately 14–15 screens and sub-screens: Welcome, Onboarding, Home,
 | `WasteRecord` | id, itemName, portion, reason, estimatedLoss, date |
 | `DailyLog` | date, waterMl, mealsEaten, wasteLogged, noWasteMarked |
 | `Achievement` | id, title, description, iconAsset, target, progress, isUnlocked |
-| `UserProfile` | weeklyBudget, waterTargetMl, allergies, preferences (legacy strings), darkMode, mealPreferences |
+| `UserProfile` | weeklyBudget, waterTargetMl, allergies, preferences (legacy strings), darkMode, mealPreferences, avatarAsset (optional bundled image) |
 
 ### 9.3 Reusable Widgets
 

@@ -27,3 +27,21 @@ String dateOnly(DateTime date) {
   final day = date.day.toString().padLeft(2, '0');
   return '$year-$month-$day';
 }
+
+String shortIndonesianDate(DateTime date) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+  return '${date.day} ${months[date.month - 1]} ${date.year}';
+}

@@ -4410,6 +4410,7 @@ const UserProfile mockUserProfile = UserProfile(
   waterTargetMl: 2000,
   allergies: ['Kacang'],
   preferences: ['Hemat', 'Tinggi Protein'],
+  avatarAsset: 'assets/images/pfp/pfp.png',
 );
 
 const List<Achievement> mockAchievements = BadgeRules.catalog;

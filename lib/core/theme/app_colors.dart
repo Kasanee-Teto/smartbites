@@ -10,6 +10,17 @@ class AppColors {
   static const Color seedColor = Color(0xFF2E7D32); // Emerald leaf green
   static const Color primaryDarkGreen = Color(0xFF0D631B); // HTML 'primary'
 
+  // Editorial surfaces shared by the dashboard and menu collection.
+  static const Color forest = Color(0xFF0D5A27);
+  static const Color warmSage = Color(0xFFF7FAF5);
+  static const Color paleSage = Color(0xFFE3F1DC);
+  static const Color softSage = Color(0xFFEEF5E9);
+  static const Color sky = Color(0xFFD9ECFF);
+  static const Color hairline = Color(0xFFE2E8E0);
+  static const Color ink = Color(0xFF202B23);
+  static const Color mutedInk = Color(0xFF526052);
+  static const Color quickAction = Color(0xFFDDF2D0);
+
   // 2. Surface & Background Roles (from HTML body 'bg-surface' & cards
   // 'bg-surface-container-lowest')
   static const Color surfaceLight = Color(

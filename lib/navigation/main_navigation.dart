@@ -2,6 +2,9 @@
 
 import 'dart:async';
 
+import 'package:budget_bites/core/constants/app_routes.dart';
+import 'package:budget_bites/core/theme/app_colors.dart';
+import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/utils/responsive_breakpoints.dart';
 import 'package:budget_bites/core/widgets/app_bar.dart';
@@ -27,7 +30,10 @@ import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/meal_preferences.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
+import 'package:budget_bites/features/meals/screens/meal_collection_screen.dart';
+import 'package:budget_bites/features/meals/screens/meal_detail_screen.dart';
 import 'package:budget_bites/features/meals/screens/meal_plan_screen.dart';
+import 'package:budget_bites/features/meals/widgets/meal_editor_sheet.dart';
 import 'package:budget_bites/features/pantry/models/pantry_item.dart';
 import 'package:budget_bites/features/pantry/screens/pantry_screen.dart';
 import 'package:budget_bites/features/profile/models/user_profile.dart';
@@ -59,6 +65,7 @@ class _MainNavigationState extends State<MainNavigation> {
   late UserProfile _profile;
   late List<Meal> _meals;
   late List<PlannedMeal> _plan;
+  final GlobalKey _homeKey = GlobalKey(debugLabel: 'home-dashboard');
   final GlobalKey _mealPlanKey = GlobalKey(debugLabel: 'meal-planner');
   Map<Nutrient, double> _nutritionGoals = {};
   NutritionFocus _nutritionFocus = NutritionFocus.general;
@@ -81,7 +88,7 @@ class _MainNavigationState extends State<MainNavigation> {
     'Beranda',
     'Menu',
     'Belanja',
-    'Air & Waste',
+    'Air & Sisa',
     'Profil',
   ];
 
@@ -104,7 +111,7 @@ class _MainNavigationState extends State<MainNavigation> {
     NavigationDestination(
       icon: Icon(Icons.water_drop_outlined),
       selectedIcon: Icon(Icons.water_drop),
-      label: 'Air & Waste',
+      label: 'Air & Sisa',
     ),
     NavigationDestination(
       icon: Icon(Icons.person_outline),
@@ -132,7 +139,7 @@ class _MainNavigationState extends State<MainNavigation> {
     NavigationRailDestination(
       icon: Icon(Icons.water_drop_outlined),
       selectedIcon: Icon(Icons.water_drop),
-      label: Text('Air & Waste'),
+      label: Text('Air & Sisa'),
     ),
     NavigationRailDestination(
       icon: Icon(Icons.person_outline),
@@ -792,18 +799,110 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
-  Widget _buildFab() {
-    final colorScheme = Theme.of(context).colorScheme;
-    return FloatingActionButton.extended(
-      backgroundColor: colorScheme.primary,
-      foregroundColor: colorScheme.onPrimary,
-      icon: Icon(Icons.bolt, color: colorScheme.onPrimary),
-      label: Text(
-        'Catat Cepat',
-        style: TextStyle(
-          color: colorScheme.onPrimary,
-          fontWeight: FontWeight.bold,
+  void _openTab(String route) {
+    final index = switch (route) {
+      AppRoutes.home => 0,
+      AppRoutes.mealPlan => 1,
+      AppRoutes.grocery => 2,
+      AppRoutes.waterTracker => 3,
+      AppRoutes.profile => 4,
+      _ => throw ArgumentError.value(route, 'route'),
+    };
+    setState(() {
+      _selectedIndex = index;
+      if (route == AppRoutes.waterTracker) _airWasteTab = 0;
+    });
+  }
+
+  void _openMealDetail(Meal meal) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: AppRoutes.mealDetail, arguments: meal.id),
+        builder: (detailContext) => MealDetailScreen(
+          meal: meal,
+          userAllergies: _profile.allergies,
+          onAddToGrocery: _addRecipeGroceries,
+          onPlan: (selected, servings) async {
+            final result = await showModalBottomSheet<PlannedMeal>(
+              context: detailContext,
+              isScrollControlled: true,
+              showDragHandle: true,
+              useSafeArea: true,
+              builder: (_) => MealEditorSheet(
+                meals: _meals,
+                date: calendarDay(DateTime.now()),
+                initialMeal: selected,
+                initialServings: servings,
+                allergies: _profile.allergies,
+              ),
+            );
+            if (result != null && mounted) _savePlannedMeal(result);
+          },
         ),
+      ),
+    );
+  }
+
+  void _openCollection() {
+    final entries = mealsOnDay(_plan, DateTime.now());
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: AppRoutes.mealCollection),
+        builder: (collectionContext) => MealCollectionScreen(
+          entries: entries,
+          meals: _meals,
+          onOpenMealDetail: _openMealDetail,
+          onOpenMealPlan: () {
+            Navigator.of(collectionContext).pop();
+            _openTab(AppRoutes.mealPlan);
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openPantry() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: AppRoutes.pantry),
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Pantry')),
+          body: StatefulBuilder(
+            builder: (context, refresh) => PantryScreen(
+              items: _pantry,
+              onUpdateItem: (updated) {
+                final index = _pantry.indexWhere(
+                  (item) => item.id == updated.id,
+                );
+                if (index < 0) return;
+                setState(() => _pantry[index] = updated);
+                refresh(() {});
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFab() {
+    final colors = EditorialTheme.of(context);
+    final home = _selectedIndex == 0;
+    return FloatingActionButton.extended(
+      backgroundColor: home
+          ? (colors.dark ? colors.sage : AppColors.quickAction)
+          : colors.green,
+      foregroundColor: home ? colors.green : colors.background,
+      elevation: home ? 0 : 2,
+      shape: StadiumBorder(
+        side: home
+            ? BorderSide(color: colors.green.withAlpha(170))
+            : BorderSide.none,
+      ),
+      icon: Icon(home ? Icons.add : Icons.bolt),
+      label: const Text(
+        'Catat Cepat',
+        style: TextStyle(fontWeight: FontWeight.w700),
       ),
       onPressed: _openQuickLog,
     );
@@ -811,14 +910,6 @@ class _MainNavigationState extends State<MainNavigation> {
 
   List<Widget> _buildScreens() {
     final today = calendarDay(DateTime.now());
-    final currentStreak = calculateStreak(_dailyLogs, today);
-    final streakLvl = streakLevel(currentStreak);
-    final nextProgress = nextBadgeProgress(currentStreak);
-    final todayLog = _dailyLogs
-        .where((log) => sameDay(log.date, today))
-        .firstOrNull;
-    final isLoggedToday = todayLog != null && hasActivity(todayLog);
-
     // Current water total for today
     final todayWater = plainWaterMl(drinksOn(_waterRecords, today));
 
@@ -839,7 +930,6 @@ class _MainNavigationState extends State<MainNavigation> {
     final todayMeals = todayEntries
         .map((entry) => mealMap[entry.mealId]!)
         .toList();
-    final todayEaten = todayEntries.map((entry) => entry.isEaten).toList();
 
     // Reference pantry, waste records, and achievements for child screen
     // integration
@@ -851,29 +941,25 @@ class _MainNavigationState extends State<MainNavigation> {
 
     return [
       HomeScreen(
+        key: _homeKey,
         profile: _profile,
         todayMeals: todayMeals,
-        todayEaten: todayEaten,
+        todayEntries: todayEntries,
+        pantryItems: _pantry,
+        today: today,
         totalWeeklyBudget: _profile.weeklyBudget,
         currentSpent: weeklyPlanCost,
         todayWaterMl: todayWater,
-        streakDays: currentStreak,
-        streakLevelValue: streakLvl,
-        nextTarget: nextProgress.target,
-        streakProgress: nextProgress.progress,
-        isLoggedToday: isLoggedToday,
-        onQuickWaterAdd: _handleLogWater,
-        onToggleMealEaten: (slotIndex, eaten) {
-          if (slotIndex < todayEntries.length) {
-            _savePlannedMeal(todayEntries[slotIndex].copyWith(isEaten: eaten));
-          }
-        },
-        onOpenMealPlan: () => setState(() => _selectedIndex = 1),
-        onGoToTab: (index) => setState(() => _selectedIndex = index),
-        onOpenStreak: () => setState(() => _selectedIndex = 4),
-        onNoWaste: _handleQuickNoWaste,
+        onOpenCollection: _openCollection,
+        onOpenMealPlan: () => _openTab(AppRoutes.mealPlan),
+        onOpenMealDetail: _openMealDetail,
+        onOpenWater: () => _openTab(AppRoutes.waterTracker),
+        onOpenPantry: _openPantry,
+        onOpenGrocery: () => _openTab(AppRoutes.grocery),
+        onOpenProfile: () => _openTab(AppRoutes.profile),
         onOpenInsight: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
+            settings: const RouteSettings(name: AppRoutes.insight),
             builder: (navContext) => InsightScreen(
               currentSpent: weeklyPlanCost,
               weeklyBudget: _profile.weeklyBudget,
@@ -1033,54 +1119,84 @@ class _MainNavigationState extends State<MainNavigation> {
     final extraTextHeight = MediaQuery.textScalerOf(context).scale(28) - 28;
     final appBarHeight = 64 + (extraTextHeight > 0 ? extraTextHeight : 0.0);
 
+    final colors = EditorialTheme.of(context);
+    final isHome = _selectedIndex == 0;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final windowSize = windowSizeFor(constraints.maxWidth);
-        final isCompact = windowSize == WindowSize.compact;
-
-        if (isCompact) {
-          return Scaffold(
-            appBar: SmartBitesAppBar(
-              height: appBarHeight,
-              subtitle: _titles[_selectedIndex],
-              streakDays: currentStreak,
-            ),
-            body: SafeArea(
-              child: IndexedStack(index: _selectedIndex, children: screens),
-            ),
-            bottomNavigationBar: NavigationBar(
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: _onItemTapped,
-              destinations: _destinations,
-            ),
-            floatingActionButton: (_selectedIndex == 1 || _selectedIndex == 2)
-                ? null
-                : _buildFab(),
-          );
-        }
-
+        final isCompact =
+            windowSizeFor(constraints.maxWidth) == WindowSize.compact;
+        final content = IndexedStack(index: _selectedIndex, children: screens);
         return Scaffold(
-          appBar: SmartBitesAppBar(
-            height: appBarHeight,
-            subtitle: _titles[_selectedIndex],
-            streakDays: currentStreak,
-          ),
+          backgroundColor: isHome ? colors.background : null,
+          appBar: isHome
+              ? null
+              : SmartBitesAppBar(
+                  height: appBarHeight,
+                  subtitle: _titles[_selectedIndex],
+                  streakDays: currentStreak,
+                  avatarAsset: _profile.avatarAsset,
+                  onProfileTap: () => _openTab(AppRoutes.profile),
+                ),
           body: SafeArea(
-            child: Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: _selectedIndex,
-                  onDestinationSelected: _onItemTapped,
-                  labelType: NavigationRailLabelType.all,
-                  destinations: _railDestinations,
-                ),
-                const VerticalDivider(thickness: 1, width: 1),
-                Expanded(
-                  child: IndexedStack(index: _selectedIndex, children: screens),
-                ),
-              ],
-            ),
+            top: !isHome,
+            bottom: false,
+            child: isCompact
+                ? content
+                : Row(
+                    children: [
+                      SafeArea(
+                        child: NavigationRail(
+                          selectedIndex: _selectedIndex,
+                          onDestinationSelected: _onItemTapped,
+                          labelType: NavigationRailLabelType.all,
+                          destinations: _railDestinations,
+                        ),
+                      ),
+                      const VerticalDivider(thickness: 1, width: 1),
+                      Expanded(child: content),
+                    ],
+                  ),
           ),
+          bottomNavigationBar: isCompact
+              ? DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: colors.border)),
+                  ),
+                  child: NavigationBarTheme(
+                    data: NavigationBarThemeData(
+                      height: 72 + extraTextHeight,
+                      backgroundColor: colors.surface,
+                      indicatorColor: colors.sage,
+                      labelTextStyle: WidgetStateProperty.resolveWith(
+                        (states) => TextStyle(
+                          fontSize: 11,
+                          fontWeight: states.contains(WidgetState.selected)
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                          color: states.contains(WidgetState.selected)
+                              ? colors.green
+                              : colors.muted,
+                        ),
+                      ),
+                      iconTheme: WidgetStateProperty.resolveWith(
+                        (states) => IconThemeData(
+                          color: states.contains(WidgetState.selected)
+                              ? colors.green
+                              : colors.muted,
+                        ),
+                      ),
+                    ),
+                    child: NavigationBar(
+                      selectedIndex: _selectedIndex,
+                      onDestinationSelected: _onItemTapped,
+                      destinations: _destinations,
+                    ),
+                  ),
+                )
+              : null,
+          floatingActionButtonLocation: isHome
+              ? FloatingActionButtonLocation.centerFloat
+              : FloatingActionButtonLocation.endFloat,
           floatingActionButton: (_selectedIndex == 1 || _selectedIndex == 2)
               ? null
               : _buildFab(),

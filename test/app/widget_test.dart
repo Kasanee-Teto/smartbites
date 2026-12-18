@@ -12,7 +12,7 @@ import 'package:budget_bites/features/home/widgets/quick_log_sheet.dart';
 import 'package:budget_bites/features/hydration/screens/water_tracker_screen.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/screens/meal_plan_screen.dart';
-import 'package:budget_bites/features/meals/widgets/budget_card.dart';
+import 'package:budget_bites/features/meals/widgets/budget_overview_card.dart';
 import 'package:budget_bites/features/onboarding/screens/onboarding_screen.dart';
 import 'package:budget_bites/features/onboarding/screens/welcome_screen.dart';
 import 'package:budget_bites/features/profile/screens/profile_screen.dart';
@@ -119,13 +119,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(MainNavigation), findsOneWidget);
-      expect(find.byType(SmartBitesAppBar), findsOneWidget);
+      expect(find.byType(SmartBitesAppBar), findsNothing);
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
 
       // Tab 0: Beranda
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.text('Budget Makan Minggu Ini'), findsOneWidget);
+      expect(find.text('Minggu ini'), findsOneWidget);
 
       // Tab 1: Menu
       await tester.tap(find.text('Menu'));
@@ -145,8 +145,8 @@ void main() {
       expect(find.byType(GroceryScreen), findsOneWidget);
       expect(find.text('Pindahkan 3 item ke Pantry'), findsOneWidget);
 
-      // Tab 3: Air & Waste
-      await tester.tap(find.text('Air & Waste'));
+      // Tab 3: Air & Sisa
+      await tester.tap(find.text('Air & Sisa'));
       await tester.pumpAndSettle();
       expect(find.byType(WaterTrackerScreen), findsOneWidget);
       await tester.tap(find.text('Food Waste'));
@@ -162,7 +162,7 @@ void main() {
       await tester.tap(find.text('Beranda'));
       await tester.pumpAndSettle();
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.text('Budget Makan Minggu Ini'), findsOneWidget);
+      expect(find.text('Minggu ini'), findsOneWidget);
       expect(find.byType(IndexedStack), findsOneWidget);
 
       // Floating Action Button (Catat Cepat opens QuickLogSheet)
@@ -359,7 +359,7 @@ void main() {
   );
 
   testWidgets(
-    'Air & Waste, Profile, and Achievements have no overflow on compact '
+    'Air & Sisa, Profile, and Achievements have no overflow on compact '
     '(360x640) and expanded (1024x768) and dark mode switch updates theme',
     (tester) async {
       ThemeMode? activeMode;
@@ -414,7 +414,7 @@ void main() {
   );
 
   testWidgets(
-    'FR-04, FR-13: Changing budget slider in Profile updates BudgetCard on Home and in Meal Planner immediately and flips status',
+    'FR-04, FR-13: Profile budget changes synchronize Home remaining budget and the planner with undo',
     (tester) async {
       tester.view.physicalSize = const Size(390 * 2.0, 844 * 2.0);
       tester.view.devicePixelRatio = 2.0;
@@ -427,11 +427,25 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1. Initial state on Home (Tab 0):
-      // Seed weekly meal plan cost is within Rp 300.000 -> BudgetCard displays status 'Hemat'.
+      // The seed plan fits the budget, so Home shows a remaining balance.
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.byType(BudgetCard), findsOneWidget);
-      expect(find.text('Hemat'), findsOneWidget);
-      expect(find.textContaining('/ Rp 300.000'), findsOneWidget);
+      expect(find.byType(BudgetOverviewCard), findsOneWidget);
+      final initialSummary = tester.widget<BudgetOverviewCard>(
+        find.byType(BudgetOverviewCard),
+      );
+      expect(initialSummary.plannedCost, lessThan(initialSummary.budget));
+      expect(
+        find.text(
+          formatRupiah(initialSummary.budget - initialSummary.plannedCost),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<BudgetOverviewCard>(find.byType(BudgetOverviewCard))
+            .budget,
+        300000,
+      );
 
       // 2. Switch to Profil (Tab 4)
       await tester.tap(find.text('Profil').last);
@@ -454,12 +468,29 @@ void main() {
       await tester.tap(find.text('Beranda').last);
       await tester.pumpAndSettle();
 
-      // Verify BudgetCard on Home immediately updated budget to Rp 100.000
-      // and flipped status from 'Hemat' to 'Perlu Hemat' (since cost exceeds 100k)
+      // The same plan now exceeds the revised budget.
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.textContaining('/ Rp 100.000'), findsOneWidget);
-      expect(find.text('Perlu Hemat'), findsOneWidget);
-      expect(find.text('Hemat'), findsNothing);
+      expect(
+        tester
+            .widget<BudgetOverviewCard>(find.byType(BudgetOverviewCard))
+            .budget,
+        100000,
+      );
+      final overBudgetSummary = tester.widget<BudgetOverviewCard>(
+        find.byType(BudgetOverviewCard),
+      );
+      expect(
+        overBudgetSummary.plannedCost,
+        greaterThan(overBudgetSummary.budget),
+      );
+      expect(
+        find.text(
+          formatRupiah(
+            overBudgetSummary.plannedCost - overBudgetSummary.budget,
+          ),
+        ),
+        findsOneWidget,
+      );
 
       // 4. Switch to Menu / Perencana Makan (Tab 1)
       await tester.tap(find.text('Menu').last);
@@ -474,12 +505,25 @@ void main() {
       // MealPlanScreen immediately restores Anggaran Rp 300.000
       expect(find.text('Anggaran Rp 300.000'), findsOneWidget);
 
-      // Switch back to Beranda (Tab 0) and verify status flipped back to 'Hemat'
+      // Home restores its original remaining-budget state after undo.
       await tester.tap(find.text('Beranda').last);
       await tester.pumpAndSettle();
-      expect(find.textContaining('/ Rp 300.000'), findsOneWidget);
-      expect(find.text('Hemat'), findsOneWidget);
-      expect(find.text('Perlu Hemat'), findsNothing);
+      expect(
+        tester
+            .widget<BudgetOverviewCard>(find.byType(BudgetOverviewCard))
+            .budget,
+        300000,
+      );
+      final restoredSummary = tester.widget<BudgetOverviewCard>(
+        find.byType(BudgetOverviewCard),
+      );
+      expect(restoredSummary.plannedCost, initialSummary.plannedCost);
+      expect(
+        find.text(
+          formatRupiah(restoredSummary.budget - restoredSummary.plannedCost),
+        ),
+        findsOneWidget,
+      );
     },
   );
 
@@ -522,17 +566,23 @@ void main() {
       final reducedCost = initialCost - deletedMealPrice.round();
       expect(find.text(formatRupiah(reducedCost)), findsOneWidget);
 
-      // Switch to Beranda and check BudgetCard reflects the reduced cost
+      // Switch to Beranda and check the remaining budget reflects the reduced cost
       await tester.tap(find.text('Beranda').last);
       await tester.pumpAndSettle();
-      expect(find.text(formatRupiah(reducedCost)), findsOneWidget);
+      expect(
+        find.text(formatRupiah((300000 - reducedCost).abs())),
+        findsOneWidget,
+      );
 
       // Tap Undo ("Urungkan")
       await tester.tap(find.text('Urungkan'));
       await tester.pumpAndSettle();
 
-      // Home BudgetCard reflects restored cost
-      expect(find.text(formatRupiah(initialCost)), findsOneWidget);
+      // Home summary reflects the restored remaining budget.
+      expect(
+        find.text(formatRupiah((300000 - initialCost).abs())),
+        findsOneWidget,
+      );
 
       // Switch back to Menu and verify restored cost
       await tester.tap(find.text('Menu').last);

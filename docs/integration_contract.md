@@ -19,7 +19,8 @@ Following the PRD principles and the project's technical constraints:
 
 | Screen | Owner | Design File (HTML Reference) | Parameters Passed In | Callbacks Passed In | State Fields Read |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **HomeScreen** | Louis | `smartbites_beranda/code.html` | `UserProfile profile`, `List<Meal> todayMeals`, `List<bool> todayEaten`, `int totalWeeklyBudget`, `int currentSpent`, `int todayWaterMl`, `int streakDays`, optional `int? streakLevelValue`, `int? nextTarget`, `int? streakProgress`, `bool isLoggedToday` | `ValueChanged<int>? onQuickWaterAdd`, `void Function(int slotIndex, bool eaten)? onToggleMealEaten`, `VoidCallback? onOpenMealPlan`, `VoidCallback? onOpenInsight`, `VoidCallback? onOpenStreak`, `VoidCallback? onNoWaste`, `ValueChanged<int>? onGoToTab` | `_profile`, `_plan` (today), `_meals`, `_waterRecords`, `_grocery`, `_dailyLogs` |
+| **HomeScreen** | Louis | Updated Beranda reference; [component specification](home_design.md) | `UserProfile profile`, `List<Meal> todayMeals`, aligned `List<PlannedMeal> todayEntries`, `List<PantryItem> pantryItems`, `int totalWeeklyBudget`, `int currentSpent` (weekly planned cost), `int todayWaterMl`, optional `DateTime today`, `DateTime now` | `VoidCallback? onOpenCollection`, `onOpenMealPlan`, `onOpenInsight`, `onOpenWater`, `onOpenPantry`, `onOpenGrocery`, `onOpenProfile`; `ValueChanged<Meal>? onOpenMealDetail` | `_profile`, `_plan` (today), `_meals`, `_waterRecords`, `_pantry` |
+| **MealCollectionScreen** | Jessica / Louis integration | Updated Menu Pilihan reference | `List<PlannedMeal> entries`, `List<Meal> meals` | `VoidCallback onOpenMealPlan`, `ValueChanged<Meal> onOpenMealDetail` | Same day's plan and catalog |
 | **MealPlanScreen** | Jessica | User-supplied planner/calendar/nutrition references and `design.md` | `List<PlannedMeal> entries`, `List<Meal> meals`, `List<String> allergies`, `MealPreferences preferences`, `Map<Nutrient, double> goals`, `Widget Function(Map<Nutrient, double>) nutritionGoalsBuilder`, `NutritionFocus focus`, `int weeklyBudget`, optional `DateTime initialDate` | `ValueChanged<PlannedMeal> onSave`, `ValueChanged<String> onDelete`, `ValueChanged<Map<Nutrient, double>> onGoalsChanged`, `ValueChanged<NutritionFocus> onFocusChanged`, `void Function(Meal, double) onAddToGrocery`, optional `void Function(List<String>, MealPreferences) onPreferencesChanged` | `_plan`, `_meals`, `_nutritionGoals`, `_nutritionFocus`, `_profile` |
 | **MealDetailScreen** | Jessica | User-supplied recipe/nutrition references and `design.md` | `Meal meal`, `List<String> userAllergies` | optional `void Function(Meal, double) onAddToGrocery`, `void Function(Meal, double) onPlan`, `VoidCallback onBack` | Read-only meal; portion selection stays local |
 | **GroceryScreen** | Gilbert | `smartbites_belanja_pantry/code.html` | `List<GroceryItem> items`, `int weeklyBudget`, optional `Widget? pantryView` | `ValueChanged<String>? onToggleItem`, `ValueChanged<GroceryItem>? onAddItem`, `ValueChanged<String>? onDeleteItem`, `VoidCallback? onClearChecked` | `_grocery`, `_profile.weeklyBudget` |
@@ -56,7 +57,7 @@ Delivered and wired handlers in `_MainNavigationState`:
 - `_handleQuickNoWaste`: sets `DailyLog.noWasteMarked = true` (+1 streak SDG 12.3), reversible via `_applyWithUndo`.
 
 ## 2.2 Step 7 Home Integration & Single Source of Truth
-In Step 7, all placeholder widgets in `HomeScreen` were replaced with the real delivered components:
+In Step 7, Home integrated the delivered feature widgets. The updated Beranda reference now uses feature-owned `BudgetOverviewCard`, `WaterOverviewCard`, `NextMealCard`, and `PantryPriorityCard`; see [Home design](home_design.md). The earlier integration used:
 - `_buildMealItem` was replaced by Jessica's delivered `MealCard` (`lib/features/meals/widgets/meal_card.dart`).
 - `_buildWaterCard` was replaced by Edbert's delivered `WaterProgressCard` (`lib/features/hydration/widgets/water_progress_card.dart`).
 - Direct single source of truth in `_MainNavigationState` guarantees zero duplicated lists, zero out-of-sync states, and full undo consistency across all features.
@@ -68,7 +69,7 @@ In Step 7, all placeholder widgets in `HomeScreen` were replaced with the real d
 
 | Widget | Built By | Used On | Description and Purpose |
 | :--- | :--- | :--- | :--- |
-| **SmartBitesAppBar** | Louis | All main tabs: Home, Meals, Shopping, Water, and Profile | A consistent top app bar with an SVG/PNG logo, SDG 3 and 12 pill badges, a streak counter chip, a notification button, and a profile avatar. |
+| **SmartBitesAppBar** | Louis | Main tabs except Home, which owns its reference greeting header | A consistent top app bar with an SVG/PNG logo, SDG 3 and 12 pill badges, a streak counter chip, a notification button, and a profile avatar. |
 | **AppLogo** | Louis | `SmartBitesAppBar`, `WelcomeScreen`, `OnboardingScreen` | Application logo widget with an asset fallback and configurable size (`size`). |
 | **SectionTitle** | Louis | `HomeScreen`, `MealPlanScreen`, `ProfileScreen`, etc. | A section heading using standard M3 typography, with an optional trailing action. |
 | **StatusBadge** | Louis | `BudgetCard`, `MealCard`, `GroceryItemTile`, `PantryItemTile` | Consistent status badges: `.hemat()`, `.pas()`, `.melebihi()`, and `.alergen()`. |
@@ -345,3 +346,25 @@ Hydration's notification facade and native/web implementations move together to
 `lib/features/hydration/services/`; the conditional export, JS bindings, and
 platform behavior are unchanged. Localization remains in `lib/i18n/` with the
 existing generation configuration.
+
+## Updated Beranda navigation
+
+See [the Home component, token, data, and route specification](home_design.md).
+The shell retains state and undo ownership. The new Home composition replaces its
+previous streak/zero-waste cards and inline logging controls with the supplied
+reference sections. Streaks/achievements remain available from Profile, and meal,
+water, and waste quick logging remain available through Catat Cepat and their
+feature screens. Main tabs preserve their IndexedStack state. Pantry navigation
+uses the same inventory and quantity-update callback as the embedded pantry.
+
+## Next meal and avatar contract
+
+Home derives one upcoming, uneaten, valid entry from today's plan, replacing its
+former grid/filter duplicate of the collection. `now` optionally fixes the clock
+for tests; regular builds use the current time. See [Home design](home_design.md).
+
+`UserProfile.avatarAsset` is an optional bundled-image path (default empty).
+`copyWith` preserves it unless explicitly replaced or cleared. Home and
+`SmartBitesAppBar.avatarAsset` pass the image to the model-independent
+`ProfileAvatar`, which circularly clips it and falls back to an initial on errors.
+The asset root is already declared; no dependency or storage contract changes.

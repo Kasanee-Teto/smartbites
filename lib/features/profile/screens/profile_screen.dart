@@ -53,8 +53,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // Nilai sementara saat slider digeser. Profil baru dikirim saat jari dilepas
-  // supaya satu geseran hanya menghasilkan satu SnackBar "Urungkan".
   late double _budget;
   late double _waterTarget;
 

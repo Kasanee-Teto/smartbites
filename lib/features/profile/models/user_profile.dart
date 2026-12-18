@@ -9,6 +9,7 @@ class UserProfile {
     required this.allergies,
     required this.preferences,
     this.darkMode = false,
+    this.avatarAsset = '',
     this.mealPreferences = const MealPreferences(),
   });
   final int weeklyBudget;
@@ -16,6 +17,7 @@ class UserProfile {
   final List<String> allergies;
   final List<String> preferences;
   final bool darkMode;
+  final String avatarAsset;
   final MealPreferences mealPreferences;
 
   UserProfile copyWith({
@@ -24,6 +26,7 @@ class UserProfile {
     List<String>? allergies,
     List<String>? preferences,
     bool? darkMode,
+    String? avatarAsset,
     MealPreferences? mealPreferences,
   }) {
     return UserProfile(
@@ -32,6 +35,7 @@ class UserProfile {
       allergies: allergies ?? this.allergies,
       preferences: preferences ?? this.preferences,
       darkMode: darkMode ?? this.darkMode,
+      avatarAsset: avatarAsset ?? this.avatarAsset,
       mealPreferences: mealPreferences ?? this.mealPreferences,
     );
   }

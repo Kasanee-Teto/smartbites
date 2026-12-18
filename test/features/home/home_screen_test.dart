@@ -1,221 +1,244 @@
 import 'package:budget_bites/core/theme/app_theme.dart';
 import 'package:budget_bites/features/home/screens/home_screen.dart';
-import 'package:budget_bites/features/hydration/widgets/water_progress_card.dart';
-import 'package:budget_bites/features/meals/widgets/budget_card.dart';
-import 'package:budget_bites/features/meals/widgets/meal_card.dart';
-import 'package:budget_bites/features/profile/models/user_profile.dart';
+import 'package:budget_bites/features/hydration/widgets/water_overview_card.dart';
+import 'package:budget_bites/features/meals/models/meal.dart';
+import 'package:budget_bites/features/meals/models/planned_meal.dart';
+import 'package:budget_bites/features/meals/widgets/next_meal_card.dart';
 import 'package:budget_bites/navigation/data/mock_data.dart';
+import 'package:budget_bites/navigation/main_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+final List<Meal> _meals = [
+  for (final id in ['m9', 'm12', 'm15'])
+    mockMeals.firstWhere((meal) => meal.id == id),
+];
+final List<PlannedMeal> _entries = [
+  for (var i = 0; i < 3; i++)
+    PlannedMeal(
+      id: 'today_$i',
+      mealId: _meals[i].id,
+      scheduledAt: DateTime(2026, 12, 18, [7, 12, 19][i], 30),
+    ),
+];
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder.first);
+  await tester.pumpAndSettle();
+  await tester.tap(finder.first);
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('HomeScreen renders all 6 sections and handles water quick log, checkboxes, '
-      'and zero-waste commitment', (tester) async {
-    tester.view.physicalSize = const Size(390 * 2.0, 844 * 2.0);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    var loggedWater = 0;
-    var toggledSlot = -1;
-    var toggledValue = false;
-    var zeroWasteTapped = false;
-    var insightTapped = false;
-    var mealPlanTapped = false;
-    var streakTapped = false;
-
-    const testProfile = UserProfile(
-      weeklyBudget: 300000,
-      waterTargetMl: 2000,
-      allergies: ['Kacang'],
-      preferences: ['Murah'],
-    );
-
-    final meals = [mockCookMeals[0], mockCookMeals[1]];
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.lightTheme,
-        home: HomeScreen(
-          profile: testProfile,
-          todayMeals: meals,
-          todayEaten: const [true, false],
-          currentSpent: 235000,
-          todayWaterMl: 750,
-          streakDays: 5,
-          onQuickWaterAdd: (amount) => loggedWater += amount,
-          onToggleMealEaten: (slot, val) {
-            toggledSlot = slot;
-            toggledValue = val;
-          },
-          onNoWaste: () => zeroWasteTapped = true,
-          onOpenInsight: () => insightTapped = true,
-          onOpenMealPlan: () => mealPlanTapped = true,
-          onOpenStreak: () => streakTapped = true,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // 1. Header greeting
-    expect(find.text('Halo, Rani! 👋'), findsOneWidget);
-    expect(find.text('20 thn • Mahasiswa Kost Aktif'), findsOneWidget);
-    expect(find.textContaining('Pilihan Bijak Hari Ini'), findsOneWidget);
-
-    // Tap insight button
-    await tester.tap(find.byIcon(Icons.tips_and_updates_outlined));
-    expect(insightTapped, isTrue);
-
-    // 2. BudgetCard
-    expect(find.byType(BudgetCard), findsOneWidget);
-
-    // 3. Streak Card
-    expect(find.text('5 Hari Beruntun 🔥'), findsOneWidget);
-    expect(find.text('Level 2'), findsOneWidget);
-    await tester.tap(find.text('5 Hari Beruntun 🔥'));
-    expect(streakTapped, isTrue);
-
-    // 4. Water Card & Quick-log buttons
-    expect(find.byType(WaterProgressCard), findsOneWidget);
-    expect(find.text('Air Hari Ini'), findsOneWidget);
-    expect(find.text('+150 ml'), findsOneWidget);
-    expect(find.text('+250 ml'), findsOneWidget);
-    expect(find.text('+500 ml'), findsOneWidget);
-
-    await tester.tap(find.text('+250 ml'));
-    expect(loggedWater, 250);
-
-    // 5. Today's Menu & Allergy warning
-    expect(find.text('Menu Hari Ini'), findsOneWidget);
-    // Tap 'Lihat Rencana' while in view
-    await tester.tap(find.text('Lihat Rencana'));
-    expect(mealPlanTapped, isTrue);
-
-    expect(find.byType(MealCard), findsNWidgets(2));
-    expect(find.text(meals[0].name), findsOneWidget);
-    expect(find.text(meals[1].name), findsOneWidget);
-
-    // Meal 2 contains 'Kacang' and user profile has 'Kacang'
-    if (meals[1].allergens.any((a) => a.toLowerCase().contains('kacang'))) {
-      expect(
-        find.textContaining('Mengandung alergen profil Anda'),
-        findsOneWidget,
-      );
-    }
-
-    // Checkbox toggling
-    final checkboxes = find.byType(Checkbox);
-    expect(checkboxes, findsNWidgets(2));
-    await tester.scrollUntilVisible(
-      checkboxes.at(1),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(checkboxes.at(1));
-    await tester.pumpAndSettle();
-    expect(toggledSlot, 1);
-    expect(toggledValue, isTrue);
-
-    // 6. Zero Waste Commitment Card
-    await tester.scrollUntilVisible(
-      find.text('Pahlawan Bebas Sampah'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Pahlawan Bebas Sampah'), findsOneWidget);
-    await tester.tap(find.text('Habis Semua! 🌟'));
-    expect(zeroWasteTapped, isTrue);
-  });
-
   testWidgets(
-    'HomeScreen renders empty state when todayMeals is empty and allows planning',
+    'reference sections use current meals, portions, budget and pantry',
     (tester) async {
-      var planCalled = false;
-      const testProfile = UserProfile(
-        weeklyBudget: 300000,
-        waterTargetMl: 2000,
-        allergies: [],
-        preferences: [],
-      );
-
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final actions = <String>[];
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
-          home: HomeScreen(
-            profile: testProfile,
-            onOpenMealPlan: () => planCalled = true,
+          home: Scaffold(
+            body: HomeScreen(
+              profile: mockUserProfile,
+              todayMeals: _meals,
+              todayEntries: _entries,
+              pantryItems: mockPantryItems,
+              today: DateTime(2026, 12, 18),
+              now: DateTime(2026, 12, 18, 10),
+              currentSpent: 239500,
+              onOpenCollection: () => actions.add('collection'),
+              onOpenMealPlan: () => actions.add('plan'),
+              onOpenMealDetail: (meal) => actions.add(meal.id),
+              onOpenInsight: () => actions.add('insight'),
+              onOpenWater: () => actions.add('water'),
+              onOpenPantry: () => actions.add('pantry'),
+              onOpenGrocery: () => actions.add('grocery'),
+              onOpenProfile: () => actions.add('profile'),
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
-
-      expect(find.text('Belum ada menu hari ini'), findsOneWidget);
-      expect(
-        find.text('Mulai rencanakan menu mingguan hematmu sekarang!'),
-        findsOneWidget,
-      );
-      expect(find.text('Rencanakan Menu'), findsOneWidget);
-
-      await tester.tap(find.text('Rencanakan Menu'));
-      expect(planCalled, isTrue);
+      for (final heading in [
+        'Halo, Rani!',
+        'Menu Pilihan',
+        'Ringkasan',
+        'Menu berikutnya',
+        'Pakai dulu',
+        'Pilihan Bijak',
+      ]) {
+        expect(find.text(heading), findsOneWidget);
+      }
+      expect(find.text('Rp 60.500'), findsOneWidget);
+      expect(find.text('80% terpakai'), findsOneWidget);
+      expect(find.text('0 / 2.000 ml'), findsOneWidget);
+      expect(find.byType(NextMealCard), findsOneWidget);
+      expect(find.text('12:30 · Makan Siang'), findsOneWidget);
+      expect(find.text('370 kkal · 1 porsi'), findsOneWidget);
+      expect(find.text(_meals[0].name), findsNothing);
+      expect(find.text(_meals[2].name), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.text('Bayam Segar'), findsOneWidget);
+      expect(find.text('12 Okt 2026'), findsOneWidget);
+      await _tap(tester, find.byTooltip('Buka insight'));
+      await _tap(tester, find.text('Lihat koleksi'));
+      await _tap(tester, find.text('Lihat rencana'));
+      await _tap(tester, find.byType(NextMealCard).first);
+      await _tap(tester, find.byType(WaterOverviewCard));
+      await _tap(tester, find.text('Buka pantry'));
+      await _tap(tester, find.text('Masak sesuai porsi'));
+      await _tap(tester, find.text('Belanja sesuai daftar'));
+      expect(actions, [
+        'insight',
+        'collection',
+        'plan',
+        'm12',
+        'water',
+        'pantry',
+        'plan',
+        'grocery',
+      ]);
     },
   );
 
-  testWidgets(
-    'Smoke test: HomeScreen has no overflow across phones, tablets, and text scales 1.0, 1.3, 2.0',
-    (tester) async {
-      const testProfile = UserProfile(
-        weeklyBudget: 300000,
-        waterTargetMl: 2000,
-        allergies: ['Kacang'],
-        preferences: ['Murah'],
-      );
-
-      const sizes = [
-        Size(360, 640),
-        Size(411, 891),
-        Size(600, 960),
-        Size(768, 1024),
-        Size(1024, 768),
-        Size(1280, 800),
-      ];
-      const scales = [1.0, 1.3, 2.0];
-
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      tester.view.devicePixelRatio = 1.0;
-
-      for (final size in sizes) {
-        for (final scale in scales) {
-          tester.view.physicalSize = size;
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pumpWidget(
-            MediaQuery(
-              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-              child: MaterialApp(
-                theme: AppTheme.lightTheme,
-                home: HomeScreen(
-                  profile: testProfile,
-                  todayMeals: [mockCookMeals[0], mockCookMeals[1]],
-                  todayEaten: const [true, false],
-                  currentSpent: 235000,
-                  todayWaterMl: 750,
-                  streakDays: 5,
-                ),
+  testWidgets('next meal advances past eaten and elapsed entries', (
+    tester,
+  ) async {
+    Future<void> show(DateTime now, {bool lunchEaten = false}) =>
+        tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: HomeScreen(
+                profile: mockUserProfile,
+                todayMeals: _meals,
+                now: now,
+                todayEntries: [
+                  for (var i = 0; i < _entries.length; i++)
+                    if (i == 1)
+                      _entries[i].copyWith(isEaten: lunchEaten)
+                    else
+                      _entries[i],
+                ],
               ),
             ),
-          );
-          await tester.pumpAndSettle();
-          expect(
-            tester.takeException(),
-            isNull,
-            reason:
-                'HomeScreen threw overflow or error at size $size and scale $scale',
-          );
-          expect(find.byType(HomeScreen), findsOneWidget);
+          ),
+        );
+    await show(DateTime(2026, 12, 18, 10));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NextMealCard>(find.byType(NextMealCard)).meal.id,
+      'm12',
+    );
+    await show(DateTime(2026, 12, 18, 10), lunchEaten: true);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NextMealCard>(find.byType(NextMealCard)).meal.id,
+      'm15',
+    );
+    await show(DateTime(2026, 12, 18, 20));
+    await tester.pumpAndSettle();
+    expect(find.byType(NextMealCard), findsNothing);
+    expect(find.text('Tidak ada menu berikutnya hari ini'), findsOneWidget);
+  });
+
+  testWidgets('empty plan keeps planning and pantry actions available', (
+    tester,
+  ) async {
+    var opened = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: HomeScreen(
+            profile: mockUserProfile,
+            onOpenMealPlan: () => opened = true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada menu berikutnya hari ini'), findsOneWidget);
+    expect(
+      find.text('Belum ada bahan yang perlu diprioritaskan'),
+      findsOneWidget,
+    );
+    await _tap(tester, find.text('Rencanakan menu'));
+    expect(opened, isTrue);
+  });
+
+  testWidgets(
+    'phone, tablet, desktop and large text retain a scrollable layout',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      for (final size in [
+        const Size(320, 640),
+        const Size(390, 844),
+        const Size(600, 960),
+        const Size(840, 1024),
+        const Size(1280, 900),
+      ]) {
+        for (final scale in [1.0, 1.3, 2.0]) {
+          for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+            tester.view.physicalSize = size;
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: theme,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(scale)),
+                  child: child!,
+                ),
+                home: Scaffold(
+                  body: HomeScreen(
+                    profile: mockUserProfile,
+                    todayMeals: _meals,
+                    todayEntries: _entries,
+                    now: DateTime(2026, 12, 18, 10),
+                    pantryItems: mockPantryItems,
+                    onOpenCollection: () {},
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: '$size, scale $scale, ${theme.brightness}',
+            );
+            await tester.ensureVisible(find.text('Belanja sesuai daftar'));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+          }
         }
       }
     },
   );
+  testWidgets('mobile actions keep accessible tap targets', (tester) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.lightTheme, home: const MainNavigation()),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await tester.ensureVisible(find.text('Belanja sesuai daftar'));
+      await tester.pumpAndSettle();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    } finally {
+      semantics.dispose();
+    }
+  });
 }

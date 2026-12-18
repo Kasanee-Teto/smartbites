@@ -2,6 +2,7 @@
 
 import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/widgets/app_logo.dart';
+import 'package:budget_bites/core/widgets/profile_avatar.dart';
 import 'package:flutter/material.dart';
 
 class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -13,6 +14,7 @@ class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onProfileTap,
     this.onStreakTap,
     this.height = 64,
+    this.avatarAsset = '',
   });
   final String subtitle;
   final int streakDays;
@@ -20,6 +22,7 @@ class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onProfileTap;
   final VoidCallback? onStreakTap;
   final double height;
+  final String avatarAsset;
 
   @override
   Size get preferredSize => Size.fromHeight(height);
@@ -170,15 +173,12 @@ class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
                     borderRadius: BorderRadius.circular(
                       AppConstants.radiusFull,
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppConstants.spaceXs),
-                      child: CircleAvatar(
-                        radius: 14,
-                        backgroundColor: colorScheme.primaryContainer,
-                        child: Icon(
-                          Icons.person,
-                          size: 18,
-                          color: colorScheme.onPrimaryContainer,
+                    child: SizedBox.square(
+                      dimension: 48,
+                      child: Center(
+                        child: ProfileAvatar(
+                          assetPath: avatarAsset,
+                          diameter: 28,
                         ),
                       ),
                     ),

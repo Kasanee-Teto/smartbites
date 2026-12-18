@@ -30,6 +30,7 @@ flutter:
     - assets/images/pantries/
     - assets/images/onboardings/
     - assets/images/logos/
+    - assets/images/pfp/
     - assets/icons/
     - assets/fonts/playfair/OFL.txt
   fonts:
