@@ -7,6 +7,11 @@ import 'package:flutter/material.dart';
 class AppTheme {
   AppTheme._();
 
+  static const _headingVariations = [
+    FontVariation('opsz', 24),
+    FontVariation('wdth', 100),
+  ];
+
   static ThemeData get lightTheme => _buildTheme(Brightness.light);
   static ThemeData get darkTheme => _buildTheme(Brightness.dark);
 
@@ -29,12 +34,16 @@ class AppTheme {
           ? const Color(0xFF2C322B)
           : AppColors.surfaceContainerHighest,
       primary: isDark ? const Color(0xFF88D982) : AppColors.primaryDarkGreen,
-      primaryContainer: AppColors.seedColor,
+      onPrimary: isDark ? const Color(0xFF00390F) : Colors.white,
+      primaryContainer: isDark ? const Color(0xFF00531A) : AppColors.seedColor,
+      onPrimaryContainer: isDark ? const Color(0xFFA6F59F) : Colors.white,
       secondary: isDark ? const Color(0xFFFFB786) : AppColors.harvestAmber,
+      onSecondary: isDark ? const Color(0xFF502400) : Colors.white,
       secondaryContainer: isDark
           ? const Color(0xFF5E2C00)
           : const Color(0xFFFC820C),
       tertiary: isDark ? const Color(0xFF96CCFF) : AppColors.hydrationBlue,
+      onTertiary: isDark ? const Color(0xFF003353) : Colors.white,
       error: isDark ? AppColors.errorLight : AppColors.errorRed,
       errorContainer: isDark
           ? AppColors.errorContainerDark
@@ -115,6 +124,12 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
         ),
       ),
+      // 8. FloatingActionButton: green background with onPrimary (white) icon & text
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: colorScheme.primary,
+        foregroundColor: colorScheme.onPrimary,
+        shape: const StadiumBorder(),
+      ),
       // 8. InputDecoration: 8dp radius outline with surfaceContainerHighest
       // fill
       inputDecorationTheme: InputDecorationTheme(
@@ -143,29 +158,39 @@ class AppTheme {
   static TextTheme _buildTextTheme(ColorScheme colorScheme) {
     return TextTheme(
       displayLarge: TextStyle(
+        fontFamily: 'Playfair',
+        fontVariations: _headingVariations,
         fontSize: 40,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.8,
         color: colorScheme.onSurface,
       ),
       headlineLarge: TextStyle(
+        fontFamily: 'Playfair',
+        fontVariations: _headingVariations,
         fontSize: 32,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.32,
         color: colorScheme.onSurface,
       ),
       headlineMedium: TextStyle(
+        fontFamily: 'Playfair',
+        fontVariations: _headingVariations,
         fontSize: 24,
         fontWeight: FontWeight.w700,
         color: colorScheme.onSurface,
       ),
       headlineSmall: TextStyle(
-        fontSize: 20,
+        fontFamily: 'Playfair',
+        fontVariations: _headingVariations,
+        fontSize: 24,
         fontWeight: FontWeight.w600,
         color: colorScheme.onSurface,
       ),
       titleLarge: TextStyle(
-        fontSize: 18,
+        fontFamily: 'Playfair',
+        fontVariations: _headingVariations,
+        fontSize: 22,
         fontWeight: FontWeight.w600,
         color: colorScheme.onSurface,
       ),
@@ -175,16 +200,19 @@ class AppTheme {
         color: colorScheme.onSurface,
       ),
       bodyLarge: TextStyle(
+        height: 1.4,
         fontSize: 16,
         fontWeight: FontWeight.w400,
         color: colorScheme.onSurface,
       ),
       bodyMedium: TextStyle(
+        height: 1.4,
         fontSize: 14,
         fontWeight: FontWeight.w400,
         color: colorScheme.onSurface,
       ),
       bodySmall: TextStyle(
+        height: 1.3,
         fontSize: 12,
         fontWeight: FontWeight.w400,
         color: colorScheme.onSurfaceVariant,

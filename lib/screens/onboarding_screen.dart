@@ -5,7 +5,7 @@ import 'package:budget_bites/models/user_profile.dart';
 import 'package:budget_bites/utils/app_constants.dart';
 import 'package:budget_bites/utils/responsive_breakpoints.dart';
 import 'package:budget_bites/widgets/app_logo.dart';
-import 'package:budget_bites/widgets/asset_image_with_fallback.dart';
+import 'package:budget_bites/widgets/asset_image.dart';
 import 'package:budget_bites/widgets/main_navigation.dart';
 import 'package:budget_bites/widgets/page_dots.dart';
 import 'package:budget_bites/widgets/sdg_badge.dart';
@@ -47,13 +47,11 @@ class OnboardingSlide {
 
 const List<OnboardingSlide> _slides = [
   OnboardingSlide(
-    imageAsset: 'assets/images/onboarding_1.png',
+    imageAsset: 'assets/images/onboardings/onboarding_1.png',
     category: 'POLA MAKAN ANTI KANKER (KANTONG KERING)',
     title: 'Makan Enak, Hemat & Sehat Tanpa Boros',
     badgeText: 'Rp 12.500 / porsi',
     badgeIcon: Icons.eco,
-    secondaryBadgeText: '500ml Tercatat',
-    secondaryBadgeIcon: Icons.water_drop,
     bullets: [
       OnboardingBullet(
         icon: Icons.calendar_month,
@@ -78,7 +76,7 @@ const List<OnboardingSlide> _slides = [
     ],
   ),
   OnboardingSlide(
-    imageAsset: 'assets/images/onboarding_2.png',
+    imageAsset: 'assets/images/onboardings/onboarding_2.png',
     category: 'TRANSPARANSI DOMPET MAHASISWA',
     title: 'Alokasi Uang Makan Realistis',
     badgeText: 'Hemat 35% Bulanan',
@@ -104,7 +102,7 @@ const List<OnboardingSlide> _slides = [
     ],
   ),
   OnboardingSlide(
-    imageAsset: 'assets/images/onboarding_3.png',
+    imageAsset: 'assets/images/onboardings/onboarding_3.png',
     category: 'MISI HARIAN MENYENANGKAN',
     title: 'Bentuk Rutinitas Sehat & Berkelanjutan',
     badgeText: '8 Lencana Siap Diraih',
@@ -133,8 +131,9 @@ const List<OnboardingSlide> _slides = [
 ];
 
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key, this.onFinish});
+  const OnboardingScreen({super.key, this.onFinish, this.onThemeModeChanged});
   final ValueChanged<UserProfile>? onFinish;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -164,7 +163,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
 
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const MainNavigation()),
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            MainNavigation(onThemeModeChanged: widget.onThemeModeChanged),
+      ),
     );
   }
 
@@ -642,36 +644,40 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Primary Button
-          FilledButton(
-            onPressed: isLastSlide ? _finishOnboarding : _nextPage,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(
-                vertical: 14,
-                horizontal: AppConstants.spaceMd,
+          SizedBox(
+            height: 48,
+            child: FilledButton(
+              onPressed: isLastSlide ? _finishOnboarding : _nextPage,
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppConstants.spaceMd,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppConstants.radiusFull),
+                ),
               ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-              ),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    isLastSlide ? 'Mulai Rencanakan Makan (3 Menit)' : 'Lanjut',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      isLastSlide
+                          ? 'Mulai Rencanakan Makan (3 Menit)'
+                          : 'Lanjut',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: AppConstants.spaceSm),
-                  Text(
-                    isLastSlide ? '🚀' : '→',
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                ],
+                    const SizedBox(width: AppConstants.spaceSm),
+                    Icon(
+                      isLastSlide ? Icons.rocket_launch : Icons.arrow_forward,
+                      size: 18,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

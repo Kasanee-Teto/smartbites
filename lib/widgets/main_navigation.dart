@@ -1,14 +1,21 @@
 // Owner: Louis | FR: FR-02, FR-29, FR-30
 
+import 'dart:async';
+
 import 'package:budget_bites/data/mock_data.dart';
 import 'package:budget_bites/models/achievement.dart';
 import 'package:budget_bites/models/daily_log.dart';
 import 'package:budget_bites/models/grocery_item.dart';
+import 'package:budget_bites/models/hydration_reminder.dart';
 import 'package:budget_bites/models/meal.dart';
+import 'package:budget_bites/models/meal_preferences.dart';
 import 'package:budget_bites/models/pantry_item.dart';
+import 'package:budget_bites/models/planned_meal.dart';
 import 'package:budget_bites/models/user_profile.dart';
 import 'package:budget_bites/models/waste_record.dart';
 import 'package:budget_bites/models/water_record.dart';
+import 'package:budget_bites/screens/achievements_screen.dart';
+import 'package:budget_bites/screens/food_waste_screen.dart';
 import 'package:budget_bites/screens/grocery_screen.dart';
 import 'package:budget_bites/screens/home_screen.dart';
 import 'package:budget_bites/screens/insight_screen.dart';
@@ -16,16 +23,28 @@ import 'package:budget_bites/screens/meal_plan_screen.dart';
 import 'package:budget_bites/screens/pantry_screen.dart';
 import 'package:budget_bites/screens/profile_screen.dart';
 import 'package:budget_bites/screens/water_tracker_screen.dart';
+import 'package:budget_bites/utils/badge_rules.dart';
+import 'package:budget_bites/utils/budget_status.dart';
+import 'package:budget_bites/utils/formatters.dart';
+import 'package:budget_bites/utils/hydration.dart';
+import 'package:budget_bites/utils/hydration_notifications.dart';
+import 'package:budget_bites/utils/meal_planning.dart';
 import 'package:budget_bites/utils/responsive_breakpoints.dart';
+import 'package:budget_bites/utils/streak_logic.dart';
 import 'package:budget_bites/widgets/app_bar.dart';
+import 'package:budget_bites/widgets/quick_log_sheet.dart';
 import 'package:flutter/material.dart';
 
 /// Single source of truth for all shared application data (FR-02).
-/// All shared state lives in [_MainNavigationState] and flows down
-/// via constructors and callbacks.
 class MainNavigation extends StatefulWidget {
-  const MainNavigation({super.key, this.initialIndex = 0});
+  const MainNavigation({
+    super.key,
+    this.initialIndex = 0,
+    this.onThemeModeChanged,
+  });
+
   final int initialIndex;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
@@ -33,15 +52,26 @@ class MainNavigation extends StatefulWidget {
 
 class _MainNavigationState extends State<MainNavigation> {
   late int _selectedIndex;
+  int _airWasteTab = 0;
 
   // Single source of truth parent state variables
   late UserProfile _profile;
   late List<Meal> _meals;
-  late List<List<String>> _weekPlan;
-  late List<List<bool>> _eaten;
+  late List<PlannedMeal> _plan;
+  final GlobalKey _mealPlanKey = GlobalKey(debugLabel: 'meal-planner');
+  Map<Nutrient, double> _nutritionGoals = {};
+  NutritionFocus _nutritionFocus = NutritionFocus.general;
   late List<GroceryItem> _grocery;
   late List<PantryItem> _pantry;
   late List<WaterRecord> _waterRecords;
+  int _drinkSequence = 0;
+  HydrationReminder _drinkReminder = const HydrationReminder();
+  Timer? _drinkTimer;
+  late DateTime _reminderAnchor;
+  DateTime? _snoozedUntil;
+  late final VoidCallback _stopDrinkSnoozeListener;
+  ScaffoldFeatureController<MaterialBanner, MaterialBannerClosedReason>?
+  _drinkBanner;
   late List<WasteRecord> _wasteRecords;
   late List<DailyLog> _dailyLogs;
   late List<Achievement> _achievements;
@@ -116,14 +146,337 @@ class _MainNavigationState extends State<MainNavigation> {
     _selectedIndex = widget.initialIndex;
     _profile = mockUserProfile;
     _meals = List<Meal>.from(mockMeals);
-    _weekPlan = mockWeekPlan.map(List<String>.from).toList();
-    _eaten = mockEaten.map(List<bool>.from).toList();
+    _plan = seedMealPlan(DateTime.now(), mockWeekPlan, mockEaten);
     _grocery = List<GroceryItem>.from(mockGroceryItems);
     _pantry = List<PantryItem>.from(mockPantryItems);
     _waterRecords = List<WaterRecord>.from(mockWaterRecords);
     _wasteRecords = List<WasteRecord>.from(mockWasteRecords);
     _dailyLogs = List<DailyLog>.from(mockDailyLogs);
     _achievements = List<Achievement>.from(mockAchievements);
+    _stopDrinkSnoozeListener = listenForDrinkSnooze(_snoozeDrinkReminder);
+  }
+
+  @override
+  void dispose() {
+    _drinkTimer?.cancel();
+    _stopDrinkSnoozeListener();
+    if (_drinkReminder.enabled) clearDrinkNotification();
+    super.dispose();
+  }
+
+  void _syncMealLog(DateTime date) {
+    final day = calendarDay(date);
+    final eatenIds = mealsOnDay(
+      _plan,
+      day,
+    ).where((e) => e.isEaten).map((e) => e.mealId).toList();
+    final index = _dailyLogs.indexWhere((log) => sameDay(log.date, day));
+    if (index < 0) {
+      if (eatenIds.isNotEmpty) {
+        _dailyLogs.add(
+          DailyLog(
+            date: day,
+            waterMl: 0,
+            mealsEaten: eatenIds,
+            wasteLogged: false,
+            noWasteMarked: false,
+          ),
+        );
+      }
+      return;
+    }
+    final previous = _dailyLogs[index];
+    if (eatenIds.isEmpty &&
+        previous.waterMl == 0 &&
+        !previous.wasteLogged &&
+        !previous.noWasteMarked) {
+      _dailyLogs.removeAt(index);
+    } else {
+      _dailyLogs[index] = previous.copyWith(mealsEaten: eatenIds);
+    }
+  }
+
+  /// Memperbarui catatan [DailyLog] untuk hari ini berdasarkan data
+  /// air minum (_waterRecords), makanan selesai (_plan), dan sisa makanan
+  /// (_wasteRecords).
+  void _recompute() {
+    final today = calendarDay(DateTime.now());
+    final todayWater = plainWaterMl(drinksOn(_waterRecords, today));
+    final todayEatenIds = mealsOnDay(
+      _plan,
+      today,
+    ).where((m) => m.isEaten).map((m) => m.mealId).toList();
+    final todayWaste = _wasteRecords.any((w) => sameDay(w.date, today));
+
+    final idx = _dailyLogs.indexWhere((log) => sameDay(log.date, today));
+    final noWaste = idx >= 0 && _dailyLogs[idx].noWasteMarked;
+
+    final updatedLog = DailyLog(
+      date: today,
+      waterMl: todayWater,
+      mealsEaten: todayEatenIds,
+      wasteLogged: todayWaste,
+      noWasteMarked: noWaste,
+    );
+
+    if (hasActivity(updatedLog)) {
+      if (idx >= 0) {
+        _dailyLogs[idx] = updatedLog;
+      } else {
+        _dailyLogs.add(updatedLog);
+      }
+    } else {
+      if (idx >= 0) {
+        _dailyLogs.removeAt(idx);
+      }
+    }
+  }
+
+  void _savePlannedMeal(PlannedMeal entry) {
+    if (!_meals.any((meal) => meal.id == entry.mealId) ||
+        !entry.servings.isFinite ||
+        entry.servings < 0.25 ||
+        entry.servings > 10 ||
+        (entry.isEaten &&
+            calendarDay(entry.scheduledAt)
+                .isAfter(calendarDay(DateTime.now())))) {
+      return;
+    }
+    final index = _plan.indexWhere((item) => item.id == entry.id);
+    final previous = index < 0 ? null : _plan[index];
+    void apply(PlannedMeal? value) {
+      setState(() {
+        _plan.removeWhere((item) => item.id == entry.id);
+        if (value != null) _plan.add(value);
+        _syncMealLog(entry.scheduledAt);
+        if (previous != null &&
+            !sameDay(previous.scheduledAt, entry.scheduledAt)) {
+          _syncMealLog(previous.scheduledAt);
+        }
+        _recompute();
+      });
+    }
+
+    _applyWithUndo(
+      entry.isEaten ? 'Menu dicatat dimakan' : 'Rencana menu disimpan',
+      () {
+        apply(entry);
+      },
+      () {
+        apply(previous);
+      },
+    );
+  }
+
+  void _deletePlannedMeal(String id) {
+    final index = _plan.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    final previous = _plan[index];
+    _applyWithUndo(
+      'Menu dihapus dari rencana',
+      () => setState(() {
+        _plan.removeWhere((entry) => entry.id == id);
+        _syncMealLog(previous.scheduledAt);
+        _recompute();
+      }),
+      () => setState(() {
+        _plan.add(previous);
+        _syncMealLog(previous.scheduledAt);
+        _recompute();
+      }),
+    );
+  }
+
+  void _addRecipeGroceries(Meal meal, double servings) {
+    final prefix = 'recipe_${DateTime.now().microsecondsSinceEpoch}';
+    final items = recipeGroceries(meal, servings, prefix);
+    if (items.isEmpty) return;
+    final ids = items.map((item) => item.id).toSet();
+    _applyWithUndo(
+      'Bahan ditambahkan ke belanja',
+      () => setState(() => _grocery.addAll(items)),
+      () =>
+          setState(() => _grocery.removeWhere((item) => ids.contains(item.id))),
+    );
+  }
+
+  void _updateProfile(UserProfile profile) {
+    final previous = _profile;
+    _applyWithUndo(
+      'Preferensi profil disimpan',
+      () {
+        setState(() => _profile = profile);
+        if (profile.darkMode != previous.darkMode) {
+          widget.onThemeModeChanged?.call(
+            profile.darkMode ? ThemeMode.dark : ThemeMode.light,
+          );
+        }
+      },
+      () {
+        setState(() => _profile = previous);
+        if (profile.darkMode != previous.darkMode) {
+          widget.onThemeModeChanged?.call(
+            previous.darkMode ? ThemeMode.dark : ThemeMode.light,
+          );
+        }
+      },
+    );
+  }
+
+  void _saveMealPreferences(
+    List<String> allergies,
+    MealPreferences preferences,
+  ) {
+    if ((preferences.maxPrice != null &&
+            (preferences.maxPrice! < 0 || preferences.maxPrice! > 10000000)) ||
+        (preferences.maxCookMinutes != null &&
+            (preferences.maxCookMinutes! < 0 ||
+                preferences.maxCookMinutes! > 1440))) {
+      return;
+    }
+    _updateProfile(
+      _profile.copyWith(
+        allergies: List.of(allergies),
+        mealPreferences: preferences,
+      ),
+    );
+  }
+
+  void _addWasteRecord(WasteRecord record) {
+    final previousRecords = List<WasteRecord>.from(_wasteRecords);
+    final previousLogs = List<DailyLog>.from(_dailyLogs);
+    final today = calendarDay(DateTime.now());
+    _applyWithUndo(
+      'Food waste dicatat',
+      () => setState(() {
+        _wasteRecords.add(record);
+        final index = _dailyLogs.indexWhere((log) => sameDay(log.date, today));
+        if (index >= 0) {
+          _dailyLogs[index] = _dailyLogs[index].copyWith(wasteLogged: true);
+        } else {
+          _dailyLogs.add(
+            DailyLog(
+              date: today,
+              waterMl: 0,
+              mealsEaten: const [],
+              wasteLogged: true,
+              noWasteMarked: false,
+            ),
+          );
+        }
+        _recompute();
+      }),
+      () => setState(() {
+        _wasteRecords
+          ..clear()
+          ..addAll(previousRecords);
+        _dailyLogs
+          ..clear()
+          ..addAll(previousLogs);
+      }),
+    );
+  }
+
+  void _deleteWasteRecord(String id) {
+    final index = _wasteRecords.indexWhere((record) => record.id == id);
+    if (index < 0) return;
+    final removed = _wasteRecords[index];
+    _applyWithUndo(
+      'Catatan food waste dihapus',
+      () => setState(() {
+        _wasteRecords.removeAt(index);
+        _recompute();
+      }),
+      () => setState(() {
+        _wasteRecords.insert(index.clamp(0, _wasteRecords.length), removed);
+        _recompute();
+      }),
+    );
+  }
+
+  void _resetData() {
+    final previousDarkMode = _profile.darkMode;
+    _setDrinkReminder(const HydrationReminder());
+    setState(() {
+      _profile = mockUserProfile;
+      _meals = List<Meal>.from(mockMeals);
+      _plan = seedMealPlan(DateTime.now(), mockWeekPlan, mockEaten);
+      _nutritionGoals = {};
+      _nutritionFocus = NutritionFocus.general;
+      _grocery = List<GroceryItem>.from(mockGroceryItems);
+      _pantry = List<PantryItem>.from(mockPantryItems);
+      _waterRecords = List<WaterRecord>.from(mockWaterRecords);
+      _wasteRecords = List<WasteRecord>.from(mockWasteRecords);
+      _dailyLogs = List<DailyLog>.from(mockDailyLogs);
+      _achievements = List<Achievement>.from(mockAchievements);
+    });
+    if (previousDarkMode != mockUserProfile.darkMode) {
+      widget.onThemeModeChanged?.call(
+        mockUserProfile.darkMode ? ThemeMode.dark : ThemeMode.light,
+      );
+    }
+  }
+
+  List<List<String>> _currentWeekPlan(DateTime today) {
+    final monday = mondayOf(today);
+    return [
+      for (var day = 0; day < 7; day++)
+        mealsOnDay(
+          _plan,
+          calendarDay(monday, day),
+        ).map((entry) => entry.mealId).toList(),
+    ];
+  }
+
+  void _openAchievements() {
+    final today = calendarDay(DateTime.now());
+    final achievements = BadgeRules.evaluate(
+      logs: _dailyLogs,
+      waterTargetMl: _profile.waterTargetMl,
+      weekPlan: _currentWeekPlan(today),
+      meals: _meals,
+      weeklyBudget: _profile.weeklyBudget,
+      grocery: _grocery,
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (navContext) => AchievementsScreen(
+          achievements: achievements,
+          currentStreak: calculateStreak(_dailyLogs, today),
+          onBack: () => Navigator.of(navContext).pop(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAirWaste({required Widget water, required Widget waste}) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment<int>(
+                value: 0,
+                icon: Icon(Icons.water_drop_outlined),
+                label: Text('Air'),
+              ),
+              ButtonSegment<int>(
+                value: 1,
+                icon: Icon(Icons.delete_outline),
+                label: Text('Food Waste'),
+              ),
+            ],
+            selected: {_airWasteTab},
+            onSelectionChanged: (selection) =>
+                setState(() => _airWasteTab = selection.first),
+          ),
+        ),
+        Expanded(
+          child: IndexedStack(index: _airWasteTab, children: [water, waste]),
+        ),
+      ],
+    );
   }
 
   void _onItemTapped(int index) {
@@ -132,8 +485,6 @@ class _MainNavigationState extends State<MainNavigation> {
     });
   }
 
-  /// Private helper that executes an action and displays a floating SnackBar
-  /// with an "Urungkan" action button to revert the change safely.
   void _applyWithUndo(String message, VoidCallback apply, VoidCallback revert) {
     apply();
     if (!mounted) return;
@@ -156,50 +507,338 @@ class _MainNavigationState extends State<MainNavigation> {
       );
   }
 
-  void _showQuickLogPlaceholder() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Catat Cepat dibuka (fitur lengkap di Step 4)'),
-        behavior: SnackBarBehavior.floating,
+  int _lastWaterMl = 250;
+
+  void _handleLogWater(int amount) {
+    if (amount <= 0) return;
+    _lastWaterMl = amount;
+    final label = amount == 150
+        ? 'Cangkir'
+        : (amount == 250 ? 'Gelas' : 'Botol');
+    _addDrink(
+      DrinkCategory.water,
+      amount,
+      message: '✓ Minum $amount ml ($label) berhasil dicatat!',
+    );
+  }
+
+  void _addDrink(DrinkCategory category, int amount, {String? message}) {
+    if (amount <= 0) return;
+    final now = DateTime.now();
+    final drink = WaterRecord(
+      id: 'drink_${now.microsecondsSinceEpoch}_${_drinkSequence++}',
+      amountMl: amount,
+      time: now,
+      category: category,
+    );
+    _changeDrink(
+      previous: null,
+      next: drink,
+      message: message ?? '${category.label} $amount ml dicatat',
+    );
+  }
+
+  void _editDrink(WaterRecord updated) {
+    final previous = _waterRecords.where((r) => r.id == updated.id).firstOrNull;
+    if (previous == null || updated.amountMl <= 0) return;
+    _changeDrink(previous: previous, next: updated, message: 'Catatan diubah');
+  }
+
+  void _deleteDrink(String id) {
+    final previous = _waterRecords.where((r) => r.id == id).firstOrNull;
+    if (previous == null) return;
+    _changeDrink(previous: previous, next: null, message: 'Catatan dihapus');
+  }
+
+  void _changeDrink({
+    required WaterRecord? previous,
+    required WaterRecord? next,
+    required String message,
+  }) {
+    final drink = (next ?? previous)!;
+    final changesWater =
+        previous?.category == DrinkCategory.water ||
+        next?.category == DrinkCategory.water;
+    void apply(WaterRecord? record) {
+      setState(() {
+        _waterRecords.removeWhere((r) => r.id == drink.id);
+        if (record != null) _waterRecords.add(record);
+        if (changesWater) _syncPlainWaterLog(drink.time);
+      });
+      if (previous == null && record != null) {
+        _snoozedUntil = null;
+        _clearDrinkReminder();
+      }
+    }
+
+    _applyWithUndo(message, () => apply(next), () => apply(previous));
+  }
+
+  void _syncPlainWaterLog(DateTime day) {
+    final index = _dailyLogs.indexWhere((log) => sameDay(log.date, day));
+    final amount = plainWaterMl(drinksOn(_waterRecords, day));
+    if (index >= 0) {
+      final log = _dailyLogs[index].copyWith(waterMl: amount);
+      if (hasActivity(log)) {
+        _dailyLogs[index] = log;
+      } else {
+        _dailyLogs.removeAt(index);
+      }
+    } else if (amount > 0) {
+      _dailyLogs.add(
+        DailyLog(
+          date: day,
+          waterMl: amount,
+          mealsEaten: const [],
+          wasteLogged: false,
+          noWasteMarked: false,
+        ),
+      );
+    }
+  }
+
+  void _setDrinkReminder(HydrationReminder settings) {
+    setState(() => _drinkReminder = settings);
+    _drinkTimer?.cancel();
+    final now = DateTime.now();
+    _reminderAnchor =
+        drinksOn(_waterRecords, now)
+            .where((record) => !record.time.isAfter(now))
+            .fold<DateTime?>(null, (latest, record) {
+              return latest == null || record.time.isAfter(latest)
+                  ? record.time
+                  : latest;
+            }) ??
+        now;
+    _snoozedUntil = null;
+    _clearDrinkReminder();
+    if (settings.enabled) {
+      _drinkTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+        _checkDrinkReminder();
+      });
+    }
+  }
+
+  void _checkDrinkReminder() {
+    final now = DateTime.now();
+    final settings = _drinkReminder;
+    final score = hydrationScore(drinksOn(_waterRecords, now));
+    final goal = _profile.waterTargetMl;
+    if (_drinkBanner != null &&
+        (!settings.isActiveAt(now) || (settings.smart && score >= goal))) {
+      _clearDrinkReminder();
+    }
+    final anchor = _waterRecords.fold(_reminderAnchor, (latest, drink) {
+      return drink.time.isAfter(latest) && !drink.time.isAfter(now)
+          ? drink.time
+          : latest;
+    });
+    if (!settings.isDue(
+      now: now,
+      anchor: anchor,
+      score: score,
+      goal: goal,
+      snoozedUntil: _snoozedUntil,
+    )) {
+      return;
+    }
+    _snoozedUntil = null;
+    _reminderAnchor = now;
+    _clearDrinkReminder();
+    if (settings.browser) showDrinkNotification();
+    if (settings.sound || settings.alarm) playDrinkSound(alarm: settings.alarm);
+    _drinkBanner = ScaffoldMessenger.of(context).showMaterialBanner(
+      MaterialBanner(
+        leading: const Icon(Icons.notifications_active_outlined),
+        content: const Text('Sudah waktunya mencatat minuman.'),
+        actions: [
+          for (final minutes in [5, 15, 30])
+            TextButton(
+              onPressed: () => _snoozeDrinkReminder(minutes),
+              child: Text('Tunda $minutes mnt'),
+            ),
+          IconButton(
+            onPressed: _clearDrinkReminder,
+            icon: const Icon(Icons.close),
+            tooltip: 'Tutup pengingat',
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _snoozeDrinkReminder(int minutes) {
+    if (!_drinkReminder.enabled) return;
+    _snoozedUntil = DateTime.now().add(Duration(minutes: minutes));
+    _clearDrinkReminder();
+  }
+
+  void _clearDrinkReminder() {
+    _drinkBanner?.close();
+    _drinkBanner = null;
+    clearDrinkNotification();
+  }
+
+  void _handleQuickMarkMealEaten(PlannedMeal plannedMeal) {
+    _savePlannedMeal(plannedMeal.copyWith(isEaten: true));
+  }
+
+  void _handleQuickLogWaste(
+    String itemName,
+    String portion,
+    int estimatedLoss,
+  ) {
+    final now = DateTime.now();
+    final wasteRecord = WasteRecord(
+      id: 'waste_${now.millisecondsSinceEpoch}',
+      itemName: itemName,
+      portion: portion,
+      reason: 'Sisa makanan tak habis',
+      estimatedLoss: estimatedLoss,
+      date: now,
+    );
+
+    _applyWithUndo(
+      '✓ Catatan sisa $itemName ($portion) tersimpan! '
+      '(-${formatRupiah(estimatedLoss)})',
+      () {
+        setState(() {
+          _wasteRecords.add(wasteRecord);
+          _recompute();
+        });
+      },
+      () {
+        setState(() {
+          _wasteRecords.removeWhere((w) => w.id == wasteRecord.id);
+          _recompute();
+        });
+      },
+    );
+  }
+
+  void _handleQuickNoWaste() {
+    final today = calendarDay(DateTime.now());
+    final index = _dailyLogs.indexWhere((log) => sameDay(log.date, today));
+    final prevLog = index >= 0 ? _dailyLogs[index] : null;
+
+    _applyWithUndo(
+      '🌟 Hebat! Tidak ada sisa makanan hari ini (+1 Streak SDG 12.3)',
+      () {
+        setState(() {
+          final idx = _dailyLogs.indexWhere((log) => sameDay(log.date, today));
+          if (idx >= 0) {
+            _dailyLogs[idx] = _dailyLogs[idx].copyWith(noWasteMarked: true);
+          } else {
+            _dailyLogs.add(
+              DailyLog(
+                date: today,
+                waterMl: 0,
+                mealsEaten: const [],
+                wasteLogged: false,
+                noWasteMarked: true,
+              ),
+            );
+          }
+          _recompute();
+        });
+      },
+      () {
+        setState(() {
+          final currentIdx = _dailyLogs.indexWhere(
+            (log) => sameDay(log.date, today),
+          );
+          if (prevLog != null) {
+            if (currentIdx >= 0) {
+              _dailyLogs[currentIdx] = prevLog;
+            }
+          } else {
+            if (currentIdx >= 0) {
+              _dailyLogs[currentIdx] = _dailyLogs[currentIdx].copyWith(
+                noWasteMarked: false,
+              );
+            }
+          }
+          _recompute();
+        });
+      },
+    );
+  }
+
+  void _openQuickLog() {
+    final now = DateTime.now();
+    final today = calendarDay(now);
+    final todayEntries = mealsOnDay(_plan, today);
+    final todayWater = plainWaterMl(drinksOn(_waterRecords, today));
+
+    unawaited(
+      showQuickLogSheet(
+        context,
+        dailyWaterTargetMl: _profile.waterTargetMl,
+        currentWaterMl: todayWater,
+        todayPlannedMeals: todayEntries,
+        mealCatalog: _meals,
+        onLogWater: _handleLogWater,
+        onMarkMealEaten: _handleQuickMarkMealEaten,
+        onLogWaste: _handleQuickLogWaste,
+        onNoWaste: _handleQuickNoWaste,
+        lastWaterMl: _lastWaterMl,
+        pantryItems: _pantry,
+        onOpenWasteForm: () => setState(() {
+          _selectedIndex = 3;
+          _airWasteTab = 1;
+        }),
       ),
     );
   }
 
   Widget _buildFab() {
+    final colorScheme = Theme.of(context).colorScheme;
     return FloatingActionButton.extended(
-      icon: const Icon(Icons.bolt),
-      label: const Text('Catat Cepat'),
-      onPressed: _showQuickLogPlaceholder,
+      backgroundColor: colorScheme.primary,
+      foregroundColor: colorScheme.onPrimary,
+      icon: Icon(Icons.bolt, color: colorScheme.onPrimary),
+      label: Text(
+        'Catat Cepat',
+        style: TextStyle(
+          color: colorScheme.onPrimary,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      onPressed: _openQuickLog,
     );
   }
 
   List<Widget> _buildScreens() {
+    final today = calendarDay(DateTime.now());
+    final currentStreak = calculateStreak(_dailyLogs, today);
+    final streakLvl = streakLevel(currentStreak);
+    final nextProgress = nextBadgeProgress(currentStreak);
+    final todayLog = _dailyLogs
+        .where((log) => sameDay(log.date, today))
+        .firstOrNull;
+    final isLoggedToday = todayLog != null && hasActivity(todayLog);
+
     // Current water total for today
-    final todayWater = _waterRecords.fold<int>(
-      0,
-      (sum, item) => sum + item.amountMl,
+    final todayWater = plainWaterMl(drinksOn(_waterRecords, today));
+
+    // Derive weekly plan cost dynamically from single source of truth (_plan & _meals) (FR-04, FR-13)
+    final monday = mondayOf(today);
+    final weekEntries = _plan.where(
+      (e) =>
+          !e.scheduledAt.isBefore(monday) &&
+          e.scheduledAt.isBefore(calendarDay(monday, 7)),
     );
+    final weeklyPlanCost = weeklyTotal(weekEntries, _meals);
 
-    // Current spend from checked grocery items
-    final currentSpent = _grocery
-        .where((item) => item.isChecked)
-        .fold<int>(0, (sum, item) => sum + item.price);
-
-    // Streak count calculated dynamically from daily logs
-    final streakDays = _dailyLogs.isNotEmpty ? _dailyLogs.length : 5;
-
-    // Today meals (e.g. Day 0: Senin)
-    final todayMealIds = _weekPlan.isNotEmpty ? _weekPlan[0] : <String>[];
-    final todayMeals = todayMealIds
-        .map(
-          (id) =>
-              _meals.firstWhere((m) => m.id == id, orElse: () => _meals.first),
-        )
+    final mealMap = {for (final meal in _meals) meal.id: meal};
+    final todayEntries = mealsOnDay(
+      _plan,
+      today,
+    ).where((entry) => mealMap.containsKey(entry.mealId)).toList();
+    final todayMeals = todayEntries
+        .map((entry) => mealMap[entry.mealId]!)
         .toList();
-    final todayEaten = _eaten.isNotEmpty
-        ? _eaten[0]
-        : <bool>[false, false, false];
+    final todayEaten = todayEntries.map((entry) => entry.isEaten).toList();
 
     // Reference pantry, waste records, and achievements for child screen
     // integration
@@ -215,53 +854,27 @@ class _MainNavigationState extends State<MainNavigation> {
         todayMeals: todayMeals,
         todayEaten: todayEaten,
         totalWeeklyBudget: _profile.weeklyBudget,
-        currentSpent: currentSpent,
+        currentSpent: weeklyPlanCost,
         todayWaterMl: todayWater,
-        streakDays: streakDays,
-        onQuickWaterAdd: (amount) {
-          _applyWithUndo(
-            '+$amount ml air dicatat',
-            () {
-              setState(() {
-                _waterRecords.add(
-                  WaterRecord(
-                    id: 'w_${DateTime.now().millisecondsSinceEpoch}',
-                    amountMl: amount,
-                    time: DateTime.now(),
-                  ),
-                );
-              });
-            },
-            () {
-              setState(() {
-                if (_waterRecords.isNotEmpty) {
-                  _waterRecords.removeLast();
-                }
-              });
-            },
-          );
-        },
+        streakDays: currentStreak,
+        streakLevelValue: streakLvl,
+        nextTarget: nextProgress.target,
+        streakProgress: nextProgress.progress,
+        isLoggedToday: isLoggedToday,
+        onQuickWaterAdd: _handleLogWater,
         onToggleMealEaten: (slotIndex, eaten) {
-          final prev = _eaten[0][slotIndex];
-          _applyWithUndo(
-            eaten ? 'Menu ditandai selesai dimakan' : 'Tanda makan dibatalkan',
-            () {
-              setState(() {
-                _eaten[0][slotIndex] = eaten;
-              });
-            },
-            () {
-              setState(() {
-                _eaten[0][slotIndex] = prev;
-              });
-            },
-          );
+          if (slotIndex < todayEntries.length) {
+            _savePlannedMeal(todayEntries[slotIndex].copyWith(isEaten: eaten));
+          }
         },
         onOpenMealPlan: () => setState(() => _selectedIndex = 1),
+        onGoToTab: (index) => setState(() => _selectedIndex = index),
+        onOpenStreak: () => setState(() => _selectedIndex = 4),
+        onNoWaste: _handleQuickNoWaste,
         onOpenInsight: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (navContext) => InsightScreen(
-              currentSpent: currentSpent,
+              currentSpent: weeklyPlanCost,
               weeklyBudget: _profile.weeklyBudget,
               onBack: () => Navigator.of(navContext).pop(),
             ),
@@ -269,26 +882,27 @@ class _MainNavigationState extends State<MainNavigation> {
         ),
       ),
       MealPlanScreen(
-        weekPlan: _weekPlan,
-        eaten: _eaten,
+        key: _mealPlanKey,
+        entries: _plan,
         meals: _meals,
+        allergies: _profile.allergies,
+        preferences: _profile.mealPreferences,
+        onPreferencesChanged: _saveMealPreferences,
+        goals: _nutritionGoals,
+        focus: _nutritionFocus,
         weeklyBudget: _profile.weeklyBudget,
-        onToggleMealEaten: (dayIndex, slotIndex, eaten) {
-          final prev = _eaten[dayIndex][slotIndex];
+        onSave: _savePlannedMeal,
+        onDelete: _deletePlannedMeal,
+        onFocusChanged: (focus) => setState(() => _nutritionFocus = focus),
+        onGoalsChanged: (goals) {
+          final previous = _nutritionGoals;
           _applyWithUndo(
-            eaten ? 'Menu ditandai sudah dimakan' : 'Tanda makan dibatalkan',
-            () {
-              setState(() {
-                _eaten[dayIndex][slotIndex] = eaten;
-              });
-            },
-            () {
-              setState(() {
-                _eaten[dayIndex][slotIndex] = prev;
-              });
-            },
+            'Target gizi disimpan',
+            () => setState(() => _nutritionGoals = Map.of(goals)),
+            () => setState(() => _nutritionGoals = previous),
           );
         },
+        onAddToGrocery: _addRecipeGroceries,
       ),
       GroceryScreen(
         items: _grocery,
@@ -347,6 +961,7 @@ class _MainNavigationState extends State<MainNavigation> {
                   (g) => PantryItem(
                     id: 'p_${g.id}_${now.millisecondsSinceEpoch}',
                     name: g.name,
+                    imageAsset: g.imageAsset,
                     category: 'Lainnya',
                     quantity: g.quantity,
                     minQuantity: 0,
@@ -375,59 +990,46 @@ class _MainNavigationState extends State<MainNavigation> {
           },
         ),
       ),
-      WaterTrackerScreen(
-        dailyTargetMl: _profile.waterTargetMl,
-        currentWaterMl: todayWater,
-        records: _waterRecords,
-        onAddWater: (amount) {
-          _applyWithUndo(
-            '+$amount ml air berhasil dicatat',
-            () {
-              setState(() {
-                _waterRecords.add(
-                  WaterRecord(
-                    id: 'w_${DateTime.now().millisecondsSinceEpoch}',
-                    amountMl: amount,
-                    time: DateTime.now(),
-                  ),
-                );
-              });
-            },
-            () {
-              setState(() {
-                if (_waterRecords.isNotEmpty) {
-                  _waterRecords.removeLast();
-                }
-              });
-            },
-          );
-        },
+      _buildAirWaste(
+        water: WaterTrackerScreen(
+          dailyTargetMl: _profile.waterTargetMl,
+          records: _waterRecords,
+          onAddDrink: _addDrink,
+          onEditDrink: _editDrink,
+          onDeleteRecord: _deleteDrink,
+          reminder: _drinkReminder,
+          onReminderChanged: _setDrinkReminder,
+          onGoalChanged: (goal) =>
+              _updateProfile(_profile.copyWith(waterTargetMl: goal)),
+        ),
+        waste: FoodWasteScreen(
+          records: _wasteRecords,
+          onAddRecord: _addWasteRecord,
+          onDeleteRecord: _deleteWasteRecord,
+          pantryItems: _pantry,
+          recentMeals: todayMeals,
+          noWasteMarked: _dailyLogs.any(
+            (log) => sameDay(log.date, DateTime.now()) && log.noWasteMarked,
+          ),
+          onMarkNoWaste: _handleQuickNoWaste,
+        ),
       ),
       ProfileScreen(
         profile: _profile,
-        onUpdateProfile: (newProfile) {
-          final prev = _profile;
-          _applyWithUndo(
-            'Profil berhasil diperbarui',
-            () {
-              setState(() {
-                _profile = newProfile;
-              });
-            },
-            () {
-              setState(() {
-                _profile = prev;
-              });
-            },
-          );
-        },
+        onUpdateProfile: _updateProfile,
+        onResetData: _resetData,
+        onOpenAchievements: _openAchievements,
       ),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
+    final today = calendarDay(DateTime.now());
+    final currentStreak = calculateStreak(_dailyLogs, today);
     final screens = _buildScreens();
+    final extraTextHeight = MediaQuery.textScalerOf(context).scale(28) - 28;
+    final appBarHeight = 64 + (extraTextHeight > 0 ? extraTextHeight : 0.0);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -437,8 +1039,9 @@ class _MainNavigationState extends State<MainNavigation> {
         if (isCompact) {
           return Scaffold(
             appBar: SmartBitesAppBar(
+              height: appBarHeight,
               subtitle: _titles[_selectedIndex],
-              streakDays: 5,
+              streakDays: currentStreak,
             ),
             body: SafeArea(
               child: IndexedStack(index: _selectedIndex, children: screens),
@@ -448,14 +1051,17 @@ class _MainNavigationState extends State<MainNavigation> {
               onDestinationSelected: _onItemTapped,
               destinations: _destinations,
             ),
-            floatingActionButton: _buildFab(),
+            floatingActionButton: (_selectedIndex == 1 || _selectedIndex == 2)
+                ? null
+                : _buildFab(),
           );
         }
 
         return Scaffold(
           appBar: SmartBitesAppBar(
+            height: appBarHeight,
             subtitle: _titles[_selectedIndex],
-            streakDays: 5,
+            streakDays: currentStreak,
           ),
           body: SafeArea(
             child: Row(
@@ -473,7 +1079,9 @@ class _MainNavigationState extends State<MainNavigation> {
               ],
             ),
           ),
-          floatingActionButton: _buildFab(),
+          floatingActionButton: (_selectedIndex == 1 || _selectedIndex == 2)
+              ? null
+              : _buildFab(),
         );
       },
     );
