@@ -37,9 +37,9 @@ class BadgeTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(AppConstants.spaceMd),
+            padding: const EdgeInsets.all(AppConstants.spaceSm + 4),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Stack(
                   alignment: Alignment.center,
@@ -126,4 +126,115 @@ class BadgeTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dialog perayaan ringan saat satu atau lebih badge baru terbuka (FR-39).
+Future<void> showBadgeCelebrationDialog(
+  BuildContext context,
+  List<Achievement> unlockedBadges, {
+  VoidCallback? onViewAchievements,
+}) {
+  if (unlockedBadges.isEmpty) return Future<void>.value();
+  final theme = Theme.of(context);
+  final colorScheme = theme.colorScheme;
+  final titleText = unlockedBadges.length == 1
+      ? 'Lencana Baru Terbuka!'
+      : '${unlockedBadges.length} Lencana Baru Terbuka!';
+
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      icon: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: colorScheme.secondaryContainer,
+        ),
+        child: Icon(
+          Icons.emoji_events_outlined,
+          size: 32,
+          color: colorScheme.onSecondaryContainer,
+        ),
+      ),
+      title: Text(titleText, textAlign: TextAlign.center),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Kerja bagus! Kebiasaan sehat dan hematmu membawa pencapaian baru.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppConstants.spaceMd),
+              for (final badge in unlockedBadges)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppConstants.spaceSm),
+                  child: Container(
+                    padding: const EdgeInsets.all(AppConstants.spaceSm),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusMd,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        AssetImageWithFallback(
+                          assetPath: badge.iconAsset,
+                          fallbackIcon: BadgeRules.iconFor(badge.id),
+                          width: 40,
+                          height: 40,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        const SizedBox(width: AppConstants.spaceSm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                badge.title,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                badge.description,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        if (onViewAchievements != null)
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              onViewAchievements();
+            },
+            child: const Text('Lihat Pencapaian'),
+          ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Tutup'),
+        ),
+      ],
+    ),
+  );
 }

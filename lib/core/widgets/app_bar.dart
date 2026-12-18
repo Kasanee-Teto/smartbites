@@ -159,26 +159,30 @@ class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
                       ),
                     ),
 
-                  // Tombol Notifikasi (Touch target >= 48dp)
-                  IconButton(
-                    tooltip: 'Notifikasi',
-                    icon: const Icon(Icons.notifications_outlined),
-                    color: colorScheme.onSurfaceVariant,
-                    onPressed: onNotificationTap ?? () {},
-                  ),
+                  // Tombol Notifikasi (hanya tampil jika ada aksi aktif)
+                  if (onNotificationTap != null)
+                    IconButton(
+                      tooltip: 'Notifikasi',
+                      icon: const Icon(Icons.notifications_outlined),
+                      color: colorScheme.onSurfaceVariant,
+                      onPressed: onNotificationTap,
+                    ),
 
                   // Avatar Profil (Touch target >= 48dp)
-                  InkWell(
-                    onTap: onProfileTap ?? () {},
-                    borderRadius: BorderRadius.circular(
-                      AppConstants.radiusFull,
-                    ),
-                    child: SizedBox.square(
-                      dimension: 48,
-                      child: Center(
-                        child: ProfileAvatar(
-                          assetPath: avatarAsset,
-                          diameter: 28,
+                  Tooltip(
+                    message: 'Profil',
+                    child: InkWell(
+                      onTap: onProfileTap,
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusFull,
+                      ),
+                      child: SizedBox.square(
+                        dimension: 48,
+                        child: Center(
+                          child: ProfileAvatar(
+                            assetPath: avatarAsset,
+                            diameter: 28,
+                          ),
                         ),
                       ),
                     ),

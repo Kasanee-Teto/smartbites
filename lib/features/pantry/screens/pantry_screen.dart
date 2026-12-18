@@ -14,12 +14,15 @@ String _formatQty(double quantity) {
   return quantity.toString();
 }
 
+enum _PantryFilter { all, lowStock, expired }
+
 /// Pantry inventory with grouped categories, critical stock alert banner,
-/// expiry alerts, and quantity stepper adjustments (FR-18..FR-21).
+/// expiry alerts, quick filters (SHOP-06), and quantity stepper adjustments
+/// (FR-18..FR-21).
 ///
 /// State lives in MainNavigation (see docs/integration_contract.md).
 /// Embedded inside GroceryScreen's TabBarView (no separate Scaffold or AppBar).
-class PantryScreen extends StatelessWidget {
+class PantryScreen extends StatefulWidget {
   const PantryScreen({
     super.key,
     this.items = const [],
@@ -32,7 +35,14 @@ class PantryScreen extends StatelessWidget {
   final ValueChanged<PantryItem>? onUpdateItem;
   final ValueChanged<String>? onDeleteItem;
 
-  List<PantryItem> get _items => items;
+  @override
+  State<PantryScreen> createState() => _PantryScreenState();
+}
+
+class _PantryScreenState extends State<PantryScreen> {
+  _PantryFilter _filter = _PantryFilter.all;
+
+  List<PantryItem> get _items => widget.items;
 
   Widget _buildSummaryItem(
     BuildContext context, {
@@ -356,6 +366,41 @@ class PantryScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildFilterRow(
+    BuildContext context, {
+    required int lowStockCount,
+    required int expiredCount,
+  }) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: AppConstants.spaceMd),
+      child: Row(
+        children: [
+          ChoiceChip(
+            visualDensity: VisualDensity.compact,
+            label: Text('Semua (${_items.length})'),
+            selected: _filter == _PantryFilter.all,
+            onSelected: (_) => setState(() => _filter = _PantryFilter.all),
+          ),
+          const SizedBox(width: AppConstants.spaceXs),
+          ChoiceChip(
+            visualDensity: VisualDensity.compact,
+            label: Text('Stok Menipis ($lowStockCount)'),
+            selected: _filter == _PantryFilter.lowStock,
+            onSelected: (_) => setState(() => _filter = _PantryFilter.lowStock),
+          ),
+          const SizedBox(width: AppConstants.spaceXs),
+          ChoiceChip(
+            visualDensity: VisualDensity.compact,
+            label: Text('Kedaluwarsa ($expiredCount)'),
+            selected: _filter == _PantryFilter.expired,
+            onSelected: (_) => setState(() => _filter = _PantryFilter.expired),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_items.isEmpty) {
@@ -365,10 +410,21 @@ class PantryScreen extends StatelessWidget {
     final lowStockItems = _items
         .where((item) => item.quantity <= item.minQuantity)
         .toList();
+    final expiredItems = _items
+        .where(
+          (item) => getExpiryStatus(item.expiryDate) == ExpiryStatus.expired,
+        )
+        .toList();
 
-    // Group items by category (FR-18)
+    final visibleItems = switch (_filter) {
+      _PantryFilter.all => _items,
+      _PantryFilter.lowStock => lowStockItems,
+      _PantryFilter.expired => expiredItems,
+    };
+
+    // Group visible items by category (FR-18)
     final groupedItems = <String, List<PantryItem>>{};
-    for (final item in _items) {
+    for (final item in visibleItems) {
       groupedItems.putIfAbsent(item.category, () => []).add(item);
     }
 
@@ -378,25 +434,51 @@ class PantryScreen extends StatelessWidget {
     // Single flat ListView with mixed header + item children
     final listChildren = <Widget>[
       _buildSummaryCard(context),
-      if (lowStockItems.isNotEmpty)
+      _buildFilterRow(
+        context,
+        lowStockCount: lowStockItems.length,
+        expiredCount: expiredItems.length,
+      ),
+      if (_filter == _PantryFilter.all && lowStockItems.isNotEmpty)
         _buildCriticalStockBanner(context, lowStockItems),
     ];
 
-    for (final category in sortedCategories) {
-      final categoryItems = groupedItems[category]!;
+    if (visibleItems.isEmpty) {
       listChildren.add(
-        _buildCategoryHeader(context, category, categoryItems.length),
-      );
-      for (final item in categoryItems) {
-        listChildren.add(
-          PantryItemTile(
-            key: ValueKey(item.id),
-            item: item,
-            onQuantityChanged: (newQuantity) {
-              onUpdateItem?.call(item.copyWith(quantity: newQuantity));
-            },
+        Padding(
+          padding: const EdgeInsets.all(AppConstants.spaceLg),
+          child: Center(
+            child: Text(
+              _filter == _PantryFilter.expired
+                  ? 'Tidak ada bahan yang kedaluwarsa'
+                  : 'Tidak ada bahan dengan stok menipis',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
+        ),
+      );
+    } else {
+      for (final category in sortedCategories) {
+        final categoryItems = groupedItems[category]!;
+        listChildren.add(
+          _buildCategoryHeader(context, category, categoryItems.length),
         );
+        for (final item in categoryItems) {
+          listChildren.add(
+            PantryItemTile(
+              key: ValueKey(item.id),
+              item: item,
+              onQuantityChanged: (newQuantity) {
+                widget.onUpdateItem?.call(item.copyWith(quantity: newQuantity));
+              },
+              onDelete: widget.onDeleteItem == null
+                  ? null
+                  : () => widget.onDeleteItem!(item.id),
+            ),
+          );
+        }
       }
     }
 

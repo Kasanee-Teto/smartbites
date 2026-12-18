@@ -81,7 +81,7 @@ class BadgeRules {
     Achievement(
       id: smartShopper,
       title: 'Belanja Cerdas',
-      description: 'Semua item belanja sudah dicentang',
+      description: 'Centang semua belanja dan pindahkan ke Pantry',
       iconAsset: 'assets/icons/badge_shopper.png',
       target: 1,
       progress: 0,
@@ -125,9 +125,15 @@ class BadgeRules {
     required List<Meal> meals,
     required int weeklyBudget,
     required List<GroceryItem> grocery,
+    int? planTotal,
+    bool allGroceriesMovedToPantry = false,
+    int? currentStreak,
   }) {
     final active = streaks.activeDays(logs);
-    final longestStreak = streaks.longestRun(active);
+    final rawLongest = streaks.longestRun(active);
+    final longestStreak = currentStreak != null && currentStreak > rawLongest
+        ? currentStreak
+        : rawLongest;
 
     final hydrationDays = waterTargetMl <= 0
         ? 0
@@ -142,13 +148,19 @@ class BadgeRules {
         .where((day) => day.length >= 3 && day.every((id) => id.isNotEmpty))
         .length;
 
-    final priceById = {for (final m in meals) m.id: m.price};
-    final planTotal = weekPlan
-        .expand((day) => day)
-        .fold<int>(0, (sum, id) => sum + (priceById[id] ?? 0));
-    final walletSafe = planTotal > 0 && planTotal <= weeklyBudget;
-
-    final allChecked = grocery.isNotEmpty && grocery.every((g) => g.isChecked);
+    final int effectivePlanTotal;
+    if (planTotal != null) {
+      effectivePlanTotal = planTotal;
+    } else {
+      final priceById = {for (final m in meals) m.id: m.price};
+      effectivePlanTotal = weekPlan
+          .expand((day) => day)
+          .fold<int>(0, (sum, id) => sum + (priceById[id] ?? 0));
+    }
+    final walletSafe =
+        weeklyBudget > 0 &&
+        effectivePlanTotal > 0 &&
+        effectivePlanTotal <= weeklyBudget;
 
     return catalog.map((badge) {
       final int raw;
@@ -167,7 +179,7 @@ class BadgeRules {
         case antiWasteHero:
           raw = noWasteRun;
         case smartShopper:
-          raw = allChecked ? 1 : 0;
+          raw = allGroceriesMovedToPantry ? 1 : 0;
         default:
           raw = 0;
       }

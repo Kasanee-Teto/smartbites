@@ -22,11 +22,21 @@ class WaterRecord {
     required this.amountMl,
     required this.time,
     this.category = DrinkCategory.water,
+    this.customLabel,
   });
   final String id;
   final int amountMl;
   final DateTime time;
   final DrinkCategory category;
+  final String? customLabel;
+
+  /// Label tampilan minuman: memakai nama kustom bila diisi (WATER-02),
+  /// atau label kategori bawaan.
+  String get displayLabel {
+    final trimmed = customLabel?.trim();
+    if (trimmed != null && trimmed.isNotEmpty) return trimmed;
+    return category.label;
+  }
 
   double get hydrationMl => amountMl * category.creditPercent / 100;
 }

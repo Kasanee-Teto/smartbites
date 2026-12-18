@@ -82,4 +82,80 @@ void main() {
     expect(byId[BadgeRules.streak7]!.progress, 3);
     expect(byId[BadgeRules.antiWasteHero]!.progress, 3);
   });
+
+  test(
+    'Belanja Cerdas hanya terbuka setelah semua belanja dipindah ke Pantry',
+    () {
+      final beforeMove = BadgeRules.evaluate(
+        logs: const [],
+        waterTargetMl: 2000,
+        weekPlan: const [],
+        meals: const [],
+        weeklyBudget: 300000,
+        grocery: const [],
+      );
+      final afterMove = BadgeRules.evaluate(
+        logs: const [],
+        waterTargetMl: 2000,
+        weekPlan: const [],
+        meals: const [],
+        weeklyBudget: 300000,
+        grocery: const [],
+        allGroceriesMovedToPantry: true,
+      );
+      expect(
+        beforeMove
+            .firstWhere((b) => b.id == BadgeRules.smartShopper)
+            .isUnlocked,
+        isFalse,
+      );
+      expect(
+        afterMove.firstWhere((b) => b.id == BadgeRules.smartShopper).isUnlocked,
+        isTrue,
+      );
+    },
+  );
+
+  test('Dompet Aman menghormati planTotal dan menolak budget nol', () {
+    final within = BadgeRules.evaluate(
+      logs: const [],
+      waterTargetMl: 2000,
+      weekPlan: const [],
+      meals: const [],
+      weeklyBudget: 300000,
+      grocery: const [],
+      planTotal: 250000,
+    );
+    final over = BadgeRules.evaluate(
+      logs: const [],
+      waterTargetMl: 2000,
+      weekPlan: const [],
+      meals: const [],
+      weeklyBudget: 300000,
+      grocery: const [],
+      planTotal: 350000,
+    );
+    final zeroBudget = BadgeRules.evaluate(
+      logs: const [],
+      waterTargetMl: 2000,
+      weekPlan: const [],
+      meals: const [],
+      weeklyBudget: 0,
+      grocery: const [],
+      planTotal: 50000,
+    );
+
+    expect(
+      within.firstWhere((b) => b.id == BadgeRules.safeWallet).isUnlocked,
+      isTrue,
+    );
+    expect(
+      over.firstWhere((b) => b.id == BadgeRules.safeWallet).isUnlocked,
+      isFalse,
+    );
+    expect(
+      zeroBudget.firstWhere((b) => b.id == BadgeRules.safeWallet).isUnlocked,
+      isFalse,
+    );
+  });
 }

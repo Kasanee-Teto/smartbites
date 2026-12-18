@@ -69,6 +69,16 @@ void main() {
         await tester.tap(find.text('Bayam Hijau'));
         await tester.pump();
         expect(toggledId, 'g2');
+
+        // SHOP-01 & SHOP-04: no repeated store label or 'Tersedia' copy
+        expect(find.text('Pasar Tradisional'), findsNothing);
+        expect(find.text('Tersedia'), findsNothing);
+
+        // SHOP-05: quick filter for checked items
+        await tester.tap(find.text('Dipilih (1)'));
+        await tester.pump();
+        expect(find.text('Tempe Papan'), findsOneWidget);
+        expect(find.text('Bayam Hijau'), findsNothing);
       },
     );
   });

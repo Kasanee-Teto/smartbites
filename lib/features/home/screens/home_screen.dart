@@ -3,6 +3,7 @@
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/responsive_breakpoints.dart';
 import 'package:budget_bites/core/widgets/profile_avatar.dart';
+import 'package:budget_bites/features/home/widgets/health_tip_card.dart';
 import 'package:budget_bites/features/hydration/widgets/water_overview_card.dart';
 import 'package:budget_bites/features/meals/logic/next_meal.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
@@ -117,6 +118,8 @@ class HomeScreen extends StatelessWidget {
                                         pantry,
                                         const SizedBox(height: 24),
                                         wisdom,
+                                        const SizedBox(height: 24),
+                                        HealthTipCard(onTapTip: onOpenInsight),
                                       ],
                                     ),
                                   ),
@@ -134,6 +137,8 @@ class HomeScreen extends StatelessWidget {
                                   pantry,
                                   const SizedBox(height: 24),
                                   wisdom,
+                                  const SizedBox(height: 24),
+                                  HealthTipCard(onTapTip: onOpenInsight),
                                 ],
                               ),
                       ),

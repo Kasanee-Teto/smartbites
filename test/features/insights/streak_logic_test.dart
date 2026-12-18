@@ -210,6 +210,81 @@ void main() {
     });
   });
 
+  group('FR-40 one-day grace period (evaluateStreak) unit tests', () {
+    final today = DateTime(2026, 11, 6, 14, 30);
+
+    DailyLog activeLog(DateTime date) => DailyLog(
+      date: date,
+      waterMl: 500,
+      mealsEaten: const [],
+      wasteLogged: false,
+      noWasteMarked: false,
+    );
+
+    test('preserves streak across a single 1-day gap without counting the missed day', () {
+      final logs = [
+        activeLog(DateTime(2026, 11, 6)),
+        activeLog(DateTime(2026, 11, 4)),
+        activeLog(DateTime(2026, 11, 3)),
+      ];
+
+      final status = evaluateStreak(logs, today);
+      expect(status.streak, 3);
+      expect(status.graceUsed, isTrue);
+      expect(status.isBroken, isFalse);
+      expect(calculateStreak(logs, today, graceDays: 1), 3);
+    });
+
+    test(
+      'keeps streak alive when yesterday was missed and 2 days ago was active',
+      () {
+        final logs = [
+          activeLog(DateTime(2026, 11, 4)),
+          activeLog(DateTime(2026, 11, 3)),
+        ];
+
+        final status = evaluateStreak(logs, today);
+        expect(status.streak, 2);
+        expect(status.graceUsed, isTrue);
+        expect(status.isBroken, isFalse);
+      },
+    );
+
+    test('resets streak when two consecutive days are missed', () {
+      final logs = [
+        activeLog(DateTime(2026, 11, 6)),
+        activeLog(DateTime(2026, 11, 3)),
+      ];
+
+      final status = evaluateStreak(logs, today);
+      expect(status.streak, 1);
+      expect(status.graceUsed, isFalse);
+      expect(status.isBroken, isFalse);
+    });
+
+    test('marks streak as broken when last activity was 3+ days ago', () {
+      final logs = [activeLog(DateTime(2026, 11, 3))];
+
+      final status = evaluateStreak(logs, today);
+      expect(status.streak, 0);
+      expect(status.graceUsed, isFalse);
+      expect(status.isBroken, isTrue);
+    });
+
+    test('allows only one grace bridge per active streak run', () {
+      final logs = [
+        activeLog(DateTime(2026, 11, 6)),
+        activeLog(DateTime(2026, 11, 4)),
+        activeLog(DateTime(2026, 11, 2)),
+      ];
+
+      final status = evaluateStreak(logs, today);
+      expect(status.streak, 2);
+      expect(status.graceUsed, isTrue);
+      expect(status.isBroken, isFalse);
+    });
+  });
+
   group('streakLevel unit tests', () {
     test('streakLevel at 0, 2, 3, 6, 7', () {
       expect(streakLevel(0), 1);

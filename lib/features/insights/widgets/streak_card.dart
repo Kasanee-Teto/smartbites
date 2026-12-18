@@ -17,6 +17,7 @@ class StreakCard extends StatelessWidget {
     this.onTap,
     this.isLoggedToday = true,
     this.isBroken = false,
+    this.isGracePeriodActive = false,
     super.key,
   });
 
@@ -41,6 +42,9 @@ class StreakCard extends StatelessWidget {
   /// Menandai apakah streak baru saja terputus setelah sebelumnya aktif.
   final bool isBroken;
 
+  /// Menandai apakah masa tenggang 1 hari (streak freeze, FR-40) sedang menjaga streak.
+  final bool isGracePeriodActive;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -53,6 +57,10 @@ class StreakCard extends StatelessWidget {
       subtitle = isBroken
           ? 'Streak-mu istirahat dulu. Yuk mulai lagi!'
           : 'Mulai streak pertamamu hari ini!';
+    } else if (isGracePeriodActive) {
+      subtitle = isLoggedToday
+          ? 'Masa tenggang 1 hari aktif. Streak-mu aman!'
+          : 'Masa tenggang 1 hari aktif. Catat hari ini ya!';
     } else if (!isLoggedToday) {
       subtitle = 'Catat satu hal hari ini untuk menjaga streak';
     } else {
@@ -60,8 +68,8 @@ class StreakCard extends StatelessWidget {
     }
 
     final titleText = hasStreak
-        ? '$streak Hari Beruntun 🔥'
-        : 'Mulai Beruntun Pertamamu! 🔥';
+        ? '$streak Hari Beruntun'
+        : 'Mulai Beruntun Pertamamu!';
 
     return Card(
       elevation: 0,
@@ -135,6 +143,27 @@ class StreakCard extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (hasStreak && isGracePeriodActive)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.tertiaryContainer,
+                              borderRadius: BorderRadius.circular(
+                                AppConstants.radiusSm,
+                              ),
+                            ),
+                            child: Text(
+                              'Freeze aktif',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onTertiaryContainer,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 2),

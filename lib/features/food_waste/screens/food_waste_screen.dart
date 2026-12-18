@@ -265,6 +265,7 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
   }
 
   Widget _buildNoWasteCard(ThemeData theme) {
+    final colorScheme = theme.colorScheme;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppConstants.spaceMd),
@@ -273,7 +274,7 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
           children: [
             Row(
               children: [
-                Icon(Icons.eco, color: theme.colorScheme.primary),
+                Icon(Icons.eco, color: colorScheme.primary),
                 const SizedBox(width: AppConstants.spaceSm),
                 Expanded(
                   child: Text(
@@ -290,11 +291,39 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
               ],
             ),
             const SizedBox(height: AppConstants.spaceSm),
-            FilledButton.tonalIcon(
-              onPressed: widget.noWasteMarked ? null : widget.onMarkNoWaste,
-              icon: const Icon(Icons.check),
-              label: const Text('Tidak ada yang terbuang hari ini'),
-            ),
+            if (widget.noWasteMarked)
+              Container(
+                padding: const EdgeInsets.all(AppConstants.spaceSm + 4),
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.check_circle,
+                      size: 20,
+                      color: colorScheme.primary,
+                    ),
+                    const SizedBox(width: AppConstants.spaceSm),
+                    Expanded(
+                      child: Text(
+                        'Tidak ada yang terbuang hari ini',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              FilledButton.tonalIcon(
+                onPressed: widget.onMarkNoWaste,
+                icon: const Icon(Icons.check),
+                label: const Text('Tidak ada yang terbuang hari ini'),
+              ),
           ],
         ),
       ),
