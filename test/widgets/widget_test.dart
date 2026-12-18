@@ -18,6 +18,7 @@ import 'package:budget_bites/utils/formatters.dart';
 import 'package:budget_bites/utils/meal_planning.dart';
 import 'package:budget_bites/widgets/app_bar.dart';
 import 'package:budget_bites/widgets/budget_card.dart';
+import 'package:budget_bites/widgets/health_tip_card.dart';
 import 'package:budget_bites/widgets/main_navigation.dart';
 import 'package:budget_bites/widgets/meal_card.dart';
 import 'package:budget_bites/widgets/page_dots.dart';
@@ -370,23 +371,27 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Header greeting
-    expect(find.text('Halo, Rani! 👋'), findsOneWidget);
+    // 1. Header greeting (HOME-05: clear date header, GLOBAL-03: no stray emoji)
+    expect(find.textContaining('Hari ini •'), findsOneWidget);
+    expect(find.text('Halo, Rani!'), findsOneWidget);
     expect(find.text('20 thn • Mahasiswa Kost Aktif'), findsOneWidget);
-    expect(find.textContaining('Pilihan Bijak Hari Ini'), findsOneWidget);
 
     // Tap insight button
     await tester.tap(find.byIcon(Icons.tips_and_updates_outlined));
     expect(insightTapped, isTrue);
 
-    // 2. BudgetCard
-    expect(find.byType(BudgetCard), findsOneWidget);
-
-    // 3. Streak Card
-    expect(find.text('5 Hari Beruntun 🔥'), findsOneWidget);
+    // 2. Streak Card above BudgetCard (HOME-02, HOME-03)
+    expect(find.text('5 Hari Beruntun'), findsOneWidget);
     expect(find.text('Level 2'), findsOneWidget);
-    await tester.tap(find.text('5 Hari Beruntun 🔥'));
+    expect(
+      tester.getTopLeft(find.byType(StreakCard)).dy,
+      lessThan(tester.getTopLeft(find.byType(BudgetCard)).dy),
+    );
+    await tester.tap(find.text('5 Hari Beruntun'));
     expect(streakTapped, isTrue);
+
+    // 3. BudgetCard
+    expect(find.byType(BudgetCard), findsOneWidget);
 
     // 4. Water Card & Quick-log buttons
     expect(find.byType(WaterProgressCard), findsOneWidget);
@@ -430,14 +435,22 @@ void main() {
     expect(toggledSlot, 1);
     expect(toggledValue, isTrue);
 
-    // 6. Zero Waste Commitment Card
+    // 6. Swipeable Health Tips (FR-06) & Zero Waste Commitment Card
+    await tester.scrollUntilVisible(
+      find.byType(HealthTipCard),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.byType(HealthTipCard), findsOneWidget);
+    expect(find.text('Tips Sehat & Hemat'), findsOneWidget);
+
     await tester.scrollUntilVisible(
       find.text('Pahlawan Bebas Sampah'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Pahlawan Bebas Sampah'), findsOneWidget);
-    await tester.tap(find.text('Habis Semua! 🌟'));
+    await tester.tap(find.text('Habis Semua!'));
     expect(zeroWasteTapped, isTrue);
   });
 
@@ -695,7 +708,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('5 Hari Beruntun 🔥'), findsOneWidget);
+      expect(find.text('5 Hari Beruntun'), findsOneWidget);
       expect(find.text('Level 2'), findsOneWidget);
       expect(
         find.text('Pertahankan kebiasaan sehat dan hematmu!'),
@@ -735,7 +748,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Mulai Beruntun Pertamamu! 🔥'), findsOneWidget);
+      expect(find.text('Mulai Beruntun Pertamamu!'), findsOneWidget);
       expect(find.text('Mulai streak pertamamu hari ini!'), findsOneWidget);
 
       // 4. Broken streak
@@ -943,4 +956,61 @@ void main() {
       expect(find.text(formatRupiah(initialCost)), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'FR-38 & T7: tapping StreakCard on Home opens AchievementsScreen and AppBar has no dead bell',
+    (tester) async {
+      tester.view.physicalSize = const Size(390 * 2.0, 844 * 2.0);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.lightTheme, home: const MainNavigation()),
+      );
+      await tester.pumpAndSettle();
+
+      // No dead notification bell in SmartBitesAppBar (PRD Section 12)
+      expect(find.byIcon(Icons.notifications_outlined), findsNothing);
+
+      // Tapping StreakCard on Home opens AchievementsScreen directly
+      await tester.ensureVisible(find.byType(StreakCard));
+      await tester.tap(find.byType(StreakCard));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AchievementsScreen), findsOneWidget);
+      expect(find.text('Pencapaian'), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('FR-40: StreakCard displays grace period status when active', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const Scaffold(
+          body: StreakCard(
+            streak: 4,
+            level: 2,
+            nextTarget: 7,
+            progress: 4,
+            isLoggedToday: false,
+            isGracePeriodActive: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Freeze aktif'), findsOneWidget);
+    expect(
+      find.text('Masa tenggang 1 hari aktif. Catat hari ini ya!'),
+      findsOneWidget,
+    );
+  });
 }

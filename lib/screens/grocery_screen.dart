@@ -33,9 +33,12 @@ class GroceryScreen extends StatefulWidget {
   State<GroceryScreen> createState() => _GroceryScreenState();
 }
 
+enum _GroceryFilter { all, unchecked, checked }
+
 class _GroceryScreenState extends State<GroceryScreen> {
   final TextEditingController _textController = TextEditingController();
   int _activeTabIndex = 0;
+  _GroceryFilter _filter = _GroceryFilter.all;
 
   @override
   void dispose() {
@@ -46,6 +49,15 @@ class _GroceryScreenState extends State<GroceryScreen> {
   List<GroceryItem> get _items => widget.items;
 
   int get _checkedCount => _items.where((item) => item.isChecked).length;
+
+  List<GroceryItem> get _filteredItems {
+    return switch (_filter) {
+      _GroceryFilter.all => _items,
+      _GroceryFilter.unchecked =>
+        _items.where((item) => !item.isChecked).toList(),
+      _GroceryFilter.checked => _items.where((item) => item.isChecked).toList(),
+    };
+  }
 
   int get _totalPrice => _items.fold(0, (sum, item) => sum + item.price);
 
@@ -515,20 +527,69 @@ class _GroceryScreenState extends State<GroceryScreen> {
     );
   }
 
+  Widget _buildFilterRow(BuildContext context) {
+    final uncheckedCount = _items.length - _checkedCount;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppConstants.spaceMd,
+        vertical: 4,
+      ),
+      child: Row(
+        children: [
+          ChoiceChip(
+            label: Text('Semua (${_items.length})'),
+            selected: _filter == _GroceryFilter.all,
+            onSelected: (_) => setState(() => _filter = _GroceryFilter.all),
+          ),
+          const SizedBox(width: AppConstants.spaceXs),
+          ChoiceChip(
+            label: Text('Belum dibeli ($uncheckedCount)'),
+            selected: _filter == _GroceryFilter.unchecked,
+            onSelected: (_) =>
+                setState(() => _filter = _GroceryFilter.unchecked),
+          ),
+          const SizedBox(width: AppConstants.spaceXs),
+          ChoiceChip(
+            label: Text('Dipilih ($_checkedCount)'),
+            selected: _filter == _GroceryFilter.checked,
+            onSelected: (_) => setState(() => _filter = _GroceryFilter.checked),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBelanjaTab(BuildContext context) {
+    final visibleItems = _filteredItems;
     return Column(
       children: [
         _buildBudgetInsightBanner(context),
         _buildInputRow(context),
         _buildSectionHeader(context),
+        if (_items.isNotEmpty) _buildFilterRow(context),
         Expanded(
           child: _items.isEmpty
               ? _buildEmptyState(context)
+              : visibleItems.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppConstants.spaceLg),
+                    child: Text(
+                      _filter == _GroceryFilter.checked
+                          ? 'Belum ada item yang dipilih'
+                          : 'Semua item sudah dipilih',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                )
               : ListView.builder(
-                  itemCount: _items.length,
+                  itemCount: visibleItems.length,
                   padding: const EdgeInsets.only(bottom: 76),
                   itemBuilder: (context, index) {
-                    final item = _items[index];
+                    final item = visibleItems[index];
                     return GroceryItemTile(
                       key: ValueKey(item.id),
                       item: item,

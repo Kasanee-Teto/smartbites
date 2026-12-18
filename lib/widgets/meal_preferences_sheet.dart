@@ -2,7 +2,51 @@
 
 import 'package:budget_bites/models/meal.dart';
 import 'package:budget_bites/models/meal_preferences.dart';
+import 'package:budget_bites/utils/app_constants.dart';
 import 'package:flutter/material.dart';
+
+/// Komponen pilihan alergen bersama untuk Profil dan Preferensi Makan (CONS-01, FR-27).
+class AllergenChipGroup extends StatelessWidget {
+  const AllergenChipGroup({
+    required this.selected,
+    required this.onToggle,
+    this.options = mealAllergenOptions,
+    super.key,
+  });
+
+  final List<String> options;
+  final Iterable<String> selected;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final selectedSet = selected.toSet();
+    final allOptions = {...options, ...selectedSet};
+
+    return Wrap(
+      spacing: AppConstants.spaceSm,
+      runSpacing: AppConstants.spaceSm,
+      children: [
+        for (final option in allOptions)
+          FilterChip(
+            label: Text(option),
+            selected: selectedSet.contains(option),
+            selectedColor: colorScheme.errorContainer,
+            checkmarkColor: colorScheme.onErrorContainer,
+            labelStyle: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: selectedSet.contains(option)
+                  ? colorScheme.onErrorContainer
+                  : colorScheme.onSurface,
+            ),
+            onSelected: (_) => onToggle(option),
+          ),
+      ],
+    );
+  }
+}
 
 class MealPreferencesSheet extends StatefulWidget {
   const MealPreferencesSheet({
@@ -47,26 +91,9 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
     return null;
   }
 
-  static const _foodSymbols = <String, String>{
-    'Susu': '🥛',
-    'Telur': '🥚',
-    'Kacang': '🥜',
-    'Kedelai': '🫘',
-    'Gandum': '🌾',
-    'Ikan': '🐟',
-    'Udang': '🦐',
-    'Kepiting': '🦀',
-    'Kerang': '🦪',
-    'Moluska': '🦑',
-    'Santan': '🥥',
-    'Bawang': '🧅',
-    'Nanas': '🍍',
-  };
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final options = {...mealAllergenOptions, ...widget.allergies};
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -110,42 +137,14 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 14),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    const spacing = 8.0;
-                    final scale =
-                        MediaQuery.textScalerOf(context).scale(14) / 14;
-                    final minimumWidth = 100.0 * scale.clamp(1.0, 2.0);
-                    final columns =
-                        ((constraints.maxWidth + spacing) /
-                                (minimumWidth + spacing))
-                            .floor()
-                            .clamp(1, 4);
-                    final width =
-                        (constraints.maxWidth - (columns - 1) * spacing) /
-                        columns;
-                    return Wrap(
-                      spacing: spacing,
-                      runSpacing: spacing,
-                      children: [
-                        for (final label in options)
-                          SizedBox(
-                            width: width,
-                            child: _IngredientTile(
-                              label: label,
-                              symbol: _foodSymbols[label],
-                              selected: _allergies.contains(label),
-                              onTap: () => setState(() {
-                                if (!_allergies.add(label)) {
-                                  _allergies.remove(label);
-                                }
-                              }),
-                            ),
-                          ),
-                      ],
-                    );
-                  },
+                const SizedBox(height: 12),
+                AllergenChipGroup(
+                  selected: _allergies,
+                  onToggle: (label) => setState(() {
+                    if (!_allergies.add(label)) {
+                      _allergies.remove(label);
+                    }
+                  }),
                 ),
                 const SizedBox(height: 24),
                 Text('Pilihan makanan', style: theme.textTheme.titleMedium),
@@ -240,130 +239,6 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
   }
 }
 
-class _IngredientTile extends StatelessWidget {
-  const _IngredientTile({
-    required this.label,
-    required this.symbol,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final String? symbol;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final radius = BorderRadius.circular(18);
-    return Semantics(
-      label: label,
-      checked: selected,
-      enabled: true,
-      child: Material(
-        color: selected
-            ? colors.primaryContainer
-            : colors.surfaceContainerLowest,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(
-            color: selected ? colors.primary : colors.outlineVariant,
-            width: selected ? 1.8 : 1,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          excludeFromSemantics: true,
-          borderRadius: radius,
-          child: Semantics(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 112),
-              child: Stack(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 16, 8, 14),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ExcludeSemantics(
-                            child: Container(
-                              width: 46,
-                              height: 46,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? colors.surface.withAlpha(190)
-                                    : colors.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              child: label == 'Wijen'
-                                  ? CustomPaint(
-                                      size: const Size(30, 30),
-                                      painter: _SesamePainter(
-                                        colors.onSurfaceVariant,
-                                      ),
-                                    )
-                                  : symbol != null
-                                  ? Text(
-                                      symbol!,
-                                      textScaler: TextScaler.noScaling,
-                                      style: const TextStyle(fontSize: 28),
-                                    )
-                                  : Icon(
-                                      Icons.no_food_outlined,
-                                      color: colors.onSurfaceVariant,
-                                      size: 26,
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          ExcludeSemantics(
-                            child: Text(
-                              label,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                fontSize: 14,
-                                height: 1.25,
-                                fontWeight: FontWeight.w600,
-                                color: selected
-                                    ? Colors.white
-                                    : colors.onSurface,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 7,
-                    right: 7,
-                    child: ExcludeSemantics(
-                      child: Icon(
-                        selected
-                            ? Icons.check_circle_rounded
-                            : Icons.circle_outlined,
-                        size: 17,
-                        color: selected ? Colors.white : colors.onSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _DietChip extends StatelessWidget {
   const _DietChip({
     required this.label,
@@ -381,7 +256,7 @@ class _DietChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final foreground = selected ? Colors.white : colors.onSurface;
+    final foreground = selected ? colors.onPrimaryContainer : colors.onSurface;
     return ChoiceChip(
       label: Text(label),
       avatar: Icon(icon, size: 20, color: foreground),
@@ -403,42 +278,4 @@ class _DietChip extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     );
   }
-}
-
-class _SesamePainter extends CustomPainter {
-  const _SesamePainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    const seeds = <(double, double, double)>[
-      (0.30, 0.23, -0.5),
-      (0.65, 0.20, 0.7),
-      (0.47, 0.48, 0.3),
-      (0.20, 0.60, -0.6),
-      (0.76, 0.53, -0.4),
-      (0.40, 0.80, 0.6),
-      (0.70, 0.80, 0.3),
-    ];
-    for (final seed in seeds) {
-      canvas
-        ..save()
-        ..translate(seed.$1 * size.width, seed.$2 * size.height)
-        ..rotate(seed.$3)
-        ..drawOval(
-          Rect.fromCenter(
-            center: Offset.zero,
-            width: size.width * 0.13,
-            height: size.height * 0.24,
-          ),
-          paint,
-        )
-        ..restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SesamePainter oldDelegate) =>
-      oldDelegate.color != color;
 }

@@ -131,19 +131,26 @@ class AchievementsScreen extends StatelessWidget {
                     ),
                   )
                 else
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: achievements.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final textScale =
+                          (MediaQuery.textScalerOf(context).scale(14) / 14)
+                              .clamp(1.0, 1.6);
+                      final tileHeight = (268 * textScale).ceilToDouble();
+                      return GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: achievements.length,
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 220,
-                          mainAxisSpacing: AppConstants.spaceMd,
-                          crossAxisSpacing: AppConstants.spaceMd,
-                          mainAxisExtent: 290,
+                          mainAxisSpacing: AppConstants.spaceSm + 4,
+                          crossAxisSpacing: AppConstants.spaceSm + 4,
+                          mainAxisExtent: tileHeight,
                         ),
-                    itemBuilder: (context, index) {
-                      return BadgeTile(achievement: achievements[index]);
+                        itemBuilder: (context, index) {
+                          return BadgeTile(achievement: achievements[index]);
+                        },
+                      );
                     },
                   ),
               ],

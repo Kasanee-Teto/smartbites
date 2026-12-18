@@ -82,10 +82,12 @@ class PantryItemTile extends StatelessWidget {
   const PantryItemTile({
     required this.item,
     required this.onQuantityChanged,
+    this.onDelete,
     super.key,
   });
   final PantryItem item;
   final ValueChanged<double> onQuantityChanged;
+  final VoidCallback? onDelete;
 
   Widget _buildExpiryBadge(BuildContext context, DateTime expiryDate) {
     final theme = Theme.of(context);
@@ -340,6 +342,21 @@ class PantryItemTile extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (status == ExpiryStatus.expired && onDelete != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: onDelete,
+                      style: TextButton.styleFrom(
+                        foregroundColor: colorScheme.error,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      label: const Text('Hapus dari Pantry'),
+                    ),
+                  ),
+                ],
               ],
             ),
           ],

@@ -79,7 +79,7 @@ const List<OnboardingSlide> _slides = [
     imageAsset: 'assets/images/onboardings/onboarding_2.png',
     category: 'TRANSPARANSI DOMPET MAHASISWA',
     title: 'Alokasi Uang Makan Realistis',
-    badgeText: 'Hemat 35% Bulanan',
+    badgeText: 'Pantau Estimasi Mingguan',
     badgeIcon: Icons.savings,
     bullets: [
       OnboardingBullet(
@@ -116,9 +116,8 @@ const List<OnboardingSlide> _slides = [
       ),
       OnboardingBullet(
         icon: Icons.recycling,
-        title: 'Hitung Pengurangan Emisi Karbon',
-        description:
-            'Lihat langsung berapa gram makanan yang berhasil kamu selamatkan.',
+        title: 'Catat & Kurangi Makanan Terbuang',
+        description: 'Pantau estimasi kerugian makanan terbuang untuk mendukung SDG 12.3.',
       ),
       OnboardingBullet(
         icon: Icons.tips_and_updates,
@@ -162,11 +161,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
 
-    Navigator.of(context).pushReplacement(
+    Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(
         builder: (_) =>
             MainNavigation(onThemeModeChanged: widget.onThemeModeChanged),
       ),
+      (_) => false,
     );
   }
 

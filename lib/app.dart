@@ -1,8 +1,11 @@
-// Owner: Louis | FR: FR-01, FR-03
+// Owner: Louis | FR: FR-01, FR-03, FR-29
+
+import 'dart:async';
 
 import 'package:budget_bites/i18n/generated/app_localizations.dart';
 import 'package:budget_bites/screens/welcome_screen.dart';
 import 'package:budget_bites/theme/app_theme.dart';
+import 'package:budget_bites/utils/local_storage.dart';
 import 'package:flutter/material.dart';
 
 class SmartBitesApp extends StatefulWidget {
@@ -27,12 +30,25 @@ class _SmartBitesAppState extends State<SmartBitesApp> {
   void initState() {
     super.initState();
     _themeMode = widget.initialThemeMode;
+    unawaited(_restoreThemeMode());
+  }
+
+  Future<void> _restoreThemeMode() async {
+    final savedDark = await LocalStorage.loadDarkMode();
+    if (!mounted || savedDark == null) return;
+    final restored = savedDark ? ThemeMode.dark : ThemeMode.light;
+    if (restored != _themeMode) {
+      setState(() => _themeMode = restored);
+    }
   }
 
   void handleThemeModeChanged(ThemeMode mode) {
     setState(() {
       _themeMode = mode;
     });
+    if (mode != ThemeMode.system) {
+      unawaited(LocalStorage.saveDarkMode(isDark: mode == ThemeMode.dark));
+    }
     widget.onThemeModeChanged?.call(mode);
   }
 

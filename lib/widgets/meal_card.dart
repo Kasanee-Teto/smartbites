@@ -14,6 +14,7 @@ class MealCard extends StatelessWidget {
     this.time,
     this.isEaten,
     this.hasAllergy = false,
+    this.compact = false,
     this.onTap,
     this.onEdit,
     this.onDelete,
@@ -26,6 +27,7 @@ class MealCard extends StatelessWidget {
   final String? time;
   final bool? isEaten;
   final bool hasAllergy;
+  final bool compact;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -105,37 +107,42 @@ class MealCard extends StatelessWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Wrap(
                     spacing: 12,
                     runSpacing: 6,
                     children: [
                       Text(
-                        formatRupiah((meal.price * servings).round()),
+                        meal.source == MealSource.cook
+                            ? 'Estimasi bahan ${formatRupiah((meal.price * servings).round())}'
+                            : formatRupiah((meal.price * servings).round()),
                         style: TextStyle(
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       Text('${(meal.calories * servings).round()} kkal'),
-                      Text(
-                        meal.source == MealSource.cook
-                            ? '${meal.cookTimeMinutes} menit masak'
-                            : 'Siap makan',
-                      ),
+                      if (!compact)
+                        Text(
+                          meal.source == MealSource.cook
+                              ? '${meal.cookTimeMinutes} menit masak'
+                              : 'Siap makan',
+                        ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Protein $protein g • Karbo $carbs g • Lemak $fat g',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  if (meal.diet != null) ...[
+                  if (!compact) ...[
                     const SizedBox(height: 6),
                     Text(
-                      'Tag resep: ${meal.diet!.label}',
+                      'Protein $protein g • Karbo $carbs g • Lemak $fat g',
                       style: theme.textTheme.bodySmall,
                     ),
+                    if (meal.diet != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Tag resep: ${meal.diet!.label}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
                   ],
                   if (hasAllergy) ...[
                     const SizedBox(height: 8),

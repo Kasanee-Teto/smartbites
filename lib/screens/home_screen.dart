@@ -4,9 +4,11 @@
 import 'package:budget_bites/models/meal.dart';
 import 'package:budget_bites/models/user_profile.dart';
 import 'package:budget_bites/utils/app_constants.dart';
+import 'package:budget_bites/utils/meal_planning.dart';
 import 'package:budget_bites/utils/responsive_breakpoints.dart';
 import 'package:budget_bites/utils/streak_logic.dart';
 import 'package:budget_bites/widgets/budget_card.dart';
+import 'package:budget_bites/widgets/health_tip_card.dart';
 import 'package:budget_bites/widgets/meal_card.dart';
 import 'package:budget_bites/widgets/streak_card.dart';
 import 'package:budget_bites/widgets/water_progress_card.dart';
@@ -30,9 +32,12 @@ class HomeScreen extends StatelessWidget {
     this.nextTarget,
     this.streakProgress,
     this.isLoggedToday = true,
+    this.isStreakBroken = false,
+    this.isGracePeriodActive = false,
     this.onQuickWaterAdd,
     this.onLogWater,
     this.onToggleMealEaten,
+    this.onOpenMealDetail,
     this.onOpenMealPlan,
     this.onGoToTab,
     this.onOpenInsight,
@@ -79,6 +84,12 @@ class HomeScreen extends StatelessWidget {
   /// Apakah pengguna sudah mencatat aktivitas hari ini (default true).
   final bool isLoggedToday;
 
+  /// Menandai apakah streak baru saja terputus setelah sebelumnya aktif.
+  final bool isStreakBroken;
+
+  /// Menandai apakah masa tenggang 1 hari (FR-40) sedang menjaga streak.
+  final bool isGracePeriodActive;
+
   /// Callback cepat penambahan asupan air minum (kompatibilitas kontrak).
   final ValueChanged<int>? onQuickWaterAdd;
 
@@ -88,6 +99,9 @@ class HomeScreen extends StatelessWidget {
   /// Callback toggle status makan untuk slot menu tertentu.
   // ignore: avoid_positional_boolean_parameters
   final void Function(int slotIndex, bool eaten)? onToggleMealEaten;
+
+  /// Callback untuk membuka detail menu saat kartu menu diketuk (HOME-06).
+  final ValueChanged<Meal>? onOpenMealDetail;
 
   /// Callback untuk berpindah ke tab Perencana Makan.
   final VoidCallback? onOpenMealPlan;
@@ -159,13 +173,15 @@ class HomeScreen extends StatelessWidget {
       children: [
         _buildGreetingHeader(context, theme, colorScheme),
         const SizedBox(height: AppConstants.spaceMd),
-        _buildBudgetCard(context),
-        const SizedBox(height: AppConstants.spaceMd),
         _buildStreakCard(context, theme, colorScheme),
+        const SizedBox(height: AppConstants.spaceMd),
+        _buildBudgetCard(context),
         const SizedBox(height: AppConstants.spaceMd),
         _buildWaterCard(context, theme, colorScheme),
         const SizedBox(height: AppConstants.spaceLg),
         _buildTodayMenuSection(context, theme, colorScheme),
+        const SizedBox(height: AppConstants.spaceMd),
+        HealthTipCard(onTapTip: onOpenInsight),
         const SizedBox(height: AppConstants.spaceMd),
         _buildZeroWasteCard(context, theme, colorScheme),
         // Jarak aman agar FloatingActionButton 'Catat Cepat' tidak menutupi kartu
@@ -193,24 +209,26 @@ class HomeScreen extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Kolom Kiri: Budget, Streak, Water Progress
+              // Kolom Kiri: Streak, Budget, Water Progress (HOME-03)
               Expanded(
                 child: Column(
                   children: [
-                    _buildBudgetCard(context),
-                    const SizedBox(height: AppConstants.spaceMd),
                     _buildStreakCard(context, theme, colorScheme),
+                    const SizedBox(height: AppConstants.spaceMd),
+                    _buildBudgetCard(context),
                     const SizedBox(height: AppConstants.spaceMd),
                     _buildWaterCard(context, theme, colorScheme),
                   ],
                 ),
               ),
               const SizedBox(width: AppConstants.spaceLg),
-              // Kolom Kanan: Menu Hari Ini & Zero Waste Commitment
+              // Kolom Kanan: Menu Hari Ini, Health Tips & Zero Waste Commitment
               Expanded(
                 child: Column(
                   children: [
                     _buildTodayMenuSection(context, theme, colorScheme),
+                    const SizedBox(height: AppConstants.spaceMd),
+                    HealthTipCard(onTapTip: onOpenInsight),
                     const SizedBox(height: AppConstants.spaceMd),
                     _buildZeroWasteCard(context, theme, colorScheme),
                   ],
@@ -239,10 +257,22 @@ class HomeScreen extends StatelessWidget {
     final subtitleText = userBio.trim().isNotEmpty
         ? userBio.trim()
         : 'Pola Hidup Sehat & Hemat';
+    final todayLabel = mealDateLabel(DateTime.now());
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Tanggal hari ini jelas di bagian atas Beranda (HOME-05)
+        Text(
+          'Hari ini • $todayLabel',
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: colorScheme.primary,
+            fontWeight: FontWeight.w600,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
         // Baris Header: Salam + Tombol Insight
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -252,7 +282,7 @@ class HomeScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Halo, $displayName! 👋',
+                    'Halo, $displayName!',
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: colorScheme.onSurface,
@@ -285,50 +315,6 @@ class HomeScreen extends StatelessWidget {
               icon: const Icon(Icons.tips_and_updates_outlined),
             ),
           ],
-        ),
-        const SizedBox(height: AppConstants.spaceSm),
-
-        // Compact Inspirational Daily Micro-Banner (HTML line 35-41)
-        InkWell(
-          onTap: onOpenInsight,
-          borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppConstants.spaceMd,
-              vertical: 10,
-            ),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.spa_outlined,
-                  size: 20,
-                  color: colorScheme.secondary,
-                ),
-                const SizedBox(width: AppConstants.spaceSm),
-                Expanded(
-                  child: Text(
-                    'Pilihan Bijak Hari Ini: Sayur segar lebih hemat 35% di pasar pagi!',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: AppConstants.spaceXs),
-                Icon(
-                  Icons.arrow_forward,
-                  size: 16,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
         ),
       ],
     );
@@ -364,6 +350,8 @@ class HomeScreen extends StatelessWidget {
       nextTarget: nextTarget ?? badgeProgress.target,
       progress: streakProgress ?? badgeProgress.progress,
       isLoggedToday: isLoggedToday,
+      isBroken: isStreakBroken,
+      isGracePeriodActive: isGracePeriodActive,
       onTap: onOpenStreak ?? () => onGoToTab?.call(4),
     );
   }
@@ -393,59 +381,22 @@ class HomeScreen extends StatelessWidget {
     ThemeData theme,
     ColorScheme colorScheme,
   ) {
-    const dayNames = {
-      1: 'Senin',
-      2: 'Selasa',
-      3: 'Rabu',
-      4: 'Kamis',
-      5: 'Jumat',
-      6: 'Sabtu',
-      7: 'Minggu',
-    };
-    final todayDayName = dayNames[DateTime.now().weekday] ?? 'Hari Ini';
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Judul Menu Hari Ini + Chip Hari + Link Lihat Rencana
+        // Judul Menu Hari Ini + Link Lihat Rencana (HOME-05)
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: AppConstants.spaceSm,
           runSpacing: 4,
           children: [
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppConstants.spaceSm,
-              runSpacing: 4,
-              children: [
-                Text(
-                  'Menu Hari Ini',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(
-                      AppConstants.radiusFull,
-                    ),
-                  ),
-                  child: Text(
-                    todayDayName,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
+            Text(
+              'Menu Hari Ini',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
             ),
             TextButton.icon(
               onPressed: _navigateToMealPlan,
@@ -483,7 +434,14 @@ class HomeScreen extends StatelessWidget {
                 time: timeStr,
                 isEaten: isEaten,
                 hasAllergy: hasAllergy,
-                onTap: _navigateToMealPlan,
+                compact: true,
+                onTap: () {
+                  if (onOpenMealDetail != null) {
+                    onOpenMealDetail!(meal);
+                  } else {
+                    _navigateToMealPlan();
+                  }
+                },
                 onEatenChanged: (val) {
                   onToggleMealEaten?.call(index, val);
                 },
@@ -642,7 +600,7 @@ class HomeScreen extends StatelessWidget {
                     shape: const StadiumBorder(),
                   ),
                   child: const Text(
-                    'Habis Semua! 🌟',
+                    'Habis Semua!',
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                 ),

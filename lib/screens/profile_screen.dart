@@ -1,13 +1,13 @@
 // Owner: Edbert | FR: FR-26, FR-27, FR-28
 // Design: stitch_smartbites_meal_budget_planner/smartbites_profil_pencapaian/code.html
 
+import 'package:budget_bites/models/meal_preferences.dart';
 import 'package:budget_bites/models/user_profile.dart';
 import 'package:budget_bites/utils/app_constants.dart';
 import 'package:budget_bites/utils/formatters.dart';
 import 'package:budget_bites/utils/responsive_breakpoints.dart';
 import 'package:budget_bites/widgets/list_tile_spacing.dart';
 import 'package:budget_bites/widgets/meal_preferences_sheet.dart';
-import 'package:budget_bites/widgets/option_icon.dart';
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -27,21 +27,7 @@ class ProfileScreen extends StatefulWidget {
   static const int maxWaterMl = AppConstants.maxWaterTargetMl;
   static const int waterStepMl = 250;
 
-  static const List<String> allergyOptions = [
-    'Kacang',
-    'Telur',
-    'Kedelai',
-    'Susu',
-    'Seafood',
-    'Gluten',
-  ];
-
-  static const List<String> preferenceOptions = [
-    'Hemat',
-    'Tinggi Protein',
-    'Vegetarian',
-    'Rendah Kalori',
-  ];
+  static const List<String> allergyOptions = mealAllergenOptions;
 
   final UserProfile profile;
   final ValueChanged<UserProfile>? onUpdateProfile;
@@ -239,40 +225,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     final allergyCard = _SectionCard(
-      title: 'Alergi Makanan',
+      title: 'Alergi & Bahan Dihindari',
       icon: Icons.warning_amber_rounded,
       iconColor: theme.colorScheme.error,
-      child: _ChipGroup(
-        options: ProfileScreen.allergyOptions,
+      child: AllergenChipGroup(
         selected: profile.allergies,
-        isAllergy: true,
         onToggle: (value) {
           final isSelected = !profile.allergies.contains(value);
           _update(
             profile.copyWith(
               allergies: _toggled(
                 profile.allergies,
-                value,
-                selected: isSelected,
-              ),
-            ),
-          );
-        },
-      ),
-    );
-
-    final preferenceCard = _SectionCard(
-      title: 'Preferensi Makanan',
-      icon: Icons.favorite_border,
-      child: _ChipGroup(
-        options: ProfileScreen.preferenceOptions,
-        selected: profile.preferences,
-        onToggle: (value) {
-          final isSelected = !profile.preferences.contains(value);
-          _update(
-            profile.copyWith(
-              preferences: _toggled(
-                profile.preferences,
                 value,
                 selected: isSelected,
               ),
@@ -289,35 +252,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              OptionIcon(icon: Icons.tune, color: theme.colorScheme.primary),
-              const SizedBox(width: AppConstants.spaceSm),
-              Expanded(
-                child: Text(
-                  'Pilihan makanan: '
-                  '${mealPrefs.diet?.label ?? 'Tanpa preferensi'}',
-                ),
+          ListTileSpacing(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Pola makan'),
+              subtitle: Text(mealPrefs.diet?.label ?? 'Tanpa preferensi'),
+            ),
+          ),
+          ListTileSpacing(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Anggaran maksimal per porsi'),
+              subtitle: Text(
+                mealPrefs.maxPrice == null
+                    ? 'Tanpa batas'
+                    : formatRupiah(mealPrefs.maxPrice!),
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: AppConstants.spaceSm),
-          Text(
-            'Anggaran per porsi: '
-            '${mealPrefs.maxPrice == null ? 'Tanpa batas' : formatRupiah(mealPrefs.maxPrice!)}',
+          ListTileSpacing(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Waktu masak maksimal'),
+              subtitle: Text(
+                mealPrefs.maxCookMinutes == null
+                    ? 'Tanpa batas'
+                    : '${mealPrefs.maxCookMinutes} menit',
+              ),
+            ),
           ),
-          const SizedBox(height: AppConstants.spaceXs),
-          Text(
-            'Waktu masak: '
-            '${mealPrefs.maxCookMinutes == null ? 'Tanpa batas' : '${mealPrefs.maxCookMinutes} menit maksimal'}',
-          ),
-          const SizedBox(height: AppConstants.spaceMd),
-          FilledButton.icon(
-            onPressed: widget.onUpdateProfile == null
-                ? null
-                : _editMealPreferences,
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Ubah preferensi makan'),
+          const Divider(height: 1),
+          ListTileSpacing(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Ubah preferensi makan'),
+              subtitle: const Text(
+                'Atur diet, batas harga, dan waktu masak untuk katalog menu',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: widget.onUpdateProfile == null
+                  ? null
+                  : _editMealPreferences,
+            ),
           ),
         ],
       ),
@@ -388,7 +364,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         budgetCard,
                         waterCard,
                         allergyCard,
-                        preferenceCard,
                         mealPreferenceCard,
                         appCard,
                       ]),
@@ -408,7 +383,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: _withGaps([
                               allergyCard,
-                              preferenceCard,
                               mealPreferenceCard,
                               appCard,
                             ]),
@@ -461,54 +435,6 @@ class _SectionCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _ChipGroup extends StatelessWidget {
-  const _ChipGroup({
-    required this.options,
-    required this.selected,
-    required this.onToggle,
-    this.isAllergy = false,
-  });
-
-  final List<String> options;
-  final List<String> selected;
-  final bool isAllergy;
-  final ValueChanged<String> onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    final selectedColor = isAllergy
-        ? colorScheme.errorContainer
-        : colorScheme.primary;
-    final selectedTextColor = isAllergy
-        ? colorScheme.onErrorContainer
-        : colorScheme.onPrimary;
-
-    return Wrap(
-      spacing: AppConstants.spaceSm,
-      runSpacing: AppConstants.spaceSm,
-      children: [
-        for (final option in options)
-          FilterChip(
-            label: Text(option),
-            selected: selected.contains(option),
-            selectedColor: selectedColor,
-            checkmarkColor: selectedTextColor,
-            labelStyle: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: selected.contains(option)
-                  ? selectedTextColor
-                  : colorScheme.onSurface,
-            ),
-            onSelected: (_) => onToggle(option),
-          ),
-      ],
     );
   }
 }

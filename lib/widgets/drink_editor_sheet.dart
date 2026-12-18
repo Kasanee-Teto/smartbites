@@ -15,21 +15,27 @@ class DrinkEditorSheet extends StatefulWidget {
 class _DrinkEditorSheetState extends State<DrinkEditorSheet> {
   final _form = GlobalKey<FormState>();
   late DrinkCategory _category = widget.record?.category ?? DrinkCategory.water;
+  late final TextEditingController _customName = TextEditingController(
+    text: widget.record?.customLabel ?? '',
+  );
   late final TextEditingController _volume = TextEditingController(
     text: '${widget.record?.amountMl ?? _category.defaultMl}',
   );
 
   @override
   void dispose() {
+    _customName.dispose();
     _volume.dispose();
     super.dispose();
   }
 
   void _save() {
     if (!_form.currentState!.validate()) return;
+    final trimmedName = _customName.text.trim();
     Navigator.pop(context, (
       category: _category,
       volume: int.parse(_volume.text),
+      customLabel: trimmedName.isEmpty ? null : trimmedName,
     ));
   }
 
@@ -87,6 +93,17 @@ class _DrinkEditorSheetState extends State<DrinkEditorSheet> {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ],
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _customName,
+                textInputAction: TextInputAction.next,
+                maxLength: 40,
+                decoration: const InputDecoration(
+                  labelText: 'Nama minuman khusus (opsional)',
+                  hintText: 'Contoh: Air Kelapa, Susu Kedelai',
+                  counterText: '',
+                ),
+              ),
               const SizedBox(height: 16),
               Wrap(
                 spacing: 8,

@@ -20,11 +20,13 @@ class InsightScreen extends StatelessWidget {
     super.key,
     this.currentSpent = 0,
     this.weeklyBudget = 300000,
+    this.dailySpent,
     this.onBack,
   });
 
   final int currentSpent;
   final int weeklyBudget;
+  final List<int>? dailySpent;
   final VoidCallback? onBack;
 
   static const List<String> _dayLabels = [
@@ -49,6 +51,10 @@ class InsightScreen extends StatelessWidget {
   ];
 
   List<int> get _dailySpend {
+    final provided = dailySpent;
+    if (provided != null && provided.length == 7) {
+      return [for (final amount in provided) math.max(0, amount)];
+    }
     final safeSpent = math.max(0, currentSpent);
     if (safeSpent == 0) {
       return List<int>.filled(7, 0);

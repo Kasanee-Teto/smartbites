@@ -1,3 +1,4 @@
+import 'package:budget_bites/models/meal_preferences.dart';
 import 'package:budget_bites/models/user_profile.dart';
 import 'package:budget_bites/screens/profile_screen.dart';
 import 'package:flutter/material.dart';
@@ -101,4 +102,17 @@ void main() {
 
     expect(resetCount, 1);
   });
+
+  testWidgets(
+    'daftar alergi Profil selaras dengan mealAllergenOptions (CONS-01)',
+    (tester) async {
+      expect(ProfileScreen.allergyOptions, equals(mealAllergenOptions));
+      await tester.pumpWidget(_wrap(const ProfileScreen(profile: _profile)));
+
+      expect(find.text('Gandum'), findsOneWidget);
+      expect(find.text('Udang'), findsOneWidget);
+      expect(find.text('Seafood'), findsNothing);
+      expect(find.text('Gluten'), findsNothing);
+    },
+  );
 }

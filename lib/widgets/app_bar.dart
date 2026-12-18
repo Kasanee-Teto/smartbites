@@ -156,29 +156,36 @@ class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
                       ),
                     ),
 
-                  // Tombol Notifikasi (Touch target >= 48dp)
-                  IconButton(
-                    tooltip: 'Notifikasi',
-                    icon: const Icon(Icons.notifications_outlined),
-                    color: colorScheme.onSurfaceVariant,
-                    onPressed: onNotificationTap ?? () {},
-                  ),
+                  // Tombol Notifikasi (hanya tampil jika ada aksi aktif)
+                  if (onNotificationTap != null)
+                    IconButton(
+                      tooltip: 'Notifikasi',
+                      icon: const Icon(Icons.notifications_outlined),
+                      color: colorScheme.onSurfaceVariant,
+                      onPressed: onNotificationTap,
+                    ),
 
                   // Avatar Profil (Touch target >= 48dp)
-                  InkWell(
-                    onTap: onProfileTap ?? () {},
-                    borderRadius: BorderRadius.circular(
-                      AppConstants.radiusFull,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppConstants.spaceXs),
-                      child: CircleAvatar(
-                        radius: 14,
-                        backgroundColor: colorScheme.primaryContainer,
-                        child: Icon(
-                          Icons.person,
-                          size: 18,
-                          color: colorScheme.onPrimaryContainer,
+                  Tooltip(
+                    message: 'Profil',
+                    child: InkWell(
+                      onTap: onProfileTap,
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusFull,
+                      ),
+                      child: SizedBox(
+                        width: AppConstants.minTouchTarget,
+                        height: AppConstants.minTouchTarget,
+                        child: Center(
+                          child: CircleAvatar(
+                            radius: 14,
+                            backgroundColor: colorScheme.primaryContainer,
+                            child: Icon(
+                              Icons.person,
+                              size: 18,
+                              color: colorScheme.onPrimaryContainer,
+                            ),
+                          ),
                         ),
                       ),
                     ),
