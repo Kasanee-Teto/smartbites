@@ -124,16 +124,22 @@ Before expanding scope, prioritize consistency between features, clear Indonesia
 | Path | Responsibility | Navigation guidance |
 | --- | --- | --- |
 | [main.dart](lib/main.dart), [app.dart](lib/app.dart) | Bootstrap, app shell, and theme selection | Start here for initial routes, MaterialApp behavior, or theme ownership |
-| [Models](lib/models/) | Domain types | Check fields, constructors, defaults, and consumers before changing a model |
-| [Mock data](lib/data/mock_data.dart) | Shared sample data | Inspect how runtime state copies fixtures before changing defaults or collections |
-| [Screens](lib/screens/) | Feature screens | Follow constructor inputs and callbacks back to the shared state owner |
-| [Widgets](lib/widgets/) | Navigation, shared state integration, and reusable UI | Check callers before changing a shared widget's API or appearance |
-| [Theme](lib/theme/), [utilities](lib/utils/) | Theme, tokens, formatting, breakpoints, and domain helpers | Reuse these instead of duplicating styling or calculation rules |
+| [Features](lib/features/) | Feature-owned models, screens, widgets, rules, and services | Check fields, constructors, defaults, and consumers before changing a model |
+| [Mock data](lib/navigation/data/mock_data.dart) | Shared sample data | Inspect how runtime state copies fixtures before changing defaults or collections |
+| [Navigation](lib/navigation/) | App navigation and shared state integration | Follow constructor inputs and callbacks back to the shared state owner |
+| [Widgets](lib/core/widgets/) | Feature-agnostic UI and responsive layout | Check callers before changing a shared widget's API or appearance |
+| [Core](lib/core/), [theme](lib/core/theme/), [utilities](lib/core/utils/) | Shared constants, colors, formatting, breakpoints, and feature-agnostic UI; no feature imports | Reuse these instead of duplicating styling or calculation rules |
 | [Tests](test/) | Unit and widget tests | Find behavioral assertions; do not assume every feature already has coverage |
 | [Assets](assets/) | Bundled images and icons | Verify declarations, fallback behavior, and redistribution rights |
 | [Android](android/), [web](web/) | Platform configuration | Change only the platform affected by the task; inspect build/runtime implications |
 | [Documentation](docs/) | Integration guidance | Keep contracts consistent with approved source changes |
 | [Workflows](.github/workflows/) | CI and packaging | Read exact steps; a workflow name does not establish which checks it runs |
+
+Feature ownership follows `lib/features/{home,meals,hydration,pantry,grocery,food_waste,insights,achievements,profile,onboarding}/`.
+Keep behavior-specific models/rules/widgets with their feature, even when Home
+shows them. Core must not import features. Keep feature dependencies acyclic;
+compose cross-feature UI in navigation. Group tests in `test/features/<feature>/`,
+`test/core/`, or `test/app/` according to what they verify.
 
 ## Sources of truth
 
@@ -161,15 +167,15 @@ If another issue is discovered, explain it separately unless it blocks the task 
 
 Detailed rules: [UI and accessibility](rules.md#6-ui-and-accessibility).
 
-Start with the requested screen/reference, then read [design.md](design.md), [AppTheme](lib/theme/app_theme.dart), [colors](lib/utils/app_colors.dart), and the affected shared widgets. Check asset/font declarations in `pubspec.yaml` before claiming a reference asset is available at runtime.
+Start with the requested screen/reference, then read [design.md](design.md), [AppTheme](lib/core/theme/app_theme.dart), [colors](lib/core/theme/app_colors.dart), and the affected shared widgets. Check asset/font declarations in `pubspec.yaml` before claiming a reference asset is available at runtime.
 
-Use [responsive breakpoints](lib/utils/responsive_breakpoints.dart) and [responsive layout](lib/widgets/responsive_layout.dart) for compact/medium/expanded behavior. Inspect narrow phones, tablet layouts, text scaling, keyboard insets, scroll behavior, semantics, and interaction states. Visual parity requires comparing rendered Flutter output; screenshots alone do not validate navigation or state changes.
+Use [responsive breakpoints](lib/core/utils/responsive_breakpoints.dart) and [responsive layout](lib/core/widgets/responsive_layout.dart) for compact/medium/expanded behavior. Inspect narrow phones, tablet layouts, text scaling, keyboard insets, scroll behavior, semantics, and interaction states. Visual parity requires comparing rendered Flutter output; screenshots alone do not validate navigation or state changes.
 
 ## Data and evidence integrity
 
 Detailed rules: [Data and product integrity](rules.md#5-data-and-product-integrity).
 
-Trace a data change from [models](lib/models/) and [fixtures](lib/data/mock_data.dart) through the shared mutation callback and every dependent total, badge, and visible summary. Check units, invalid inputs, empty lists, date boundaries, and undo effects. Use [formatters](lib/utils/formatters.dart) for shared currency/date presentation and [badge rules](lib/utils/badge_rules.dart) for achievement logic where applicable.
+Trace a data change from [models](lib/features/) and [fixtures](lib/navigation/data/mock_data.dart) through the shared mutation callback and every dependent total, badge, and visible summary. Check units, invalid inputs, empty lists, date boundaries, and undo effects. Use [formatters](lib/core/utils/formatters.dart) for shared currency/date presentation and [badge rules](lib/features/achievements/logic/badge_rules.dart) for achievement logic where applicable.
 
 Do not confuse dependency declarations with functioning persistence or integrations. Separate mock values, estimates, goals, and measured results in code, UI, documentation, and final reports. Changes involving food expiry, nutrition, or hydration must not introduce unsupported medical or food-safety claims.
 
@@ -280,8 +286,8 @@ git diff --check
 
 ### Existing test entry points
 
-- [foundation_test.dart](test/foundation_test.dart): breakpoint boundaries, Rupiah formatting, and date formatting.
-- [widget_test.dart](test/widget_test.dart): startup/onboarding, navigation and shared-state interactions, adaptive navigation, and selected overflow/text-scale scenarios.
+- [foundation_test.dart](test/core/foundation_test.dart): breakpoint boundaries, Rupiah formatting, and date formatting.
+- [widget_test.dart](test/app/widget_test.dart): startup/onboarding, navigation and shared-state interactions, adaptive navigation, and selected overflow/text-scale scenarios.
 
 Read actual assertions before relying on coverage. Existing tests do not prove every screen or edge case is covered. Add focused behavioral tests when needed; do not write tests solely to repeat implementation.
 

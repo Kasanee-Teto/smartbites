@@ -118,7 +118,7 @@ Keep `.codex/` and `graphify-out/` local/untracked unless explicitly adopted for
 ## 4. Flutter architecture and code
 
 - Follow Dart null safety, explicit types, existing conventions, and appropriate `const` constructors and literals.
-- Keep domain data in models and data files rather than widget `build()` methods.
+- Keep domain data in feature-owned models and data files rather than widget `build()` methods. Core must not import features; keep feature dependencies acyclic and compose cross-feature UI in navigation.
 - Preserve `_MainNavigationState` ownership of shared feature data. Pass values down through constructors and mutations back through typed callbacks.
 - Keep transient widget state local and theme state in the app shell. Avoid duplicate shared mutable state or introducing another state-management package without an explicit architectural task.
 - Verify `docs/integration_contract.md` against constructors and callers before changing screen contracts. Update affected callers and documentation together.

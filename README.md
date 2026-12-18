@@ -24,7 +24,7 @@ The following table describes the project feature scope. Implementation and comp
 | Area | Scope |
 | --- | --- |
 | Welcome and onboarding | Introduce the application and its planning experience. |
-| Home dashboard | Bring budget information, daily activity, and streak information into a common overview. |
+| Home dashboard | Editorial meal collection, budget/water summaries, the next planned meal, pantry priorities, and planning/shopping tips. |
 | Meal planning | Organize meal plans and view individual meal details. |
 | Budget visibility | Present sample food costs and budget information for planning. |
 | Grocery list | Manage items needed for shopping and their list status. |
@@ -46,7 +46,7 @@ The following table describes the project feature scope. Implementation and comp
 | UI components and styling | [Material Design for Flutter](https://docs.flutter.dev/ui/design/material) |
 | State updates | Flutter `StatefulWidget` and `setState()` |
 | Data flow | Constructor parameters and typed callbacks |
-| Sample data | `lib/data/mock_data.dart` |
+| Sample data | `lib/navigation/data/mock_data.dart` |
 | Static analysis | `flutter analyze` |
 | Source control | Git with member branches and pull requests |
 
@@ -58,7 +58,7 @@ This README does not prescribe an unverified Flutter or Dart version.
 
 SmartBites uses a straightforward widget-based architecture. Shared feature state is lifted to a common owner, while screens and reusable widgets receive the data and callbacks they need.
 
-The structure separates application startup, app-level configuration, shared feature state, feature screens, reusable widgets, data models, and local sample data. It does not require additional state-management frameworks or a backend layer.
+The feature-first structure separates application startup, app-level configuration, shared feature state, feature-owned screens/models/rules, shared UI, and local sample data. It does not require additional state-management frameworks or a backend layer.
 
 ### Responsibilities
 
@@ -66,13 +66,13 @@ The structure separates application startup, app-level configuration, shared fea
 | --- | --- | --- |
 | Entry point | `lib/main.dart` | Application startup. |
 | App shell | `lib/app.dart` | App-level configuration and ownership of theme state. |
-| Shared feature state | `lib/widgets/main_navigation.dart` | `_MainNavigationState` owns data shared across features and coordinates updates. |
-| Feature screens | `lib/screens/` | Present feature interfaces and forward user actions through typed callbacks. |
-| Reusable UI | `lib/widgets/` | Present cards, tiles, layout helpers, and quick-log interactions. |
-| Data models | `lib/models/` | Define the typed objects used by features. |
-| Local sample data | `lib/data/mock_data.dart` | Supply mock records for the prototype. |
-| Theme definitions | `lib/theme/app_theme.dart` | Keep shared theme definitions consistent. |
-| Supporting utilities | `lib/utils/` | Hold shared colors, constants, responsive breakpoints, and badge rules. |
+| Shared feature state | `lib/navigation/main_navigation.dart` | `_MainNavigationState` owns data shared across features and coordinates updates. |
+| Feature screens | `lib/features/` | Present feature interfaces and forward user actions through typed callbacks. |
+| Shared UI | `lib/core/widgets/` | Feature-agnostic widgets and responsive layout. Feature cards and quick logging stay with their owning features. |
+| Data models | `lib/features/` | Define the typed objects used by features. |
+| Local sample data | `lib/navigation/data/mock_data.dart` | Supply mock records for the prototype. |
+| Theme definitions | `lib/core/theme/app_theme.dart` | Keep shared theme definitions consistent. |
+| Core | `lib/core/` | Shared theme, colors, constants, formatting, responsive helpers, and feature-agnostic UI. Core does not import features. |
 
 ### State Ownership
 
@@ -117,17 +117,27 @@ Use the repository's breakpoint values as the source of truth; do not introduce 
 
 ## Project Structure and Ownership
 
-The project groups files by responsibility:
+The project groups behavior by feature. Shared state remains in the navigation shell.
 
 | Directory | Contents |
 | --- | --- |
-| `lib/data/` | Local mock data shared by the prototype. |
-| `lib/i18n/` | Indonesian, English, and Chinese ARB translation resources; see the [translation guide](lib/i18n/README.md). |
-| `lib/models/` | Meal, grocery, pantry, water, waste, profile, activity, and achievement models. |
-| `lib/screens/` | Welcome, onboarding, dashboard, and feature-level interfaces. |
-| `lib/theme/` | Application theme definitions. |
-| `lib/utils/` | Shared constants, colors, responsive breakpoints, and badge rules. |
-| `lib/widgets/` | Reusable UI, responsive helpers, navigation, and quick logging. |
+| `lib/navigation/` | App navigation, shared state integration, and composite mock fixtures in `data/mock_data.dart`. |
+| `lib/core/` | App-wide constants, theme/colors, general formatters, responsive helpers, and feature-agnostic widgets. No feature imports. |
+| `lib/features/` | Home, meals, hydration, pantry, grocery, food_waste, insights, achievements, profile, and onboarding. Each adds only the models, screens, widgets, logic, or services it needs. |
+| `lib/i18n/` | Indonesian, English, and Chinese ARB resources and generated localization; see the [translation guide](lib/i18n/README.md). |
+| `test/features/` | Tests grouped by the feature whose behavior they verify. |
+| `test/core/` | Shared foundation and widget tests. |
+| `test/app/` | Startup, localization, navigation, cross-feature state, and undo tests. |
+
+Home assembles feature-owned cards. Meals owns meal preferences, nutrition facts,
+planning, and meal-budget logic; Profile owns the editable nutrition-target sheet.
+The navigation shell injects that sheet's builder into `MealPlanScreen`, keeping
+feature dependencies acyclic. Insights owns `DailyLog` and streak calculations;
+Achievements consumes those results and retains its public forwarding helpers.
+Hydration keeps its notification facade and native/web conditional export together
+in `services/`. `QuickLogSheet` belongs to Home; `SdgBadge` and `OptionIcon` remain
+model-independent Core widgets. Composite seed data stays with navigation because
+it imports models from several features.
 
 ### File Ownership and Functional Requirements
 
@@ -137,52 +147,52 @@ The project groups files by responsibility:
 | --- | --- | --- |
 | `lib/main.dart` | Louis | FR-01..03 |
 | `lib/app.dart` | Louis | FR-01, FR-03 |
-| `lib/theme/app_theme.dart` | Louis | FR-03 |
-| `lib/utils/app_colors.dart` | Louis | FR-03 |
-| `lib/utils/app_constants.dart` | Louis | FR-04, FR-22, FR-26 |
-| `lib/utils/responsive_breakpoints.dart` | Louis | FR-02 |
-| `lib/models/daily_log.dart` | Louis | FR-05, FR-36, FR-40 |
-| `lib/screens/welcome_screen.dart` | Louis | FR-01 |
-| `lib/screens/onboarding_screen.dart` | Louis | FR-01 |
-| `lib/screens/home_screen.dart` | Louis | FR-04..06, FR-36 |
-| `lib/widgets/app_logo.dart` | Louis | FR-01 |
-| `lib/widgets/budget_card.dart` | Louis | FR-04 |
-| `lib/widgets/section_title.dart` | Louis | FR-04, FR-05 |
-| `lib/widgets/main_navigation.dart` | Louis | FR-02, FR-29, FR-30 |
-| `lib/widgets/responsive_layout.dart` | Louis | FR-02 |
-| `lib/widgets/quick_log_sheet.dart` | Louis | FR-30 |
-| `lib/widgets/streak_card.dart` | Louis | FR-36, FR-40 |
-| `lib/models/meal.dart` | Jessica | FR-08, FR-09, FR-11, FR-12 |
-| `lib/models/nutrition_facts.dart` | Jessica | Per-serving sample nutrition for meals |
-| `lib/models/planned_meal.dart` | Jessica | Dated meal plan and diary entries |
-| `lib/utils/meal_planning.dart` | Jessica | Calendar, portions, nutrition aggregation, and recipe groceries |
-| `lib/screens/meal_plan_screen.dart` | Jessica | FR-08..10, FR-13 |
-| `lib/screens/meal_detail_screen.dart` | Jessica | FR-11, FR-12 |
-| `lib/widgets/meal_card.dart` | Jessica | FR-08, FR-11, FR-12, FR-32 |
-| `lib/widgets/meal_catalog.dart`, `lib/widgets/meal_editor_sheet.dart` | Jessica | Search, filters, scheduling, and meal logging |
-| `lib/widgets/nutrition_summary.dart`, `lib/widgets/nutrition_goals_sheet.dart` | Jessica | Nutrition snapshot, coverage, trends, and personal goals |
-| `lib/widgets/option_icon.dart` | Jessica | Decorative icons for meal choices, focus, and nutrition |
-| `lib/models/meal_preferences.dart`, `lib/widgets/meal_preferences_sheet.dart` | Jessica, Edbert | Shared dietary, allergen, budget, and time preferences |
-| `lib/models/grocery_item.dart` | Gilbert | FR-14..17 |
-| `lib/models/pantry_item.dart` | Gilbert | FR-18..21 |
-| `lib/screens/grocery_screen.dart` | Gilbert | FR-14..17 |
-| `lib/screens/pantry_screen.dart` | Gilbert | FR-18..21 |
-| `lib/screens/insight_screen.dart` | Gilbert | FR-07 |
-| `lib/widgets/grocery_item_tile.dart` | Gilbert | FR-14, FR-16 |
-| `lib/widgets/pantry_item_tile.dart` | Gilbert | FR-18..21 |
-| `lib/models/water_record.dart` | Edbert | FR-22, FR-23 |
-| `lib/models/waste_record.dart` | Edbert | FR-24, FR-25, FR-33, FR-34 |
-| `lib/models/user_profile.dart` | Edbert | FR-26..28 |
-| `lib/models/achievement.dart` | Edbert | FR-37..39 |
-| `lib/utils/badge_rules.dart` | Edbert | FR-37 |
-| `lib/screens/water_tracker_screen.dart` | Edbert | FR-22, FR-23, FR-31 |
-| `lib/screens/food_waste_screen.dart` | Edbert | FR-24, FR-25, FR-33, FR-34 |
-| `lib/screens/profile_screen.dart` | Edbert | FR-26..28 |
-| `lib/screens/achievements_screen.dart` | Edbert | FR-37..39 |
-| `lib/widgets/water_progress_card.dart` | Edbert | FR-22, FR-31 |
-| `lib/widgets/waste_item_tile.dart` | Edbert | FR-24, FR-25 |
-| `lib/widgets/badge_tile.dart` | Edbert | FR-37, FR-38 |
-| `lib/data/mock_data.dart` | Shared | FR-01..40 |
+| `lib/core/theme/app_theme.dart` | Louis | FR-03 |
+| `lib/core/theme/app_colors.dart` | Louis | FR-03 |
+| `lib/core/constants/app_constants.dart` | Louis | FR-04, FR-22, FR-26 |
+| `lib/core/utils/responsive_breakpoints.dart` | Louis | FR-02 |
+| `lib/features/insights/models/daily_log.dart` | Louis | FR-05, FR-36, FR-40 |
+| `lib/features/onboarding/screens/welcome_screen.dart` | Louis | FR-01 |
+| `lib/features/onboarding/screens/onboarding_screen.dart` | Louis | FR-01 |
+| `lib/features/home/screens/home_screen.dart` | Louis | FR-04..06, FR-36 |
+| `lib/core/widgets/app_logo.dart` | Louis | FR-01 |
+| `lib/features/meals/widgets/budget_card.dart` | Louis | FR-04 |
+| `lib/core/widgets/section_title.dart` | Louis | FR-04, FR-05 |
+| `lib/navigation/main_navigation.dart` | Louis | FR-02, FR-29, FR-30 |
+| `lib/core/widgets/responsive_layout.dart` | Louis | FR-02 |
+| `lib/features/home/widgets/quick_log_sheet.dart` | Louis | FR-30 |
+| `lib/features/insights/widgets/streak_card.dart` | Louis | FR-36, FR-40 |
+| `lib/features/meals/models/meal.dart` | Jessica | FR-08, FR-09, FR-11, FR-12 |
+| `lib/features/meals/models/nutrition_facts.dart` | Jessica | Per-serving sample nutrition for meals |
+| `lib/features/meals/models/planned_meal.dart` | Jessica | Dated meal plan and diary entries |
+| `lib/features/meals/logic/meal_planning.dart` | Jessica | Calendar, portions, nutrition aggregation, and recipe groceries |
+| `lib/features/meals/screens/meal_plan_screen.dart` | Jessica | FR-08..10, FR-13 |
+| `lib/features/meals/screens/meal_detail_screen.dart` | Jessica | FR-11, FR-12 |
+| `lib/features/meals/widgets/meal_card.dart` | Jessica | FR-08, FR-11, FR-12, FR-32 |
+| `lib/features/meals/widgets/meal_catalog.dart`, `lib/features/meals/widgets/meal_editor_sheet.dart` | Jessica | Search, filters, scheduling, and meal logging |
+| `lib/features/meals/widgets/nutrition_summary.dart`, `lib/features/profile/widgets/nutrition_goals_sheet.dart` | Jessica | Nutrition snapshot, coverage, trends, and personal goals |
+| `lib/core/widgets/option_icon.dart` | Jessica | Decorative icons for meal choices, focus, and nutrition |
+| `lib/features/meals/models/meal_preferences.dart`, `lib/features/meals/widgets/meal_preferences_sheet.dart` | Jessica, Edbert | Shared dietary, allergen, budget, and time preferences |
+| `lib/features/grocery/models/grocery_item.dart` | Gilbert | FR-14..17 |
+| `lib/features/pantry/models/pantry_item.dart` | Gilbert | FR-18..21 |
+| `lib/features/grocery/screens/grocery_screen.dart` | Gilbert | FR-14..17 |
+| `lib/features/pantry/screens/pantry_screen.dart` | Gilbert | FR-18..21 |
+| `lib/features/insights/screens/insight_screen.dart` | Gilbert | FR-07 |
+| `lib/features/grocery/widgets/grocery_item_tile.dart` | Gilbert | FR-14, FR-16 |
+| `lib/features/pantry/widgets/pantry_item_tile.dart` | Gilbert | FR-18..21 |
+| `lib/features/hydration/models/water_record.dart` | Edbert | FR-22, FR-23 |
+| `lib/features/food_waste/models/waste_record.dart` | Edbert | FR-24, FR-25, FR-33, FR-34 |
+| `lib/features/profile/models/user_profile.dart` | Edbert | FR-26..28 |
+| `lib/features/achievements/models/achievement.dart` | Edbert | FR-37..39 |
+| `lib/features/achievements/logic/badge_rules.dart` | Edbert | FR-37 |
+| `lib/features/hydration/screens/water_tracker_screen.dart` | Edbert | FR-22, FR-23, FR-31 |
+| `lib/features/food_waste/screens/food_waste_screen.dart` | Edbert | FR-24, FR-25, FR-33, FR-34 |
+| `lib/features/profile/screens/profile_screen.dart` | Edbert | FR-26..28 |
+| `lib/features/achievements/screens/achievements_screen.dart` | Edbert | FR-37..39 |
+| `lib/features/hydration/widgets/water_progress_card.dart` | Edbert | FR-22, FR-31 |
+| `lib/features/food_waste/widgets/waste_item_tile.dart` | Edbert | FR-24, FR-25 |
+| `lib/features/achievements/widgets/badge_tile.dart` | Edbert | FR-37, FR-38 |
+| `lib/navigation/data/mock_data.dart` | Shared | FR-01..40 |
 
 Coordinate changes to another member's module with its owner. Shared models, constructor contracts, callbacks, constants, and mock data deserve particular attention because other features may depend on them.
 
@@ -322,3 +332,10 @@ These preferences are session-only, matching the current shared state model.
 ingredients. Vegan recipes also match Vegetarian. Untagged recipes and all
 current buy fixtures are excluded when a diet is selected; vendor composition
 is not verified. Allergy tags do not certify an allergen-free meal.
+
+### Updated Beranda and Menu Pilihan
+
+The editorial Home and collection layouts use current session data, existing meal
+photos, bundled Playfair headings, and platform sans-serif body text. See the
+[component/token and navigation specification](docs/home_design.md) for ownership,
+responsive behavior, data meanings, and accessibility adaptations.
