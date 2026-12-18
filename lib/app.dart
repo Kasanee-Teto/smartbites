@@ -1,8 +1,8 @@
 // Owner: Louis | FR: FR-01, FR-03
 
+import 'package:budget_bites/core/theme/app_theme.dart';
+import 'package:budget_bites/features/onboarding/screens/welcome_screen.dart';
 import 'package:budget_bites/i18n/generated/app_localizations.dart';
-import 'package:budget_bites/screens/welcome_screen.dart';
-import 'package:budget_bites/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 class SmartBitesApp extends StatefulWidget {

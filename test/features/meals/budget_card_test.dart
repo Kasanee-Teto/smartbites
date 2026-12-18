@@ -1,0 +1,57 @@
+import 'package:budget_bites/core/theme/app_theme.dart';
+import 'package:budget_bites/features/meals/widgets/budget_card.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets(
+    'BudgetCard renders in standard mode, compact mode, and handles budget <= 0',
+    (tester) async {
+      // 1. Standard mode (spent: 235000, budget: 300000)
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(body: BudgetCard(spent: 235000, budget: 300000)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Budget Makan Minggu Ini'), findsOneWidget);
+      expect(find.text('Rp 235.000'), findsOneWidget);
+      expect(find.text('/ Rp 300.000'), findsOneWidget);
+      expect(find.text('78%'), findsOneWidget);
+      expect(find.text('Hemat'), findsOneWidget);
+      expect(find.textContaining('Rp 65.000'), findsOneWidget);
+
+      // 2. Compact mode (Perencana Makan)
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: BudgetCard(spent: 235000, budget: 300000, compact: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Total Rencana Mingguan'), findsOneWidget);
+      expect(find.text('Terpakai 78%'), findsOneWidget);
+      expect(find.text('Hemat (Di Bawah Target)'), findsOneWidget);
+
+      // 3. Budget <= 0 (Unset budget)
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(body: BudgetCard(spent: 50000, budget: 0)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Atur budget di Profil untuk memantau pengeluaran.'),
+        findsOneWidget,
+      );
+      expect(find.text('Atur di Profil'), findsOneWidget);
+    },
+  );
+}

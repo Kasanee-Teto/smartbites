@@ -210,12 +210,11 @@ Total: approximately 14–15 screens and sub-screens: Welcome, Onboarding, Home,
 | `assets/images/` | `logo.png`, `chickpea_bowl.png`, `vegetable_toast.png`, `oatmeal.png`, and other images. |
 | `assets/icons/` | `water_drop.png`. |
 | `lib/` | `main.dart`, `app.dart`. |
-| `lib/models/` | `meal.dart`, `grocery_item.dart`, `pantry_item.dart`, `water_record.dart`, `waste_record.dart`, `user_profile.dart`, `daily_log.dart`, `achievement.dart`. |
-| `lib/data/` | `mock_data.dart`. |
-| `lib/screens/` | Welcome, onboarding, home, insight, meal plan, meal detail, grocery, pantry, water tracker, food waste, profile, and achievements screens. |
-| `lib/widgets/` | `app_logo`, `budget_card`, `meal_card`, `grocery_item_tile`, `pantry_item_tile`, `water_progress_card`, `waste_item_tile`, `section_title`, `main_navigation`, `responsive_layout`, `quick_log_sheet`, `streak_card`, `badge_tile`. |
-| `lib/theme/` | `app_theme.dart`. |
-| `lib/utils/` | `app_colors`, `app_constants`, `responsive_breakpoints`, `badge_rules`. |
+| `lib/navigation/` | App navigation/shared state and composite mock fixtures in `data/mock_data.dart`. |
+| `lib/core/` | App-wide constants, theme/colors, general formatting, responsive helpers, and feature-agnostic widgets; no feature imports. |
+| `lib/features/` | `home`, `meals`, `hydration`, `pantry`, `grocery`, `food_waste`, `insights`, `achievements`, `profile`, `onboarding`; feature-owned models/screens/widgets/logic/services as needed. |
+| `lib/i18n/` | Translation resources and generated localization. |
+| `test/features/`, `test/core/`, `test/app/` | Feature behavior, shared foundation/UI, and whole-app integration tests. |
 | Root files | `pubspec.yaml`, `README.md`. |
 
 ### 9.2 Data Models
