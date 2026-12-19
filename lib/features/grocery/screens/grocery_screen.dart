@@ -1,20 +1,16 @@
-// Owner: Gilbert | FR: FR-14, FR-15, FR-16, FR-17
-// Design: stitch_smartbites_meal_budget_planner/smartbites_belanja_pantry/code.html
-
-import 'package:budget_bites/core/constants/app_constants.dart';
-import 'package:budget_bites/core/theme/app_colors.dart';
+// Owner: Gilbert | FR-14, FR-15, FR-16, FR-17
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/features/grocery/models/grocery_item.dart';
 import 'package:budget_bites/features/grocery/widgets/grocery_item_tile.dart';
 import 'package:budget_bites/features/pantry/screens/pantry_screen.dart';
 import 'package:flutter/material.dart';
 
-/// Belanja & Pantry tab modeled after `smartbites_belanja_pantry/code.html`.
 class GroceryScreen extends StatefulWidget {
   const GroceryScreen({
     super.key,
     this.items = const [],
     this.weeklyBudget = 300000,
+    this.spentThisWeek,
     this.onToggleItem,
     this.onAddItem,
     this.onDeleteItem,
@@ -23,543 +19,368 @@ class GroceryScreen extends StatefulWidget {
   });
   final List<GroceryItem> items;
   final int weeklyBudget;
+  final int? spentThisWeek;
   final ValueChanged<String>? onToggleItem;
   final ValueChanged<GroceryItem>? onAddItem;
   final ValueChanged<String>? onDeleteItem;
   final VoidCallback? onClearChecked;
   final Widget? pantryView;
-
   @override
   State<GroceryScreen> createState() => _GroceryScreenState();
 }
 
 class _GroceryScreenState extends State<GroceryScreen> {
-  final TextEditingController _textController = TextEditingController();
-  int _activeTabIndex = 0;
-
-  @override
-  void dispose() {
-    _textController.dispose();
-    super.dispose();
+  int _tab = 0;
+  int _sessionSpent = 0;
+  bool _committing = false;
+  int get _spent => widget.spentThisWeek ?? _sessionSpent;
+  int get _available =>
+      (widget.weeklyBudget - _spent).clamp(0, 1 << 62);
+  List<GroceryItem> get _selected =>
+      widget.items.where((i) => i.isChecked).toList();
+  int get _selectedTotal => _selected.fold<int>(0, (sum, i) => sum + i.price);
+  bool get _unknown => _selected.any((i) => i.price <= 0);
+  bool get _canBuy =>
+      !_committing &&
+      widget.onClearChecked != null &&
+      _selected.isNotEmpty &&
+      !_unknown &&
+      _selectedTotal <= _available;
+  bool _canSelect(GroceryItem i) =>
+      i.isChecked ||
+      (!_unknown && i.price > 0 && _selectedTotal + i.price <= _available);
+  void _message(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _toggle(GroceryItem i) {
+    if (!_canSelect(i)) {
+      _message('Dana tidak mencukupi atau harga belum tersedia.');
+      return;
+    }
+    widget.onToggleItem?.call(i.id);
   }
 
-  List<GroceryItem> get _items => widget.items;
-
-  int get _checkedCount => _items.where((item) => item.isChecked).length;
-
-  int get _totalPrice => _items.fold(0, (sum, item) => sum + item.price);
-
-  void _addItem() {
-    final text = _textController.text.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (text.isEmpty) return;
-
-    widget.onAddItem?.call(
-      GroceryItem(
-        id: 'g_${DateTime.now().millisecondsSinceEpoch}',
-        name: text,
-        quantity: 1,
-        unit: 'pcs',
-        price: 8500, // Default student budget estimation from HTML spec
-      ),
-    );
-    _textController.clear();
+  void _buy() {
+    if (!_canBuy) return;
+    final amount = _selectedTotal;
+    setState(() => _committing = true);
+    try {
+      widget.onClearChecked!.call();
+      if (mounted && widget.spentThisWeek == null) {
+        setState(() => _sessionSpent += amount);
+      }
+    } finally {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _committing = false);
+      });
+    }
   }
 
-  /// Segmented pill tab bar matching lines 24-35 of `code.html`.
-  Widget _buildSegmentedTabBar(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppConstants.spaceMd,
-        8,
-        AppConstants.spaceMd,
-        6,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: _buildSegmentPill(
-                context,
-                index: 0,
-                icon: Icons.receipt_long_outlined,
-                label: 'Daftar Belanja',
-                badgeCount: _items.length,
-              ),
-            ),
-            Expanded(
-              child: _buildSegmentPill(
-                context,
-                index: 1,
-                icon: Icons.kitchen_outlined,
-                label: 'Pantry / Stok',
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSegmentPill(
-    BuildContext context, {
-    required int index,
-    required IconData icon,
-    required String label,
-    int? badgeCount,
-  }) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isSelected = _activeTabIndex == index;
-
-    return GestureDetector(
-      onTap: () => setState(() => _activeTabIndex = index),
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? colorScheme.surfaceContainerLowest
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected
-                  ? colorScheme.primary
-                  : colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: isSelected
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            if (badgeCount != null) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? colorScheme.primary.withValues(alpha: 0.12)
-                      : colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-                ),
-                child: Text(
-                  '$badgeCount',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: isSelected
-                        ? colorScheme.primary
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Quick Mini Insight Card for Smart Shopping (lines 37-48 of `code.html`).
-  Widget _buildBudgetInsightBanner(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
-    final isWithinBudget = _totalPrice <= widget.weeklyBudget;
-    final hasUnknownPrices = _items.any((item) => item.price == 0);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spaceMd,
-        vertical: 4,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.harvestAmberContainer.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: const BoxDecoration(
-                color: AppColors.harvestAmberContainer,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.savings_outlined,
-                color: AppColors.harvestAmber,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          'Sisa Budget Mingguan',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelMedium?.copyWith(
-                            color: colorScheme.onSurface,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerLowest,
-                          borderRadius: BorderRadius.circular(
-                            AppConstants.radiusFull,
-                          ),
-                        ),
-                        child: Text(
-                          hasUnknownPrices
-                              ? 'Estimasi belum lengkap'
-                              : isWithinBudget
-                              ? 'Terkendali'
-                              : 'Melebihi Budget',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: isWithinBudget
-                                ? AppColors.harvestAmber
-                                : colorScheme.error,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    hasUnknownPrices
-                        ? 'Sebagian bahan belum memiliki estimasi harga.'
-                        : isWithinBudget
-                        ? 'Estimasi belanjaan ini aman dalam sisa '
-                              'batas saku kosan!'
-                        : 'Total belanja melebihi batas anggaran '
-                              'mingguan Anda.',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Inline Add Field (FR-15, lines 50-58 of `code.html`).
-  Widget _buildInputRow(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spaceMd,
-        vertical: 6,
-      ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerLow,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.add_circle_outline,
-                color: colorScheme.primary,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: _textController,
-                textInputAction: TextInputAction.done,
-                maxLength: 50,
-                onSubmitted: (_) => _addItem(),
-                decoration: const InputDecoration(
-                  hintText: '+ Ketik bahan baru lalu tekan Enter...',
-                  hintStyle: TextStyle(fontSize: 14),
-                  counterText: '',
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(vertical: 8),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 34,
-              height: 34,
-              child: IconButton.filled(
-                padding: EdgeInsets.zero,
-                icon: const Icon(Icons.keyboard_return, size: 18),
-                onPressed: _addItem,
-                tooltip: 'Tambah item',
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Section header above the grocery list (lines 61-67 of `code.html`).
-  Widget _buildSectionHeader(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppConstants.spaceMd,
-        4,
-        AppConstants.spaceMd,
-        2,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                text: 'Target Bahan Pekan Ini ',
-                style: textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: colorScheme.onSurface,
-                ),
-                children: [
-                  TextSpan(
-                    text: '• Geser kiri hapus',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: colorScheme.outline,
-                    ),
-                  ),
-                ],
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '$_checkedCount dari ${_items.length} selesai',
-            style: textTheme.labelSmall?.copyWith(
-              color: colorScheme.primary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Sticky Bottom Summary & CTA Bar (FR-14 & FR-17, lines 339-348 of
-  /// `code.html`).
-  Widget _buildStickySummaryBar(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
-    final checkedCount = _checkedCount;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppConstants.spaceMd,
-        10,
-        AppConstants.spaceMd,
-        10,
-      ),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLowest,
-        border: Border(
-          top: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
+  Future<void> _add() async {
+    final name = TextEditingController();
+    final price = TextEditingController();
+    final form = GlobalKey<FormState>();
+    try {
+      final item = await showDialog<GroceryItem>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Tambah bahan'),
+          content: Form(
+            key: form,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'Total Estimasi Belanja',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
+                TextFormField(
+                  controller: name,
+                  maxLength: 50,
+                  decoration: const InputDecoration(labelText: 'Nama bahan'),
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Masukkan nama bahan'
+                      : null,
                 ),
-                Text(
-                  formatRupiah(_totalPrice),
-                  style: textTheme.titleLarge?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w800,
+                const SizedBox(height: 15),
+                TextFormField(
+                  controller: price,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Total harga (Rp)',
                   ),
+                  validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
+                      ? 'Masukkan harga yang valid'
+                      : null,
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: FilledButton.icon(
-              onPressed: checkedCount > 0 ? widget.onClearChecked : null,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                visualDensity: VisualDensity.compact,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (form.currentState!.validate()) {
+                  Navigator.pop(
+                    ctx,
+                    GroceryItem(
+                      id: 'g_${DateTime.now().microsecondsSinceEpoch}',
+                      name: name.text.trim(),
+                      quantity: 1,
+                      unit: 'pcs',
+                      price: int.parse(price.text),
+                    ),
+                  );
+                }
+              },
+              child: const Text('Tambah'),
+            ),
+          ],
+        ),
+      );
+      if (mounted && item != null) widget.onAddItem?.call(item);
+    } finally {
+      name.dispose();
+      price.dispose();
+    }
+  }
+
+  Widget _budget(BuildContext context) {
+    final t = Theme.of(context);
+    final c = t.colorScheme;
+    final over = _selectedTotal > _available;
+    final progress = widget.weeklyBudget > 0
+        ? ((_spent + _selectedTotal) / widget.weeklyBudget)
+              .clamp(0.0, 1.0)
+        : 1.0;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: over ? c.errorContainer : c.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: over ? c.error : c.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.account_balance_wallet_outlined,
+                color: over ? c.onErrorContainer : c.primary,
+                size: 20,
               ),
-              icon: const Icon(Icons.move_to_inbox_outlined, size: 18),
-              label: Text(
-                'Pindahkan $checkedCount item ke Pantry',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Sisa anggaran mingguan',
+                  style: t.textTheme.labelLarge,
+                ),
               ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            formatRupiah(_available),
+            style: t.textTheme.headlineSmall?.copyWith(
+              color: over ? c.onErrorContainer : c.primary,
+              fontWeight: FontWeight.w700,
             ),
           ),
+          const SizedBox(height: 12),
+          LinearProgressIndicator(
+            value: progress,
+            minHeight: 6,
+            borderRadius: BorderRadius.circular(8),
+            color: over ? c.error : c.primary,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Dipilih: ${formatRupiah(_selectedTotal)}  •  Sisa setelah belanja: ${formatRupiah((_available - _selectedTotal).clamp(0, 1 << 62))}',
+            style: t.textTheme.bodySmall,
+          ),
+          if (over || _unknown) ...[
+            const SizedBox(height: 8),
+            Text(
+              over
+                  ? 'Dana tidak mencukupi. Kurangi pilihan belanja.'
+                  : 'Lengkapi harga bahan sebelum membeli.',
+              style: t.textTheme.bodySmall?.copyWith(color: c.error),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildEmptyState(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Center(
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.shopping_cart_outlined,
-                size: 64,
-                color: colorScheme.outline,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Belum ada item belanja',
-                style: textTheme.titleMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+  Widget _summary(BuildContext context) {
+    final t = Theme.of(context);
+    final c = t.colorScheme;
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        decoration: BoxDecoration(
+          color: c.surfaceContainerLowest,
+          border: Border(top: BorderSide(color: c.outlineVariant)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Total belanja dipilih',
+                    style: t.textTheme.labelLarge,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Tambahkan bahan makanan yang ingin Anda beli '
-                'menggunakan kolom di atas',
-                textAlign: TextAlign.center,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.outline,
+                Text(
+                  formatRupiah(_selectedTotal),
+                  style: t.textTheme.titleLarge?.copyWith(
+                    color: c.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
+              ],
+            ),
+            if (widget.onClearChecked != null) ...[
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: _canBuy ? _buy : null,
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                icon: const Icon(Icons.shopping_bag_outlined),
+                label: Text('Konfirmasi belanja (${_selected.length})'),
               ),
             ],
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildBelanjaTab(BuildContext context) {
+  Widget _shopping(BuildContext context) {
+    final t = Theme.of(context);
     return Column(
       children: [
-        _buildBudgetInsightBanner(context),
-        _buildInputRow(context),
-        _buildSectionHeader(context),
         Expanded(
-          child: _items.isEmpty
-              ? _buildEmptyState(context)
-              : ListView.builder(
-                  itemCount: _items.length,
-                  padding: const EdgeInsets.only(bottom: 76),
-                  itemBuilder: (context, index) {
-                    final item = _items[index];
-                    return GroceryItemTile(
-                      key: ValueKey(item.id),
-                      item: item,
-                      onToggle: () => widget.onToggleItem?.call(item.id),
-                      onDismissed: widget.onDeleteItem == null
-                          ? null
-                          : () => widget.onDeleteItem!(item.id),
-                    );
-                  },
-                ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final columns = scale > 1.5
+                  ? 1
+                  : (constraints.maxWidth / 180).floor().clamp(1, 4);
+              return CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _budget(context),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Daftar belanja',
+                                  style: t.textTheme.titleLarge,
+                                ),
+                              ),
+                              if (widget.onAddItem != null)
+                                OutlinedButton.icon(
+                                  onPressed: _add,
+                                  icon: const Icon(Icons.add, size: 18),
+                                  label: const Text('Tambah'),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${widget.items.length} bahan • ${_selected.length} dipilih',
+                            style: t.textTheme.bodySmall,
+                          ),
+                          if (widget.items.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 32),
+                              child: Center(
+                                child: Text('Belum ada bahan belanja'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    sliver: SliverGrid(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final i = widget.items[index];
+                        return GroceryItemTile(
+                          key: ValueKey(i.id),
+                          item: i,
+                          canSelect: _canSelect(i),
+                          onToggle: widget.onToggleItem == null || _committing
+                              ? null
+                              : () => _toggle(i),
+                          onDismissed: widget.onDeleteItem == null
+                              ? null
+                              : () => widget.onDeleteItem!(i.id),
+                        );
+                      }, childCount: widget.items.length),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        mainAxisExtent: 190 + 90 * scale,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
-        _buildStickySummaryBar(context),
+        _summary(context),
       ],
     );
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _buildSegmentedTabBar(context),
-        Expanded(
-          child: IndexedStack(
-            index: _activeTabIndex,
-            children: [
-              _buildBelanjaTab(context),
-              widget.pantryView ?? const PantryScreen(),
+  Widget build(BuildContext context) => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(
+                value: 0,
+                label: Text('Daftar belanja'),
+                icon: Icon(Icons.shopping_basket_outlined),
+              ),
+              ButtonSegment(
+                value: 1,
+                label: Text('Pantry / Stok'),
+                icon: Icon(Icons.kitchen_outlined),
+              ),
             ],
+            selected: {_tab},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
           ),
         ),
-      ],
-    );
-  }
+      ),
+      Expanded(
+        child: IndexedStack(
+          index: _tab,
+          children: [
+            _shopping(context),
+            widget.pantryView ?? const PantryScreen(),
+          ],
+        ),
+      ),
+    ],
+  );
 }

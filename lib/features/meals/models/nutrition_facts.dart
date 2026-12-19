@@ -69,7 +69,7 @@ class NutritionFacts {
       sodiumMilligrams: sodiumMilligrams ?? this.sodiumMilligrams,
       carbohydrateGrams: carbohydrateGrams ?? this.carbohydrateGrams,
       fiberGrams: fiberGrams ?? this.fiberGrams,
-      totalSugarsGrams: totalFatGrams ?? this.totalFatGrams,
+      totalSugarsGrams: totalSugarsGrams ?? this.totalSugarsGrams,
       addedSugarsGrams: addedSugarsGrams ?? this.addedSugarsGrams,
       proteinGrams: proteinGrams ?? this.proteinGrams,
       vitaminDMicrograms: vitaminDMicrograms ?? this.vitaminDMicrograms,

@@ -1,5 +1,6 @@
 // Owner: Jessica | Meal catalog, plan, and diary cards.
 
+import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
 import 'package:budget_bites/core/widgets/list_tile_spacing.dart';
@@ -14,6 +15,9 @@ class MealCard extends StatelessWidget {
     this.time,
     this.isEaten,
     this.hasAllergy = false,
+    this.compactPlan = false,
+    this.showEatenChecklist = false,
+    this.preferenceMismatch = false,
     this.onTap,
     this.onEdit,
     this.onDelete,
@@ -26,6 +30,9 @@ class MealCard extends StatelessWidget {
   final String? time;
   final bool? isEaten;
   final bool hasAllergy;
+  final bool compactPlan;
+  final bool showEatenChecklist;
+  final bool preferenceMismatch;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -34,6 +41,7 @@ class MealCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (compactPlan) return _planCard(context);
     final theme = Theme.of(context);
     final protein = nutrientNumber(meal.nutrition.proteinGrams * servings);
     final carbs = nutrientNumber(meal.nutrition.carbohydrateGrams * servings);
@@ -71,7 +79,13 @@ class MealCard extends StatelessWidget {
                                 '$time • ${nutrientNumber(servings)} porsi',
                                 style: theme.textTheme.labelMedium,
                               ),
-                            Text(meal.name, style: theme.textTheme.titleMedium),
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                meal.name,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               meal.source.label,
@@ -178,6 +192,127 @@ class MealCard extends StatelessWidget {
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _planCard(BuildContext context) {
+    final colors = EditorialTheme.of(context);
+    final schedule =
+        '${meal.category} · ${time ?? ''}${showEatenChecklist ? ' · ${nutrientNumber(servings)} porsi' : ''}';
+    final amount =
+        '${formatRupiah((meal.price * servings).round())} · ${(meal.calories * servings).round()} kkal';
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  ExcludeSemantics(
+                    child: AssetImageWithFallback(
+                      assetPath: meal.imageAsset,
+                      width: 72,
+                      height: 72,
+                      borderRadius: BorderRadius.circular(12),
+                      fallbackIcon: Icons.restaurant,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          schedule,
+                          style: TextStyle(
+                            color: colors.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          meal.name,
+                          style: TextStyle(
+                            color: colors.ink,
+                            height: 1.25,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          meal.source.label,
+                          style: TextStyle(
+                            color: colors.green,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          amount,
+                          style: TextStyle(
+                            color: colors.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (isEaten == true && !showEatenChecklist)
+                          Text(
+                            'Sudah dimakan',
+                            style: TextStyle(color: colors.green, fontSize: 12),
+                          ),
+                        if (hasAllergy)
+                          Text(
+                            'Alergen sesuai profil Anda',
+                            style: TextStyle(
+                              color: colors.theme.colorScheme.error,
+                              fontSize: 12,
+                            ),
+                          )
+                        else if (preferenceMismatch)
+                          Text(
+                            'Di luar preferensi makan',
+                            style: TextStyle(color: colors.muted, fontSize: 12),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ExcludeSemantics(
+                    child: Icon(
+                      Icons.arrow_forward,
+                      color: colors.green,
+                      size: 20,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (showEatenChecklist && isEaten != null) ...[
+            CheckboxListTile(
+              value: isEaten,
+              title: const Text('Sudah dimakan'),
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              onChanged: onEatenChanged == null
+                  ? null
+                  : (value) => onEatenChanged!(value ?? false),
+            ),
+          ],
         ],
       ),
     );

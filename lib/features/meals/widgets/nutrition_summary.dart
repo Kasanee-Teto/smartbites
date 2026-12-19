@@ -1,10 +1,13 @@
 // Owner: Jessica | Per-serving nutrition totals and user-defined goals.
 
+import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/widgets/option_icon.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
 import 'package:flutter/material.dart';
+
+enum NutritionSummaryMode { tracking, mealDetail }
 
 class NutritionSummary extends StatelessWidget {
   const NutritionSummary({
@@ -13,6 +16,7 @@ class NutritionSummary extends StatelessWidget {
     required this.goals,
     this.focus = NutritionFocus.general,
     this.allNutrients = false,
+    this.mode = NutritionSummaryMode.tracking,
     super.key,
   });
   final List<PlannedMeal> entries;
@@ -20,15 +24,18 @@ class NutritionSummary extends StatelessWidget {
   final Map<Nutrient, double> goals;
   final NutritionFocus focus;
   final bool allNutrients;
+  final NutritionSummaryMode mode;
 
   @override
   Widget build(BuildContext context) {
+    final isDetail = mode == NutritionSummaryMode.mealDetail;
     final catalog = {for (final m in meals) m.id: m};
     const energy = [
       Nutrient.calories,
       Nutrient.sugar,
       Nutrient.fat,
       Nutrient.carbs,
+      Nutrient.protein,
       Nutrient.saturatedFat,
     ];
     final nutrients = allNutrients && focus == NutritionFocus.general
@@ -40,11 +47,20 @@ class NutritionSummary extends StatelessWidget {
           ]
         : focusNutrients(focus);
     double? goalFor(Nutrient n) {
+      if (isDetail) return null;
       final goal = goals[n];
       return goal != null && goal.isFinite && goal > 0 ? goal : null;
     }
 
+    final colors = EditorialTheme.of(context);
     return Card(
+      margin: EdgeInsets.zero,
+      color: colors.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.border),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -54,6 +70,13 @@ class NutritionSummary extends StatelessWidget {
               'Ringkasan gizi',
               style: Theme.of(context).textTheme.titleLarge,
             ),
+            if (isDetail) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Informasi gizi berdasarkan jumlah porsi',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
             const SizedBox(height: 12),
             if (allNutrients) ...[
               ExpansionTile(
@@ -74,21 +97,37 @@ class NutritionSummary extends StatelessWidget {
                           .scale(90);
                       final columns = (constraints.maxWidth / minimumWidth)
                           .floor()
-                          .clamp(1, 5);
+                          .clamp(1, isDetail ? 3 : 6);
+                      final gap = isDetail ? 12.0 : 6.0;
                       final width =
-                          (constraints.maxWidth - (columns - 1) * 8) / columns;
+                          (constraints.maxWidth -
+                              (columns - 1) * (isDetail ? gap : 8)) /
+                          columns;
                       return Wrap(
-                        spacing: 6,
-                        runSpacing: 16,
+                        spacing: gap,
+                        runSpacing: isDetail ? 24 : 16,
                         children: [
                           for (final nutrient in energy)
                             SizedBox(
                               width: width,
-                              child: _NutrientRing(
-                                nutrient: nutrient,
-                                total: sumNutrient(entries, catalog, nutrient),
-                                goal: goalFor(nutrient),
-                              ),
+                              child: isDetail
+                                  ? _NutrientDetail(
+                                      nutrient: nutrient,
+                                      total: sumNutrient(
+                                        entries,
+                                        catalog,
+                                        nutrient,
+                                      ),
+                                    )
+                                  : _NutrientRing(
+                                      nutrient: nutrient,
+                                      total: sumNutrient(
+                                        entries,
+                                        catalog,
+                                        nutrient,
+                                      ),
+                                      goal: goalFor(nutrient),
+                                    ),
                             ),
                         ],
                       );
@@ -107,18 +146,21 @@ class NutritionSummary extends StatelessWidget {
                 collapsedShape: const Border(),
                 title: Text(
                   focus == NutritionFocus.general
-                      ? 'Protein, serat & mineral'
+                      ? 'Serat, natrium & kolesterol'
                       : 'Fokus ${focus.label}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 children: [
                   if (goals.isEmpty)
                     const Padding(padding: EdgeInsets.only(bottom: 8)),
-                  for (final nutrient in nutrients)
+                  for (final nutrient in nutrients.where(
+                    (nutrient) => !energy.contains(nutrient),
+                  ))
                     _NutrientRow(
                       nutrient: nutrient,
                       total: sumNutrient(entries, catalog, nutrient),
                       goal: goalFor(nutrient),
+                      showDataStatus: isDetail,
                     ),
                 ],
               )
@@ -128,6 +170,7 @@ class NutritionSummary extends StatelessWidget {
                   nutrient: nutrient,
                   total: sumNutrient(entries, catalog, nutrient),
                   goal: goalFor(nutrient),
+                  showDataStatus: isDetail,
                 ),
             if (allNutrients)
               ExpansionTile(
@@ -147,6 +190,7 @@ class NutritionSummary extends StatelessWidget {
                       nutrient: nutrient,
                       total: sumNutrient(entries, catalog, nutrient),
                       goal: goalFor(nutrient),
+                      showDataStatus: isDetail,
                     ),
                 ],
               ),
@@ -179,6 +223,58 @@ Color _nutrientColor(Nutrient nutrient) => switch (nutrient) {
   Nutrient.cholesterol => Colors.red.shade700,
   _ => Colors.green.shade700,
 };
+
+class _NutrientDetail extends StatelessWidget {
+  const _NutrientDetail({required this.nutrient, required this.total});
+  final Nutrient nutrient;
+  final NutrientTotal total;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = _nutrientColor(nutrient);
+    final known = total.known > 0 || total.count == 0;
+    final amount = known
+        ? '${total.isComplete ? '' : '≥ '}${nutrientNumber(total.value)} ${nutrient.unit}'
+        : 'Belum tersedia';
+    return Semantics(
+      child: ExcludeSemantics(
+        child: Column(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: Color.alphaBlend(
+                  color.withAlpha(30),
+                  theme.colorScheme.surface,
+                ),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(_nutrientIcon(nutrient), color: color, size: 25),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              nutrient.label,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              amount,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _NutrientRing extends StatelessWidget {
   const _NutrientRing({required this.nutrient, required this.total, this.goal});
@@ -244,15 +340,6 @@ class _NutrientRing extends StatelessWidget {
                 color: theme.colorScheme.onSurface,
               ),
             ),
-            Text(
-              !total.isComplete
-                  ? 'Data ${total.known}/${total.count}'
-                  : goal == null
-                  ? 'Tanpa target'
-                  : '/ ${nutrientNumber(goal!)} ${nutrient.unit}',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall,
-            ),
           ],
         ),
       ),
@@ -261,7 +348,13 @@ class _NutrientRing extends StatelessWidget {
 }
 
 class _NutrientRow extends StatelessWidget {
-  const _NutrientRow({required this.nutrient, required this.total, this.goal});
+  const _NutrientRow({
+    required this.nutrient,
+    required this.total,
+    this.goal,
+    this.showDataStatus = false,
+  });
+  final bool showDataStatus;
   final Nutrient nutrient;
   final NutrientTotal total;
   final double? goal;
@@ -304,8 +397,6 @@ class _NutrientRow extends StatelessWidget {
               ),
             ],
           ),
-          if (!total.isComplete)
-            Text('Data tersedia: ${total.known}/${total.count} menu'),
           if (goal != null) ...[
             const SizedBox(height: 6),
             LinearProgressIndicator(
@@ -354,11 +445,9 @@ class NutritionTrend extends StatelessWidget {
   Widget build(BuildContext context) {
     final catalog = {for (final m in meals) m.id: m};
     final monday = mondayOf(date);
-    final planned = <double>[];
     final eaten = <double>[];
     for (var d = 0; d < 7; d++) {
       final daily = mealsOnDay(entries, calendarDay(monday, d));
-      planned.add(sumNutrient(daily, catalog, Nutrient.calories).value);
       eaten.add(
         sumNutrient(
           daily.where((e) => e.isEaten),
@@ -367,9 +456,16 @@ class NutritionTrend extends StatelessWidget {
         ).value,
       );
     }
-    final maxValue = planned.fold<double>(1, (a, b) => a > b ? a : b);
-    final colors = Theme.of(context).colorScheme;
+    final maxValue = eaten.fold<double>(1, (a, b) => a > b ? a : b);
+    final colors = EditorialTheme.of(context);
     return Card(
+      margin: EdgeInsets.zero,
+      color: colors.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.border),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -380,7 +476,7 @@ class NutritionTrend extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 4),
-            const Text('terang: rencana • hijau: dimakan'),
+            const Text('Energi dari menu yang tercatat dimakan'),
             const SizedBox(height: 16),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -389,32 +485,17 @@ class NutritionTrend extends StatelessWidget {
                   Expanded(
                     child: Semantics(
                       label:
-                          '${shortDays[d]}: rencana ${planned[d].round()} kkal, '
-                          'dimakan ${eaten[d].round()} kkal',
+                          '${shortDays[d]}: ${eaten[d].round()} kkal tercatat',
                       child: Column(
                         children: [
                           SizedBox(
                             height: 100,
                             child: Align(
                               alignment: Alignment.bottomCenter,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Container(
-                                    width: 9,
-                                    height: 2 + planned[d] / maxValue * 96,
-                                    color: colors.primaryContainer.withAlpha(
-                                      80,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Container(
-                                    width: 9,
-                                    height: 2 + eaten[d] / maxValue * 96,
-                                    color: colors.primary,
-                                  ),
-                                ],
+                              child: Container(
+                                width: 14,
+                                height: eaten[d] / maxValue * 96,
+                                color: colors.green,
                               ),
                             ),
                           ),

@@ -63,7 +63,6 @@ class WelcomeScreen extends StatelessWidget {
         children: [
           const SizedBox(height: AppConstants.spaceMd),
 
-          // Header: Logo + App Name + Version Badge
           Center(
             child: Column(
               children: [

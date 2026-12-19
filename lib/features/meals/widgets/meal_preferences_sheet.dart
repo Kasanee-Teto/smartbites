@@ -161,7 +161,11 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    for (final diet in <MealDiet?>[null, ...MealDiet.values])
+                    for (final diet in <MealDiet?>[
+                      null,
+                      MealDiet.vegetarian,
+                      MealDiet.vegan,
+                    ])
                       _DietChip(
                         label: diet?.label ?? 'Tanpa preferensi',
                         icon: diet == null

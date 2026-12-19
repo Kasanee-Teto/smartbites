@@ -131,7 +131,7 @@ void main() {
       await tester.tap(find.text('Menu'));
       await tester.pumpAndSettle();
       expect(find.byType(MealPlanScreen), findsOneWidget);
-      expect(find.text('Menu & Gizi'), findsOneWidget);
+      expect(find.text('Rencana anggaran minggu ini'), findsOneWidget);
 
       // Tab 2: Belanja ('Belanja' also appears as a TabBar label inside the
       // screen)
@@ -174,10 +174,16 @@ void main() {
       await tester.tap(fabFinder);
       await tester.pumpAndSettle();
       expect(find.byType(QuickLogSheet), findsOneWidget);
-      expect(find.text('⚡ Catat Cepat'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(QuickLogSheet),
+          matching: find.text('Catat Cepat'),
+        ),
+        findsOneWidget,
+      );
 
       // Close modal
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byTooltip('Tutup'));
       await tester.pumpAndSettle();
       expect(find.byType(QuickLogSheet), findsNothing);
     },
@@ -290,10 +296,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(QuickLogSheet), findsOneWidget);
-      expect(find.text('⚡ Catat Cepat'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(QuickLogSheet),
+          matching: find.text('Catat Cepat'),
+        ),
+        findsOneWidget,
+      );
 
       // 2. Tap +250 ml (Gelas)
-      final water250Btn = find.textContaining('+250 ml (Gelas)');
+      final water250Btn = find.text('+250 ml');
       expect(water250Btn, findsOneWidget);
       await tester.tap(water250Btn);
       await tester.pumpAndSettle();
@@ -337,24 +349,44 @@ void main() {
       // Switch to Makan tab
       await tester.tap(find.text('Makan'));
       await tester.pumpAndSettle();
-      expect(find.text('JADWAL MAKAN HARI INI'), findsOneWidget);
+      expect(find.text('Jadwal makan hari ini'), findsOneWidget);
 
       // Switch to Food Waste tab
       await tester.tap(find.text('Food Waste'));
       await tester.pumpAndSettle();
-      expect(find.text('Tidak ada makanan terbuang hari ini'), findsOneWidget);
-      expect(find.text('Sayur Bayam'), findsOneWidget);
+      expect(find.text('Tanpa sisa makanan'), findsOneWidget);
+      final sheet = tester.widget<QuickLogSheet>(find.byType(QuickLogSheet));
+      expect(sheet.pantryEntries, isNotEmpty);
+      final firstItem = sheet.pantryEntries.first;
+      expect(find.text(firstItem.name), findsWidgets);
 
-      // 2-tap log: Tap [Sedikit] on Sayur Bayam
-      final sedikitBtn = find.text('Sedikit');
-      expect(sedikitBtn, findsAtLeastNWidgets(1));
-      await tester.tap(sedikitBtn.first);
+      final sedikitBtn = find.text('Sedikit').first;
+      await tester.ensureVisible(sedikitBtn);
+      await tester.tap(sedikitBtn);
       await tester.pumpAndSettle();
 
-      // Sheet closes and SnackBar appears
       expect(find.byType(QuickLogSheet), findsNothing);
-      expect(find.textContaining('Catatan sisa Sayur Bayam'), findsOneWidget);
+      expect(
+        find.textContaining('Catatan sisa ${firstItem.name}'),
+        findsOneWidget,
+      );
       expect(find.text('Urungkan'), findsOneWidget);
+      await tester.tap(find.text('Urungkan'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.widgetWithText(FloatingActionButton, 'Catat Cepat'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Food Waste'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Catat tanpa sisa'));
+      await tester.pumpAndSettle();
+      expect(find.byType(QuickLogSheet), findsNothing);
+      expect(
+        find.textContaining('Tidak ada sisa makanan hari ini'),
+        findsOneWidget,
+      );
     },
   );
 
@@ -496,14 +528,14 @@ void main() {
       await tester.tap(find.text('Menu').last);
       await tester.pumpAndSettle();
       expect(find.byType(MealPlanScreen), findsOneWidget);
-      expect(find.text('Anggaran Rp 100.000'), findsOneWidget);
+      expect(find.text('dari Rp 100.000'), findsOneWidget);
 
       // 5. Test Undo: Tap "Urungkan" on the SnackBar
       await tester.tap(find.text('Urungkan'));
       await tester.pumpAndSettle();
 
       // MealPlanScreen immediately restores Anggaran Rp 300.000
-      expect(find.text('Anggaran Rp 300.000'), findsOneWidget);
+      expect(find.text('dari Rp 300.000'), findsOneWidget);
 
       // Home restores its original remaining-budget state after undo.
       await tester.tap(find.text('Beranda').last);

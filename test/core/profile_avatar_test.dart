@@ -8,14 +8,14 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: ProfileAvatar(assetPath: 'assets/images/logos/logo.png'),
+          home: ProfileAvatar(assetPath: 'assets/images/pfp/pfp.png'),
         ),
       );
       await tester.pumpAndSettle();
       final image = tester.widget<Image>(find.byType(Image));
       expect(
         (image.image as AssetImage).assetName,
-        'assets/images/logos/logo.png',
+        'assets/images/pfp/pfp.png',
       );
       expect(image.fit, BoxFit.cover);
       await tester.pumpWidget(

@@ -20,6 +20,7 @@ import 'package:budget_bites/features/home/widgets/quick_log_sheet.dart';
 import 'package:budget_bites/features/hydration/logic/hydration.dart';
 import 'package:budget_bites/features/hydration/models/hydration_reminder.dart';
 import 'package:budget_bites/features/hydration/models/water_record.dart';
+import 'package:budget_bites/features/hydration/screens/hydration_settings_screen.dart';
 import 'package:budget_bites/features/hydration/screens/water_tracker_screen.dart';
 import 'package:budget_bites/features/hydration/services/hydration_notifications.dart';
 import 'package:budget_bites/features/insights/logic/streak_logic.dart';
@@ -28,7 +29,6 @@ import 'package:budget_bites/features/insights/screens/insight_screen.dart';
 import 'package:budget_bites/features/meals/logic/budget_status.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
-import 'package:budget_bites/features/meals/models/meal_preferences.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
 import 'package:budget_bites/features/meals/screens/meal_collection_screen.dart';
 import 'package:budget_bites/features/meals/screens/meal_detail_screen.dart';
@@ -40,6 +40,7 @@ import 'package:budget_bites/features/profile/models/user_profile.dart';
 import 'package:budget_bites/features/profile/screens/profile_screen.dart';
 import 'package:budget_bites/features/profile/widgets/nutrition_goals_sheet.dart';
 import 'package:budget_bites/navigation/data/mock_data.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Single source of truth for all shared application data (FR-02).
@@ -71,6 +72,7 @@ class _MainNavigationState extends State<MainNavigation> {
   NutritionFocus _nutritionFocus = NutritionFocus.general;
   late List<GroceryItem> _grocery;
   late List<PantryItem> _pantry;
+  final Map<String, Map<String, double>> _mealStockDeductions = {};
   late List<WaterRecord> _waterRecords;
   int _drinkSequence = 0;
   HydrationReminder _drinkReminder = const HydrationReminder();
@@ -154,9 +156,18 @@ class _MainNavigationState extends State<MainNavigation> {
     _selectedIndex = widget.initialIndex;
     _profile = mockUserProfile;
     _meals = List<Meal>.from(mockMeals);
-    _plan = seedMealPlan(DateTime.now(), mockWeekPlan, mockEaten);
-    _grocery = List<GroceryItem>.from(mockGroceryItems);
     _pantry = List<PantryItem>.from(mockPantryItems);
+    _plan = adaptPlanToProfile(
+      seedMealPlan(DateTime.now(), mockWeekPlan, mockEaten),
+      _meals,
+      _profile.allergies,
+      _profile.planningPreferences,
+      pantry: _pantry,
+      pantryAsOf: DateTime.now(),
+      focus: _nutritionFocus,
+    );
+    _plan = _completeCurrentWeek(_plan, _profile);
+    _grocery = List<GroceryItem>.from(mockGroceryItems);
     _waterRecords = List<WaterRecord>.from(mockWaterRecords);
     _wasteRecords = List<WasteRecord>.from(mockWasteRecords);
     _dailyLogs = List<DailyLog>.from(mockDailyLogs);
@@ -252,27 +263,117 @@ class _MainNavigationState extends State<MainNavigation> {
     }
     final index = _plan.indexWhere((item) => item.id == entry.id);
     final previous = index < 0 ? null : _plan[index];
-    void apply(PlannedMeal? value) {
-      setState(() {
-        _plan.removeWhere((item) => item.id == entry.id);
-        if (value != null) _plan.add(value);
-        _syncMealLog(entry.scheduledAt);
-        if (previous != null &&
-            !sameDay(previous.scheduledAt, entry.scheduledAt)) {
-          _syncMealLog(previous.scheduledAt);
-        }
-        _recompute();
-      });
+    if (previous != null &&
+        previous.mealId == entry.mealId &&
+        previous.scheduledAt == entry.scheduledAt &&
+        previous.servings == entry.servings &&
+        previous.isEaten == entry.isEaten) {
+      return;
+    }
+    final meal = _meals.firstWhere((meal) => meal.id == entry.mealId);
+    if (!entry.isEaten &&
+        (!_profile.planningPreferences.matches(meal) ||
+            matchesAllergy(meal, _profile.allergies))) {
+      if (previous?.isEaten == true && previous!.mealId == entry.mealId) {
+        final replacement = adaptPlanToProfile(
+          [entry],
+          _meals,
+          _profile.allergies,
+          _profile.planningPreferences,
+          pantry: _pantry,
+          pantryAsOf: DateTime.now(),
+          focus: _nutritionFocus,
+        );
+        _changeMealEntry(
+          previous,
+          replacement.firstOrNull,
+          'Catatan makan dibatalkan',
+        );
+      }
+      return;
+    }
+    _changeMealEntry(
+      previous,
+      entry,
+      entry.isEaten ? 'Menu dicatat dimakan' : 'Rencana menu disimpan',
+    );
+  }
+
+  void _changeMealEntry(
+    PlannedMeal? previous,
+    PlannedMeal? next,
+    String message,
+  ) {
+    final id = (next ?? previous!).id;
+    final previousPlan = List<PlannedMeal>.of(_plan);
+    final previousPantry = List<PantryItem>.of(_pantry);
+    final previousReceipt = _mealStockDeductions[id];
+    final changed =
+        previous?.isEaten != next?.isEaten ||
+        previous?.mealId != next?.mealId ||
+        previous?.servings != next?.servings;
+    var updatedPantry = previousPantry;
+    var updatedReceipt = previousReceipt;
+    if (changed) {
+      if (previousReceipt != null) {
+        updatedPantry = restoreMealStock(updatedPantry, previousReceipt);
+      }
+      updatedReceipt = null;
+      // Mock history predates inventory logging. Only newly logged or tracked
+      // eaten entries create deductions.
+      if (next?.isEaten == true &&
+          (previous?.isEaten != true || previousReceipt != null)) {
+        final meal = _meals.firstWhere((meal) => meal.id == next!.mealId);
+        final consumed = consumeMealStock(
+          meal,
+          next!.servings,
+          updatedPantry,
+          DateTime.now(),
+        );
+        updatedPantry = consumed.pantry;
+        updatedReceipt = consumed.deductions;
+      }
+    }
+    final stockChanged =
+        changed &&
+        ((previousReceipt?.isNotEmpty ?? false) ||
+            (updatedReceipt?.isNotEmpty ?? false));
+    void setReceipt(Map<String, double>? receipt) {
+      if (receipt == null) {
+        _mealStockDeductions.remove(id);
+      } else {
+        _mealStockDeductions[id] = receipt;
+      }
+    }
+
+    void syncLogs() {
+      if (previous != null) _syncMealLog(previous.scheduledAt);
+      if (next != null &&
+          (previous == null ||
+              !sameDay(previous.scheduledAt, next.scheduledAt))) {
+        _syncMealLog(next.scheduledAt);
+      }
+      _recompute();
     }
 
     _applyWithUndo(
-      entry.isEaten ? 'Menu dicatat dimakan' : 'Rencana menu disimpan',
-      () {
-        apply(entry);
-      },
-      () {
-        apply(previous);
-      },
+      message,
+      () => setState(() {
+        _plan.removeWhere((item) => item.id == id);
+        if (next != null) _plan.add(next);
+        _pantry = updatedPantry;
+        setReceipt(updatedReceipt);
+        if (stockChanged) {
+          _refreshPlanFromPantry(fillMissing: false, preserveEntryId: id);
+        }
+        syncLogs();
+      }),
+      () => setState(() {
+        _plan = previousPlan;
+        _pantry = previousPantry;
+        setReceipt(previousReceipt);
+        syncLogs();
+      }),
     );
   }
 
@@ -280,19 +381,7 @@ class _MainNavigationState extends State<MainNavigation> {
     final index = _plan.indexWhere((item) => item.id == id);
     if (index < 0) return;
     final previous = _plan[index];
-    _applyWithUndo(
-      'Menu dihapus dari rencana',
-      () => setState(() {
-        _plan.removeWhere((entry) => entry.id == id);
-        _syncMealLog(previous.scheduledAt);
-        _recompute();
-      }),
-      () => setState(() {
-        _plan.add(previous);
-        _syncMealLog(previous.scheduledAt);
-        _recompute();
-      }),
-    );
+    _changeMealEntry(previous, null, 'Menu dihapus dari rencana');
   }
 
   void _addRecipeGroceries(Meal meal, double servings) {
@@ -308,12 +397,54 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
+  bool _sameFoodProfile(UserProfile a, UserProfile b) =>
+      listEquals(a.allergies, b.allergies) &&
+      listEquals(a.preferences, b.preferences) &&
+      a.mealPreferences.diet == b.mealPreferences.diet &&
+      a.mealPreferences.maxPrice == b.mealPreferences.maxPrice &&
+      a.mealPreferences.maxCookMinutes == b.mealPreferences.maxCookMinutes;
+
+  List<PlannedMeal> _completeCurrentWeek(
+    List<PlannedMeal> entries,
+    UserProfile profile, {
+    DateTime? fromDate,
+  }) => completeWeeklyPlan(
+    entries,
+    _meals,
+    profile.allergies,
+    profile.planningPreferences,
+    DateTime.now(),
+    pantry: _pantry,
+    fromDate: fromDate,
+    focus: _nutritionFocus,
+  );
+
   void _updateProfile(UserProfile profile) {
     final previous = _profile;
+    final previousPlan = List<PlannedMeal>.of(_plan);
+    final foodChanged = !_sameFoodProfile(previous, profile);
+    final updatedPlan = foodChanged
+        ? _completeCurrentWeek(
+            adaptPlanToProfile(
+              _plan,
+              _meals,
+              profile.allergies,
+              profile.planningPreferences,
+              pantry: _pantry,
+              pantryAsOf: DateTime.now(),
+              focus: _nutritionFocus,
+            ),
+            profile,
+          )
+        : _plan;
     _applyWithUndo(
       'Preferensi profil disimpan',
       () {
-        setState(() => _profile = profile);
+        setState(() {
+          _profile = profile;
+          if (foodChanged) _plan = updatedPlan;
+          _recompute();
+        });
         if (profile.darkMode != previous.darkMode) {
           widget.onThemeModeChanged?.call(
             profile.darkMode ? ThemeMode.dark : ThemeMode.light,
@@ -321,32 +452,17 @@ class _MainNavigationState extends State<MainNavigation> {
         }
       },
       () {
-        setState(() => _profile = previous);
+        setState(() {
+          _profile = previous;
+          if (foodChanged) _plan = previousPlan;
+          _recompute();
+        });
         if (profile.darkMode != previous.darkMode) {
           widget.onThemeModeChanged?.call(
             previous.darkMode ? ThemeMode.dark : ThemeMode.light,
           );
         }
       },
-    );
-  }
-
-  void _saveMealPreferences(
-    List<String> allergies,
-    MealPreferences preferences,
-  ) {
-    if ((preferences.maxPrice != null &&
-            (preferences.maxPrice! < 0 || preferences.maxPrice! > 10000000)) ||
-        (preferences.maxCookMinutes != null &&
-            (preferences.maxCookMinutes! < 0 ||
-                preferences.maxCookMinutes! > 1440))) {
-      return;
-    }
-    _updateProfile(
-      _profile.copyWith(
-        allergies: List.of(allergies),
-        mealPreferences: preferences,
-      ),
     );
   }
 
@@ -407,12 +523,22 @@ class _MainNavigationState extends State<MainNavigation> {
     _setDrinkReminder(const HydrationReminder());
     setState(() {
       _profile = mockUserProfile;
-      _meals = List<Meal>.from(mockMeals);
-      _plan = seedMealPlan(DateTime.now(), mockWeekPlan, mockEaten);
-      _nutritionGoals = {};
       _nutritionFocus = NutritionFocus.general;
-      _grocery = List<GroceryItem>.from(mockGroceryItems);
+      _meals = List<Meal>.from(mockMeals);
       _pantry = List<PantryItem>.from(mockPantryItems);
+      _plan = adaptPlanToProfile(
+        seedMealPlan(DateTime.now(), mockWeekPlan, mockEaten),
+        _meals,
+        _profile.allergies,
+        _profile.planningPreferences,
+        pantry: _pantry,
+        pantryAsOf: DateTime.now(),
+        focus: _nutritionFocus,
+      );
+      _plan = _completeCurrentWeek(_plan, _profile);
+      _mealStockDeductions.clear();
+      _nutritionGoals = {};
+      _grocery = List<GroceryItem>.from(mockGroceryItems);
       _waterRecords = List<WaterRecord>.from(mockWaterRecords);
       _wasteRecords = List<WasteRecord>.from(mockWasteRecords);
       _dailyLogs = List<DailyLog>.from(mockDailyLogs);
@@ -791,12 +917,30 @@ class _MainNavigationState extends State<MainNavigation> {
         onNoWaste: _handleQuickNoWaste,
         lastWaterMl: _lastWaterMl,
         pantryItems: _pantry,
+        pantryEntries: [
+          for (final item in _pantry)
+            if (item.quantity.isFinite && item.quantity > 0)
+              (name: item.name, basePrice: _estimatedPantryCost(item)),
+        ],
         onOpenWasteForm: () => setState(() {
           _selectedIndex = 3;
           _airWasteTab = 1;
         }),
       ),
     );
+  }
+
+  int _estimatedPantryCost(PantryItem item) {
+    for (final grocery in [..._grocery, ...mockGroceryItems]) {
+      if (grocery.name.trim().toLowerCase() == item.name.trim().toLowerCase() &&
+          grocery.unit == item.unit &&
+          grocery.quantity.isFinite &&
+          grocery.quantity > 0 &&
+          grocery.price > 0) {
+        return (grocery.price * item.quantity / grocery.quantity).round();
+      }
+    }
+    return 0;
   }
 
   void _openTab(String route) {
@@ -814,6 +958,24 @@ class _MainNavigationState extends State<MainNavigation> {
     });
   }
 
+  Future<void> _openHydrationSettings() async {
+    final result = await Navigator.of(context)
+        .push<({int goal, HydrationReminder settings})>(
+          MaterialPageRoute(
+            settings: const RouteSettings(name: AppRoutes.hydrationSettings),
+            builder: (_) => HydrationSettingsScreen(
+              goal: _profile.waterTargetMl,
+              settings: _drinkReminder,
+            ),
+          ),
+        );
+    if (!mounted || result == null) return;
+    _setDrinkReminder(result.settings);
+    if (result.goal != _profile.waterTargetMl) {
+      _updateProfile(_profile.copyWith(waterTargetMl: result.goal));
+    }
+  }
+
   void _openMealDetail(Meal meal) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -823,15 +985,35 @@ class _MainNavigationState extends State<MainNavigation> {
           userAllergies: _profile.allergies,
           onAddToGrocery: _addRecipeGroceries,
           onPlan: (selected, servings) async {
+            final choices = rankProfileMeals(
+              _meals.where(
+                (meal) =>
+                    _profile.planningPreferences.matches(meal) &&
+                    !matchesAllergy(meal, _profile.allergies),
+              ),
+              _profile.planningPreferences,
+              pantry: _pantry,
+              date: DateTime.now(),
+              servings: servings,
+              focus: _nutritionFocus,
+            );
+            if (choices.isEmpty) {
+              ScaffoldMessenger.of(detailContext).showSnackBar(
+                const SnackBar(
+                  content: Text('Tidak ada menu sesuai profil saat ini.'),
+                ),
+              );
+              return;
+            }
             final result = await showModalBottomSheet<PlannedMeal>(
               context: detailContext,
               isScrollControlled: true,
               showDragHandle: true,
               useSafeArea: true,
               builder: (_) => MealEditorSheet(
-                meals: _meals,
+                meals: choices,
                 date: calendarDay(DateTime.now()),
-                initialMeal: selected,
+                initialMeal: choices.contains(selected) ? selected : null,
                 initialServings: servings,
                 allergies: _profile.allergies,
               ),
@@ -861,6 +1043,96 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
+  void _refreshPlanFromPantry({
+    bool fillMissing = true,
+    String? preserveEntryId,
+  }) {
+    final today = calendarDay(DateTime.now());
+    final upcoming = _plan
+        .where(
+          (entry) =>
+              !calendarDay(entry.scheduledAt).isBefore(today) &&
+              entry.id != preserveEntryId,
+        )
+        .toList();
+    final adapted = adaptPlanToProfile(
+      upcoming,
+      _meals,
+      _profile.allergies,
+      _profile.planningPreferences,
+      pantry: _pantry,
+      pantryAsOf: today,
+      focus: _nutritionFocus,
+      history: _plan
+          .where(
+            (entry) =>
+                calendarDay(entry.scheduledAt).isBefore(today) ||
+                entry.id == preserveEntryId,
+          )
+          .toList(),
+    );
+    final replacements = {for (final entry in adapted) entry.id: entry};
+    _plan = [
+      for (final entry in _plan)
+        if (calendarDay(entry.scheduledAt).isBefore(today) ||
+            entry.id == preserveEntryId)
+          entry
+        else if (replacements.containsKey(entry.id))
+          replacements[entry.id]!,
+    ];
+    if (fillMissing) {
+      _plan = _completeCurrentWeek(_plan, _profile, fromDate: today);
+    }
+  }
+
+  void _updatePantryItem(PantryItem updated, {VoidCallback? onChanged}) {
+    final index = _pantry.indexWhere((item) => item.id == updated.id);
+    if (index < 0) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    setState(() {
+      _pantry[index] = updated;
+      _refreshPlanFromPantry();
+    });
+    onChanged?.call();
+  }
+
+  void _updateNutritionFocus(NutritionFocus focus) {
+    if (_nutritionFocus == focus) return;
+    final previousFocus = _nutritionFocus;
+    final previousPlan = List<PlannedMeal>.of(_plan);
+    _applyWithUndo(
+      'Fokus rencana diperbarui',
+      () => setState(() {
+        _nutritionFocus = focus;
+        _refreshPlanFromPantry();
+      }),
+      () => setState(() {
+        _nutritionFocus = previousFocus;
+        _plan = previousPlan;
+      }),
+    );
+  }
+
+  void _saveNutritionGoals(Map<Nutrient, double> goals) {
+    final previous = _nutritionGoals;
+    _applyWithUndo(
+      'Target gizi disimpan',
+      () => setState(() => _nutritionGoals = Map.of(goals)),
+      () => setState(() => _nutritionGoals = previous),
+    );
+  }
+
+  Future<void> _openNutritionGoals() async {
+    final goals = await showModalBottomSheet<Map<Nutrient, double>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => NutritionGoalsSheet(goals: _nutritionGoals),
+    );
+    if (mounted && goals != null) _saveNutritionGoals(goals);
+  }
+
   void _openPantry() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -871,12 +1143,12 @@ class _MainNavigationState extends State<MainNavigation> {
             builder: (context, refresh) => PantryScreen(
               items: _pantry,
               onUpdateItem: (updated) {
-                final index = _pantry.indexWhere(
-                  (item) => item.id == updated.id,
+                _updatePantryItem(
+                  updated,
+                  onChanged: () {
+                    if (context.mounted) refresh(() {});
+                  },
                 );
-                if (index < 0) return;
-                setState(() => _pantry[index] = updated);
-                refresh(() {});
               },
             ),
           ),
@@ -950,7 +1222,10 @@ class _MainNavigationState extends State<MainNavigation> {
         totalWeeklyBudget: _profile.weeklyBudget,
         currentSpent: weeklyPlanCost,
         todayWaterMl: todayWater,
+        streakDays: calculateStreak(_dailyLogs, today),
         onOpenCollection: _openCollection,
+        onOpenNutritionGoals: _openNutritionGoals,
+        onOpenAchievements: _openAchievements,
         onOpenMealPlan: () => _openTab(AppRoutes.mealPlan),
         onOpenMealDetail: _openMealDetail,
         onOpenWater: () => _openTab(AppRoutes.waterTracker),
@@ -973,23 +1248,17 @@ class _MainNavigationState extends State<MainNavigation> {
         entries: _plan,
         meals: _meals,
         allergies: _profile.allergies,
-        preferences: _profile.mealPreferences,
-        onPreferencesChanged: _saveMealPreferences,
+        preferences: _profile.planningPreferences,
+        pantry: _pantry,
+        onOpenPantry: _openPantry,
         goals: _nutritionGoals,
         nutritionGoalsBuilder: (goals) => NutritionGoalsSheet(goals: goals),
         focus: _nutritionFocus,
         weeklyBudget: _profile.weeklyBudget,
         onSave: _savePlannedMeal,
         onDelete: _deletePlannedMeal,
-        onFocusChanged: (focus) => setState(() => _nutritionFocus = focus),
-        onGoalsChanged: (goals) {
-          final previous = _nutritionGoals;
-          _applyWithUndo(
-            'Target gizi disimpan',
-            () => setState(() => _nutritionGoals = Map.of(goals)),
-            () => setState(() => _nutritionGoals = previous),
-          );
-        },
+        onFocusChanged: _updateNutritionFocus,
+        onGoalsChanged: _saveNutritionGoals,
         onAddToGrocery: _addRecipeGroceries,
       ),
       GroceryScreen(
@@ -1037,6 +1306,7 @@ class _MainNavigationState extends State<MainNavigation> {
         onClearChecked: () {
           final prevGrocery = List<GroceryItem>.from(_grocery);
           final prevPantry = List<PantryItem>.from(_pantry);
+          final prevPlan = List<PlannedMeal>.from(_plan);
           final checked = _grocery.where((g) => g.isChecked).toList();
           if (checked.isEmpty) return;
           final now = DateTime.now();
@@ -1058,6 +1328,7 @@ class _MainNavigationState extends State<MainNavigation> {
                   ),
                 ),
               );
+              _refreshPlanFromPantry();
             }),
             () => setState(() {
               _grocery
@@ -1066,16 +1337,13 @@ class _MainNavigationState extends State<MainNavigation> {
               _pantry
                 ..clear()
                 ..addAll(prevPantry);
+              _plan = prevPlan;
             }),
           );
         },
         pantryView: PantryScreen(
           items: _pantry,
-          onUpdateItem: (updated) {
-            final index = _pantry.indexWhere((p) => p.id == updated.id);
-            if (index == -1) return;
-            setState(() => _pantry[index] = updated);
-          },
+          onUpdateItem: _updatePantryItem,
         ),
       ),
       _buildAirWaste(
@@ -1127,7 +1395,9 @@ class _MainNavigationState extends State<MainNavigation> {
             windowSizeFor(constraints.maxWidth) == WindowSize.compact;
         final content = IndexedStack(index: _selectedIndex, children: screens);
         return Scaffold(
-          backgroundColor: isHome ? colors.background : null,
+          backgroundColor: isHome || _selectedIndex == 1
+              ? colors.background
+              : null,
           appBar: isHome
               ? null
               : SmartBitesAppBar(
@@ -1136,6 +1406,8 @@ class _MainNavigationState extends State<MainNavigation> {
                   streakDays: currentStreak,
                   avatarAsset: _profile.avatarAsset,
                   onProfileTap: () => _openTab(AppRoutes.profile),
+                  onStreakTap: _openAchievements,
+                  onNotificationTap: _openHydrationSettings,
                 ),
           body: SafeArea(
             top: !isHome,

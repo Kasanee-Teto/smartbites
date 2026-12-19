@@ -1,8 +1,5 @@
 // Owner: Jessica | Recipe, allergy information, and nutrition amounts.
-
-import 'package:budget_bites/core/utils/responsive_breakpoints.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
-import 'package:budget_bites/core/widgets/list_tile_spacing.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
@@ -16,6 +13,8 @@ class MealDetailScreen extends StatefulWidget {
     this.onAddToGrocery,
     this.onPlan,
     this.onBack,
+    this.initialServings = 1,
+    this.actions = const [],
     super.key,
   });
   final Meal meal;
@@ -23,204 +22,546 @@ class MealDetailScreen extends StatefulWidget {
   final void Function(Meal meal, double servings)? onAddToGrocery;
   final void Function(Meal meal, double servings)? onPlan;
   final VoidCallback? onBack;
-
+  final double initialServings;
+  final List<Widget> actions;
   @override
   State<MealDetailScreen> createState() => _MealDetailScreenState();
 }
 
 class _MealDetailScreenState extends State<MealDetailScreen> {
-  double _servings = 1;
+  late double _servings = widget.initialServings.isFinite
+      ? widget.initialServings.clamp(0.5, 10.0)
+      : 1;
+  int _recipeTab = 0;
+  ThemeData get theme => Theme.of(context);
+  ColorScheme get c => theme.colorScheme;
+  Meal get meal => widget.meal;
+  bool get canCook => meal.source == MealSource.cook;
 
   @override
   Widget build(BuildContext context) {
-    final meal = widget.meal;
-    final theme = Theme.of(context);
-    final allergens = meal.allergens.isEmpty
-        ? 'Tidak ada'
-        : meal.allergens.join(', ');
-    final recipe = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (meal.source == MealSource.cook) ...[
-          Card(
-            child: ExpansionTile(
-              initiallyExpanded: true,
-              shape: const Border(),
-              collapsedShape: const Border(),
-              title: Text(
-                'Bahan resep • takaran dasar',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              children: [
-                for (final item in meal.ingredients)
-                  ListTileSpacing(
-                    child: ListTile(
-                      leading: const Icon(Icons.check_circle_outline),
-                      title: Text(item, style: const TextStyle(fontSize: 14)),
-                    ),
-                  ),
-                const SizedBox(height: 15),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: ExpansionTile(
-              initiallyExpanded: true,
-              shape: const Border(),
-              collapsedShape: const Border(),
-              title: Text(
-                'Cara memasak',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              children: [
-                for (var i = 0; i < meal.steps.length; i++)
-                  ListTileSpacing(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        radius: 16,
-                        child: Text(
-                          '${i + 1}',
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                      ),
-                      title: Text(
-                        meal.steps[i],
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 15),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: widget.onAddToGrocery == null
-                ? null
-                : () => widget.onAddToGrocery!(meal, _servings),
-            icon: const Icon(Icons.shopping_bag_outlined),
-            label: const Text('Tambah bahan ke belanja'),
-          ),
-        ] else
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Pilihan beli siap makan '
-                '(Tanyakan bahan, alergen, dan ketersediaan kepada penjual) ',
-              ),
-            ),
-          ),
-      ],
-    );
-    final nutrition = NutritionSummary(
-      entries: [
-        PlannedMeal(
-          id: 'detail',
-          mealId: meal.id,
-          scheduledAt: DateTime(2000),
-          servings: _servings,
-        ),
-      ],
-      meals: [meal],
-      goals: const {},
-      allNutrients: true,
-    );
     return Scaffold(
+      backgroundColor: c.surfaceContainerLowest,
       appBar: AppBar(
-        title: const Text('Detail menu'),
+        title: Text(
+          'Detail menu',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: c.onSurface,
+          ),
+        ),
+        scrolledUnderElevation: 0,
+        elevation: 0,
+        backgroundColor: c.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
+        actions: widget.actions,
         leading: BackButton(
           onPressed: widget.onBack ?? () => Navigator.of(context).pop(),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: AssetImageWithFallback(
-              assetPath: meal.imageAsset,
-              height: 220,
-              width: double.infinity,
-              fallbackIcon: Icons.restaurant,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(meal.name, style: theme.textTheme.headlineMedium),
-          const SizedBox(height: 8),
-          Text('${meal.source.label} • ${meal.category}'),
-          if (meal.source == MealSource.cook)
-            Text('Waktu masak contoh: ${meal.cookTimeMinutes} menit'),
-          const SizedBox(height: 12),
-          Text('Tag diet resep: ${meal.diet?.label ?? 'Belum diberi tag'}'),
-          const SizedBox(height: 8),
-          Text('Alergen tercatat: $allergens'),
-          const SizedBox(height: 4),
-          const Text('Daftar alergen contoh tidak menjamin bebas alergen.'),
-          if (matchesAllergy(meal, widget.userAllergies))
-            Text(
-              'Perhatian: terdapat alergen yang cocok dengan profil Anda',
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
-          const SizedBox(height: 16),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
             children: [
-              const Text('Jumlah porsi'),
-              IconButton(
-                onPressed: _servings <= 0.5
-                    ? null
-                    : () => setState(() => _servings -= 0.5),
-                tooltip: 'Kurangi porsi',
-                icon: const Icon(Icons.remove_circle_outline),
-              ),
-              Text(
-                nutrientNumber(_servings),
-                style: theme.textTheme.titleLarge,
-              ),
-              IconButton(
-                onPressed: _servings >= 10
-                    ? null
-                    : () => setState(() => _servings += 0.5),
-                tooltip: 'Tambah porsi',
-                icon: const Icon(Icons.add_circle_outline),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  AssetImageWithFallback(
+                    assetPath: meal.imageAsset,
+                    height: 280,
+                    width: double.infinity,
+                    fallbackIcon: Icons.restaurant,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 240),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+                      decoration: BoxDecoration(
+                        color: theme.brightness == Brightness.light
+                            ? Colors.white
+                            : c.surfaceContainerLowest,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(36),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _header(),
+                          const SizedBox(height: 20),
+                          _allergyInfo(),
+                          const SizedBox(height: 20),
+                          _portionSelector(),
+                          const SizedBox(height: 24),
+                          _nutrition(),
+                          const SizedBox(height: 24),
+                          if (canCook) _recipe() else _purchaseNote(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          Text(
-            'Takaran dasar: ${meal.nutrition.servingSize} '
-            '(${nutrientNumber(meal.nutrition.servingSizeGrams)} g) ',
+        ),
+      ),
+      bottomNavigationBar: widget.onPlan == null
+          ? null
+          : SafeArea(
+              top: false,
+              child: Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: c.primary,
+                        foregroundColor: c.onPrimary,
+                        minimumSize: const Size.fromHeight(52),
+                        textStyle: theme.textTheme.labelLarge?.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: () => widget.onPlan!(meal, _servings),
+                      icon: const Icon(
+                        Icons.event_available_outlined,
+                        size: 20,
+                      ),
+                      label: const Text('Masukkan rencana'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _header() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: c.primary.withAlpha(20),
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: _meta(
+              Icons.restaurant_outlined,
+              meal.source.label,
+              accent: true,
+            ),
           ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: widget.onPlan == null
-                ? null
-                : () => widget.onPlan!(meal, _servings),
-            icon: const Icon(Icons.event_available),
-            label: const Text('Masukkan rencana'),
+          if (meal.diet != null)
+            _meta(Icons.eco_outlined, meal.diet!.label, accent: true),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Text(
+        meal.name,
+        style: theme.textTheme.headlineMedium?.copyWith(
+          fontSize: 28,
+          height: 1.18,
+          color: c.onSurface,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 16,
+        runSpacing: 8,
+        children: [
+          if (canCook)
+            _meta(Icons.timer_outlined, '${meal.cookTimeMinutes} menit'),
+          _meta(Icons.schedule_outlined, meal.category),
+        ],
+      ),
+    ],
+  );
+
+  Widget _meta(IconData icon, String label, {bool accent = false}) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 17, color: accent ? c.primary : c.onSurfaceVariant),
+      const SizedBox(width: 6),
+      Flexible(
+        child: Text(
+          label,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: accent ? c.primary : c.onSurfaceVariant,
+            fontWeight: FontWeight.w500,
           ),
-          const SizedBox(height: 20),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (windowSizeFor(constraints.maxWidth) == WindowSize.expanded) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: recipe),
-                    const SizedBox(width: 20),
-                    Expanded(child: nutrition),
-                  ],
-                );
-              }
-              return Column(
-                children: [nutrition, const SizedBox(height: 16), recipe],
-              );
-            },
+        ),
+      ),
+    ],
+  );
+
+  Widget _allergyInfo() {
+    final warning = matchesAllergy(meal, widget.userAllergies);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: warning ? c.errorContainer : c.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: warning
+                  ? c.onErrorContainer.withAlpha(18)
+                  : c.primary.withAlpha(18),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              warning ? Icons.warning_amber_rounded : Icons.info_outline,
+              size: 21,
+              color: warning ? c.onErrorContainer : c.primary,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Informasi alergen',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: warning ? c.onErrorContainer : c.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  meal.allergens.isEmpty
+                      ? 'Tidak ada alergen tercatat'
+                      : meal.allergens.join(', '),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: warning ? c.onErrorContainer : c.onSurface,
+                  ),
+                ),
+                if (warning)
+                  Text(
+                    'Perhatian: terdapat alergen yang cocok dengan profil Anda',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.onErrorContainer,
+                    ),
+                  ),
+                const SizedBox(height: 4),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
+
+  Widget _portionSelector() {
+    final description = Text(
+      'Takaran dasar: ${meal.nutrition.servingSize} (${nutrientNumber(meal.nutrition.servingSizeGrams)} g)',
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: c.onSurfaceVariant,
+        height: 1.4,
+      ),
+    );
+    final heading = Text(
+      'Jumlah porsi',
+      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+    );
+    final controls = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      decoration: BoxDecoration(
+        color: c.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _portionButton(false),
+          SizedBox(
+            width: 40,
+            child: Text(
+              nutrientNumber(_servings),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: c.onSurface,
+              ),
+            ),
+          ),
+          _portionButton(true),
+        ],
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final details = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [heading, const SizedBox(height: 4), description],
+        );
+        if (constraints.maxWidth < 300 ||
+            MediaQuery.textScalerOf(context).scale(14) > 19) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [details, const SizedBox(height: 12), controls],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: details),
+            const SizedBox(width: 12),
+            controls,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _portionButton(bool add) => IconButton(
+    tooltip: add ? 'Tambah porsi' : 'Kurangi porsi',
+    onPressed: (add ? _servings >= 10 : _servings <= 0.5)
+        ? null
+        : () => setState(() {
+            _servings = (_servings + (add ? 0.5 : -0.5)).clamp(0.5, 10.0);
+          }),
+    color: c.primary,
+    icon: Icon(add ? Icons.add_rounded : Icons.remove_rounded, size: 20),
+  );
+
+  Widget _nutrition() => NutritionSummary(
+    entries: [
+      PlannedMeal(
+        id: 'detail',
+        mealId: meal.id,
+        scheduledAt: DateTime(2000),
+        servings: _servings,
+      ),
+    ],
+    meals: [meal],
+    goals: const {},
+    allNutrients: true,
+    mode: NutritionSummaryMode.mealDetail,
+  );
+
+  Widget _recipe() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: c.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: c.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            Expanded(child: _tab(0, 'Bahan resep')),
+            const SizedBox(width: 4),
+            Expanded(child: _tab(1, 'Cara memasak')),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
+      if (_recipeTab == 0) _ingredients() else _instructions(),
+    ],
+  );
+
+  Widget _tab(int index, String label) {
+    final selected = _recipeTab == index;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? c.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => setState(() => _recipeTab = index),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: selected ? c.onPrimary : c.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _ingredients() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        'Bahan resep',
+        style: theme.textTheme.titleLarge?.copyWith(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: c.onSurface,
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        '${meal.ingredients.length} bahan',
+        style: theme.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
+      ),
+      const SizedBox(height: 12),
+      if (meal.ingredients.isEmpty) const Text('Bahan resep belum tersedia'),
+      for (final item in meal.ingredients)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                _tileIcon(Icons.shopping_basket_outlined),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    item,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: c.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      if (widget.onAddToGrocery != null && meal.ingredients.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => widget.onAddToGrocery!(meal, _servings),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: c.primary,
+            side: BorderSide(color: c.outline),
+            minimumSize: const Size.fromHeight(48),
+            shape: const StadiumBorder(),
+            textStyle: theme.textTheme.labelLarge?.copyWith(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          icon: const Icon(Icons.shopping_bag_outlined, size: 20),
+          label: const Text('Tambah bahan ke belanja'),
+        ),
+      ],
+    ],
+  );
+
+  Widget _tileIcon(IconData icon) => Container(
+    width: 36,
+    height: 36,
+    decoration: BoxDecoration(
+      color: c.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Icon(icon, color: c.primary, size: 19),
+  );
+
+  Widget _instructions() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        'Cara memasak',
+        style: theme.textTheme.titleLarge?.copyWith(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: c.onSurface,
+        ),
+      ),
+      const SizedBox(height: 16),
+      if (meal.steps.isEmpty) const Text('Cara memasak belum tersedia'),
+      for (var i = 0; i < meal.steps.length; i++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.surfaceContainerHighest,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '${i + 1}',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: c.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Text(
+                    meal.steps[i],
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14,
+                      height: 1.5,
+                      color: c.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+
+  Widget _purchaseNote() => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: c.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Beli siap makan', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 6),
+        const Text(
+          'Tidak ada daftar bahan dan resep pada makanan siap saji',
+        ),
+      ],
+    ),
+  );
 }

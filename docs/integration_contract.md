@@ -19,10 +19,10 @@ Following the PRD principles and the project's technical constraints:
 
 | Screen | Owner | Design File (HTML Reference) | Parameters Passed In | Callbacks Passed In | State Fields Read |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **HomeScreen** | Louis | Updated Beranda reference; [component specification](home_design.md) | `UserProfile profile`, `List<Meal> todayMeals`, aligned `List<PlannedMeal> todayEntries`, `List<PantryItem> pantryItems`, `int totalWeeklyBudget`, `int currentSpent` (weekly planned cost), `int todayWaterMl`, optional `DateTime today`, `DateTime now` | `VoidCallback? onOpenCollection`, `onOpenMealPlan`, `onOpenInsight`, `onOpenWater`, `onOpenPantry`, `onOpenGrocery`, `onOpenProfile`; `ValueChanged<Meal>? onOpenMealDetail` | `_profile`, `_plan` (today), `_meals`, `_waterRecords`, `_pantry` |
+| **HomeScreen** | Louis | Updated Beranda reference; [component specification](home_design.md) | `UserProfile profile`, `List<Meal> todayMeals`, aligned `List<PlannedMeal> todayEntries`, `List<PantryItem> pantryItems`, `int totalWeeklyBudget`, `int currentSpent` (weekly planned cost), `int todayWaterMl`, optional `int streakDays`, `DateTime today`, `DateTime now` | `VoidCallback? onOpenCollection`, `onOpenMealPlan`, `onOpenInsight`, `onOpenWater`, `onOpenPantry`, `onOpenGrocery`, `onOpenProfile`, `onOpenNutritionGoals`, `onOpenAchievements`; `ValueChanged<Meal>? onOpenMealDetail` | `_profile`, `_plan` (today), `_meals`, `_waterRecords`, `_pantry` |
 | **MealCollectionScreen** | Jessica / Louis integration | Updated Menu Pilihan reference | `List<PlannedMeal> entries`, `List<Meal> meals` | `VoidCallback onOpenMealPlan`, `ValueChanged<Meal> onOpenMealDetail` | Same day's plan and catalog |
-| **MealPlanScreen** | Jessica | User-supplied planner/calendar/nutrition references and `design.md` | `List<PlannedMeal> entries`, `List<Meal> meals`, `List<String> allergies`, `MealPreferences preferences`, `Map<Nutrient, double> goals`, `Widget Function(Map<Nutrient, double>) nutritionGoalsBuilder`, `NutritionFocus focus`, `int weeklyBudget`, optional `DateTime initialDate` | `ValueChanged<PlannedMeal> onSave`, `ValueChanged<String> onDelete`, `ValueChanged<Map<Nutrient, double>> onGoalsChanged`, `ValueChanged<NutritionFocus> onFocusChanged`, `void Function(Meal, double) onAddToGrocery`, optional `void Function(List<String>, MealPreferences) onPreferencesChanged` | `_plan`, `_meals`, `_nutritionGoals`, `_nutritionFocus`, `_profile` |
-| **MealDetailScreen** | Jessica | User-supplied recipe/nutrition references and `design.md` | `Meal meal`, `List<String> userAllergies` | optional `void Function(Meal, double) onAddToGrocery`, `void Function(Meal, double) onPlan`, `VoidCallback onBack` | Read-only meal; portion selection stays local |
+| **MealPlanScreen** | Jessica | User-supplied planner/calendar/nutrition references and `design.md` | `List<PlannedMeal> entries`, `List<Meal> meals`, `List<String> allergies`, `MealPreferences preferences`, optional `List<PantryItem> pantry`, `Map<Nutrient, double> goals`, `Widget Function(Map<Nutrient, double>) nutritionGoalsBuilder`, `NutritionFocus focus`, `int weeklyBudget`, optional `DateTime initialDate` | `ValueChanged<PlannedMeal> onSave`, `ValueChanged<String> onDelete`, `ValueChanged<Map<Nutrient, double>> onGoalsChanged`, `ValueChanged<NutritionFocus> onFocusChanged`, `void Function(Meal, double) onAddToGrocery`, `VoidCallback? onOpenPantry` | `_plan`, `_meals`, `_nutritionGoals`, `_nutritionFocus`, `_profile`, `_pantry` |
+| **MealDetailScreen** | Jessica | User-supplied recipe/nutrition references and `design.md` | `Meal meal`, `List<String> userAllergies` | optional `void Function(Meal, double) onAddToGrocery`, `void Function(Meal, double) onPlan`, `VoidCallback onBack`; optional `double initialServings` and `List<Widget> actions` for an existing planned entry | Read-only meal; portion selection stays local |
 | **GroceryScreen** | Gilbert | `smartbites_belanja_pantry/code.html` | `List<GroceryItem> items`, `int weeklyBudget`, optional `Widget? pantryView` | `ValueChanged<String>? onToggleItem`, `ValueChanged<GroceryItem>? onAddItem`, `ValueChanged<String>? onDeleteItem`, `VoidCallback? onClearChecked` | `_grocery`, `_profile.weeklyBudget` |
 | **PantryScreen** | Gilbert | `smartbites_belanja_pantry/code.html` | `List<PantryItem> items` | `ValueChanged<PantryItem>? onAddItem`, `ValueChanged<PantryItem>? onUpdateItem`, `ValueChanged<String>? onDeleteItem` | `_pantry` |
 | **WaterTrackerScreen** | Edbert | Supplied hydration gauge and history reference | `int dailyTargetMl`, `List<WaterRecord> records`, `HydrationReminder reminder` | `void Function(DrinkCategory, int)? onAddDrink`, `ValueChanged<WaterRecord>? onEditDrink`, `ValueChanged<String>? onDeleteRecord`, `ValueChanged<HydrationReminder>? onReminderChanged`, `ValueChanged<int>? onGoalChanged` | `_waterRecords`, `_profile.waterTargetMl`, `_drinkReminder` |
@@ -108,16 +108,13 @@ Based on the comparative audit of eight HTML screens against the PRD 9.2 specifi
 ## 5. Cook and Buy Meal Options
 
 `MealSource` separates `cook` ("Masak Sendiri") from `buy` ("Beli Siap Makan").
-This is independent of `category`, which identifies breakfast, lunch, dinner, or
-"Camilan" for desserts, snacks, and snack drinks. Camilan entries are catalog
-options; they can be scheduled at any chosen time, alongside the three daily seed meals.
+The category is one of Sarapan, Makan Siang, or Makan Malam.
 A dish can have separate cook and buy entries with distinct IDs, portions, and
 sample prices.
 
 - `Meal(...)` creates a cook option with ingredients, cooking steps, and a cooking
   duration.
-- `Meal.buy(...)` creates a ready-to-eat option. Ingredients and cooking steps
-  are empty. Cooking time is zero because the user does not cook it; it does not
+- `Meal.buy(...)` creates a ready-to-eat option. Ingredients describe an estimated serving composition; cooking steps are empty. Cooking time is zero because the user does not cook it; it does not
   describe queue or travel time.
 - `price` is a sample cost per serving: an estimated cooking cost for a cook
   option, or an estimated purchase price for a buy option. Calories and allergen
@@ -197,12 +194,12 @@ Deleting, moving, or undoing a consumed entry recomputes affected daily meal-log
 IDs while preserving water and waste fields. Home constructor data is derived
 from today's entries. Plan and goals are session state and reset on app restart.
 
-Nutrition distinguishes planned amounts from entries marked eaten. Every total
+Gizi summarizes entries marked eaten today. Every total
 multiplies the catalog amount by servings. `NutrientTotal` keeps a known count and
 an entry count: a partial sum is shown with a lower-bound marker and coverage;
 an entirely unknown nutrient displays "Belum tersedia". Targets are optional;
 no default calorie or medical nutrient target is assigned. The seven-day chart
-compares planned and consumed calorie estimates, not weight or clinical outcomes.
+shows only logged consumed calorie estimates.
 
 "Fokus kolesterol" prioritizes saturated fat in catalog sorting and displays
 saturated/trans fat, cholesterol, fiber, and sodium. "Fokus jantung" sorts by sodium
@@ -225,8 +222,8 @@ trends, meal details, and allergy-tag comparison. Food scanning, external AI,
 weight-loss prediction, diagnosis, clinical meal prescriptions, and external
 ordering are not implemented.
 
-The meal workspace uses three compact sections: Rencana, Gizi, and Menu. All
-seven day selectors fit the phone width; a date button opens the month picker.
+The meal workspace uses three compact sections: Rencana, Gizi, and Resep. Rencana
+has a week selector and date picker; Gizi uses the current local day.
 Focus selection opens a separate sheet. Secondary catalog filters and additional
 nutrients expand on request. Large layouts show a nutrition sidebar and the full
 week calendar; smaller week views scroll horizontally. The global quick-log FAB
@@ -235,9 +232,10 @@ is hidden in this workspace because inline add/log actions remain available.
 Focus also sorts scheduled meal cards: Umum restores time order, Kolesterol uses
 ascending saturated fat, and Jantung uses ascending sodium, scaled by planned
 servings. Ties use time then entry ID; missing meal data sorts last in nutrient
-views. The day agenda and diary use this display order. Weekly calendar entries
-are sorted only within their original date/time band. No plan entries, times,
-consumed flags, or totals are changed by selecting a focus.
+views. Hemat uses price and Tinggi Protein uses descending protein. The day agenda
+uses this order, and the diary uses chronological time. Weekly calendar entries
+are sorted only within their original date/time band. Changing focus reranks
+upcoming uneaten recipes while preserving scheduled times and eaten entries.
 
 Catalog source options use icon cards; category and focus options use decorative
 Material icons with text labels and selected states. `OptionIcon` is a shared
@@ -251,30 +249,29 @@ than a fabricated percentage. The compact sidebar remains a row summary.
 
 `UserProfile.mealPreferences` holds immutable `MealPreferences` (nullable
 `MealDiet? diet`, `int? maxPrice`, and `int? maxCookMinutes`). Profile allergies
-remain in `UserProfile.allergies`; legacy `preferences` strings are preserved
-and are not interpreted as diet rules. `_MainNavigationState` owns the profile
+remain in `UserProfile.allergies`; profile preference chips contribute to
+`planningPreferences`. `_MainNavigationState` owns the profile
 and applies updates with undo through `_updateProfile`.
 
 `MealPreferencesSheet` receives initial allergies/preferences and a typed
-`onSave(List<String>, MealPreferences)` callback. It owns only a draft. Both
-ProfileScreen and MealPlanScreen open it. Closing cancels; reset edits the draft;
-Save validates and updates the parent. The menu callback preserves weekly
-budget, water target, theme flags, and legacy preference strings. No plan/log is
-rewritten when preferences change. Manual allergen replacement candidates also
-respect the selected diet/budget/time preferences.
+`onSave(List<String>, MealPreferences)` callback. It owns only a draft.
+ProfileScreen opens it. Closing cancels; reset edits the draft;
+Save validates and updates the parent. Profile updates preserve weekly budget,
+water target and theme flags. Food preference changes update uneaten meal slots
+and undo restores the previous profile and plan together. Eaten history is preserved.
 
-Catalog search, category, source, allergen, diet, budget, time, and the local
-cholesterol limit combine using AND. Allergens are always excluded according to
+Catalog search, category, source, allergen, diet, budget, and cooking time
+combine using AND. Allergens are always excluded according to
 the selected profile tags. Budget/time controls now live in the preference
 sheet, rather than a second set of local catalog controls. Zero is valid (free
 items or no cooking); blank removes a limit. Whole-number limits are 0–10,000,000
 Rupiah and 0–1,440 minutes. Bought meals have zero cooking time, not zero wait time.
 
 `Meal.diet` is optional explicit mock metadata. Vegan matches both Vegan and
-Vegetarian; untagged meals do not match either dietary filter. 27 listed cook
-recipes have tags. Recipes with ambiguous stock/seasoning and all buy fixtures
-remain untagged. Tags describe sample recipes, not vendor verification,
-certification, allergen safety, or medical suitability.
+Vegetarian; untagged, non-vegetarian and unverified meals do not match either dietary filter.
+All 82 mock entries carry explicit diet tags, estimated nutrient information,
+ingredients and a recipe reference. See [meal data sources](meal_data_sources.md).
+Tags describe sample recipes and do not establish vendor certification, allergen safety, or medical suitability.
 
 ## Ingredient images (Grocery and Pantry)
 
@@ -356,6 +353,10 @@ reference sections. Streaks/achievements remain available from Profile, and meal
 water, and waste quick logging remain available through Catat Cepat and their
 feature screens. Main tabs preserve their IndexedStack state. Pantry navigation
 uses the same inventory and quantity-update callback as the embedded pantry.
+Quick waste logging lists positive-quantity pantry records. Its sample cost
+uses a matching grocery name and unit when a priced record exists, scaled to the
+stored quantity. Unavailable prices are shown explicitly; the waste record uses
+zero estimated loss in that case.
 
 ## Next meal and avatar contract
 
@@ -368,3 +369,76 @@ for tests; regular builds use the current time. See [Home design](home_design.md
 `SmartBitesAppBar.avatarAsset` pass the image to the model-independent
 `ProfileAvatar`, which circularly clips it and falls back to an initial on errors.
 The asset root is already declared; no dependency or storage contract changes.
+
+The Home `FeaturedCarousel` presents Menu Pilihan, Target Gizi, and Tantangan
+Streak in a horizontal scroll with the next card visible. `onOpenCollection`
+keeps the existing collection route. Optional `onOpenNutritionGoals` opens the
+existing target sheet, saving through the same state and undo callback as Gizi.
+Optional `onOpenAchievements` opens Achievements, with the current `streakDays`
+derived by the shell. Nutrition and streak imagery are original generated
+stock-style photographs stored under `assets/images/banners/`; the first card
+uses the current day's bundled meal photo. The full collection banner is retained.
+
+## Rencana workspace
+
+The Menu workspace uses Rencana, Gizi and Resep tabs. The weekly overview derives
+planned cost from `weeklyTotal` for the selected Monday–Sunday range and uses the
+profile budget as its denominator. The calendar retains individual date selection,
+a date picker and day/week navigation. `Urutan` selects time, price, calories or
+the nutrient focus and can switch between day and week layouts. `Fokus` also
+offers price and protein ordering with consistent focus tiles. Rencana reads
+preferences directly from Profil. Changing focus recalculates upcoming planned
+recipes and totals; dates and portions remain intact. Undo restores the previous plan.
+
+Uneaten planned entries are adapted to recorded allergens and dietary constraints,
+using matching recipes in the original category. Automatic weekly planning
+fills missing breakfast, lunch, and dinner slots at 07.00, 12.00, and 19.00.
+If a category has no compatible recipe, its empty slot remains visible for
+manual planning. Hemat, Tinggi Protein, and Rendah Kalori rank available recipes by
+relative price, protein and calories. Rencana displays compatible planned meals
+and consumed history. The add editor lists recipes matching current
+`MealPreferences` and recorded allergy tags, starting with the category for the
+current local time when adding today, or lunch when adding another day. An
+existing incompatible entry remains editable through its detail actions.
+The catalog follows the selected focus. Gizi always derives today's nutrition
+summary from consumed entries and shows today's planned and eaten meals with
+checkboxes. An in-app reminder appears for the most recent due, unlogged meal;
+a compatible alternative, when available, opens the existing editor for that slot.
+
+Pantry-aware planning ranks profile-compatible recipes by estimated ingredient
+coverage before using profile preferences and the selected focus to rank recipes.
+Within each week it rotates through up to seven of the highest-ranked eligible
+recipes per category before repeating, counting consumed history toward variety.
+Stock must be positive and its recorded expiry date must not precede the meal
+date. Matching ingredient names and compatible units (including kg/g and l/ml)
+contribute to coverage; unknown unit conversions contribute a partial match.
+Recipe choices without stock matches retain profile-based ordering. The pantry
+is passed to the planner's add-menu flow as well. Stock is not reserved or
+deducted by scheduling, and coverage is evaluated per meal.
+
+Moving checked groceries to Pantry or updating an inventory quantity replans
+today's and future uneaten slots. Grocery-transfer undo restores grocery items,
+pantry items and the previous plan together. Consumed entries are preserved.
+
+Marking a cooked meal as eaten deducts its measured ingredient quantities,
+scaled by portions, from matching positive pantry batches (earliest recorded
+expiry first). Only compatible units are deducted, up to available stock;
+unmeasured ingredients, incompatible units, and bought meals do not create
+estimated deductions. MainNavigation records the amount deducted from each
+batch for the meal ID. Undo, canceling an eaten entry, editing its portions or
+deleting its log reconcile the recorded deductions and refresh remaining
+planned meals. Existing mock consumed entries have no retroactive deductions.
+
+Rencana cards use a compact `MealCard` variant. Tapping opens `/meal-detail`
+with the planned portion; the detail action menu exposes editing, logging and
+deleting through the parent's existing callbacks. `Bahan hari ini` opens `/pantry`.
+The shell passes the real streak to Achievements, the bell to
+`/hydration-settings`, and the avatar to Profile; the configured image asset
+is `assets/images/pfp/pfp.png`. The same shell owns the bottom bar and rail.
+
+Visual tokens reuse the editorial palette (forest `#0D5A27`, warm sage `#F7FAF5`,
+white, hairline `#E2E8E0`), Playfair 24 dp section heading and sans 12–24 dp
+metadata/values. Cards use 16 dp radius, 12 dp padding and 72 dp square images.
+The phone has 16 dp horizontal margins; wider layout has 24 dp and an 840 dp
+maximum width. The app shell switches at 600 dp. Date tiles have 48 dp minimum
+width and scroll horizontally when seven targets cannot fit.

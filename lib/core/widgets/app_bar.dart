@@ -1,6 +1,7 @@
 // Owner: Louis | FR: FR-01..07
 
 import 'package:budget_bites/core/constants/app_constants.dart';
+import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/widgets/app_logo.dart';
 import 'package:budget_bites/core/widgets/profile_avatar.dart';
 import 'package:flutter/material.dart';
@@ -31,16 +32,17 @@ class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final colors = EditorialTheme.of(context);
 
     return ColoredBox(
-      color: colorScheme.surface,
+      color: colors.background,
       child: SafeArea(
         bottom: false,
         child: Container(
           height: height,
           padding: const EdgeInsets.symmetric(horizontal: AppConstants.spaceSm),
           decoration: BoxDecoration(
-            color: colorScheme.surface,
+            color: colors.background,
             border: Border(
               bottom: BorderSide(
                 color: colorScheme.outlineVariant.withAlpha(50),
@@ -60,43 +62,14 @@ class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  AppConstants.appName,
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    color: colorScheme.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: AppConstants.spaceXs),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.secondaryContainer
-                                      .withAlpha(50),
-                                  borderRadius: BorderRadius.circular(
-                                    AppConstants.radiusFull,
-                                  ),
-                                ),
-                                child: Text(
-                                  'SDG',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: colorScheme.secondary,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
+                          Text(
+                            AppConstants.appName,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: colors.green,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           Text(
                             subtitle,
@@ -120,65 +93,76 @@ class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // Lencana Streak
-                  if (streakDays > 0)
-                    InkWell(
-                      onTap: onStreakTap,
-                      borderRadius: BorderRadius.circular(
-                        AppConstants.radiusFull,
-                      ),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 32),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
+                  if (onStreakTap != null)
+                    Tooltip(
+                      message: 'Pencapaian, $streakDays hari beruntun',
+                      child: InkWell(
+                        onTap: onStreakTap,
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusFull,
                         ),
-                        decoration: BoxDecoration(
-                          color: colorScheme.secondaryContainer.withAlpha(60),
-                          borderRadius: BorderRadius.circular(
-                            AppConstants.radiusFull,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minHeight: 48,
+                            minWidth: 48,
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.local_fire_department,
-                              size: 16,
-                              color: colorScheme.secondary,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.secondaryContainer.withAlpha(60),
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusFull,
                             ),
-                            const SizedBox(width: 2),
-                            Text(
-                              '$streakDays',
-                              style: theme.textTheme.labelMedium?.copyWith(
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.local_fire_department,
+                                size: 16,
                                 color: colorScheme.secondary,
-                                fontWeight: FontWeight.bold,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 2),
+                              Text(
+                                '$streakDays',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colorScheme.secondary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
 
                   // Tombol Notifikasi (Touch target >= 48dp)
-                  IconButton(
-                    tooltip: 'Notifikasi',
-                    icon: const Icon(Icons.notifications_outlined),
-                    color: colorScheme.onSurfaceVariant,
-                    onPressed: onNotificationTap ?? () {},
-                  ),
+                  if (onNotificationTap != null)
+                    IconButton(
+                      tooltip: 'Pengingat hidrasi',
+                      icon: const Icon(Icons.notifications_outlined),
+                      color: colorScheme.onSurfaceVariant,
+                      onPressed: onNotificationTap,
+                    ),
 
                   // Avatar Profil (Touch target >= 48dp)
-                  InkWell(
-                    onTap: onProfileTap ?? () {},
-                    borderRadius: BorderRadius.circular(
-                      AppConstants.radiusFull,
-                    ),
-                    child: SizedBox.square(
-                      dimension: 48,
-                      child: Center(
-                        child: ProfileAvatar(
-                          assetPath: avatarAsset,
-                          diameter: 28,
+                  Tooltip(
+                    message: 'Buka profil',
+                    child: InkWell(
+                      onTap: onProfileTap,
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusFull,
+                      ),
+                      child: SizedBox.square(
+                        dimension: 48,
+                        child: Center(
+                          child: ProfileAvatar(
+                            assetPath: avatarAsset,
+                            diameter: 28,
+                          ),
                         ),
                       ),
                     ),

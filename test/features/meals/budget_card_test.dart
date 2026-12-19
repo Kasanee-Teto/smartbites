@@ -16,7 +16,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Budget Makan Minggu Ini'), findsOneWidget);
+      expect(find.text('Budget makan minggu Ini'), findsOneWidget);
       expect(find.text('Rp 235.000'), findsOneWidget);
       expect(find.text('/ Rp 300.000'), findsOneWidget);
       expect(find.text('78%'), findsOneWidget);

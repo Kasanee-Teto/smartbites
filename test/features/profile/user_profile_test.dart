@@ -10,6 +10,6 @@ void main() {
     expect(updated.avatarAsset, 'assets/images/rani.png');
     expect(updated.waterTargetMl, profile.waterTargetMl);
     expect(updated.copyWith(avatarAsset: '').avatarAsset, isEmpty);
-    expect(mockUserProfile.avatarAsset, isEmpty);
+    expect(mockUserProfile.avatarAsset, 'assets/images/pfp/pfp.png');
   });
 }

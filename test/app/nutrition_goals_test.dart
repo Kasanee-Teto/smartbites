@@ -26,11 +26,13 @@ void main() {
     await tester.tap(find.text('Target & batas'));
     await tester.pumpAndSettle();
     expect(find.byType(NutritionGoalsSheet), findsOneWidget);
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Target Kalori'),
-      '1800',
+    final increase = find.byTooltip(
+      'Tambah Kalori. Tahan untuk mengubah 10 langkah.',
     );
-    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.ensureVisible(increase);
+    await tester.longPress(increase);
+    await tester.pumpAndSettle();
+    await tester.tap(increase);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Simpan target'),
@@ -46,7 +48,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NutritionGoalsSheet), findsNothing);
     expect(tester.widget<MealPlanScreen>(find.byType(MealPlanScreen)).goals, {
-      Nutrient.calories: 1800.0,
+      Nutrient.calories: 550.0,
     });
     await tester.tap(find.text('Urungkan'));
     await tester.pumpAndSettle();

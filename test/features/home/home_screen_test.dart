@@ -78,7 +78,7 @@ void main() {
       expect(find.text('0 / 2.000 ml'), findsOneWidget);
       expect(find.byType(NextMealCard), findsOneWidget);
       expect(find.text('12:30 · Makan Siang'), findsOneWidget);
-      expect(find.text('370 kkal · 1 porsi'), findsOneWidget);
+      expect(find.text('${_meals[1].calories} kkal · 1 porsi'), findsOneWidget);
       expect(find.text(_meals[0].name), findsNothing);
       expect(find.text(_meals[2].name), findsNothing);
       expect(find.byType(ChoiceChip), findsNothing);

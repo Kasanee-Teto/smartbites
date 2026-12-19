@@ -322,16 +322,28 @@ Missing photos display fallback icons.
 
 ### Meal preferences
 
-Open **Preferensi makan** from Rencana/Jelajah menu or **Ubah preferensi makan**
-from Profil. Allergy/ingredient choices, dietary preference, maximum price per
+Open **Ubah preferensi makan** from Profil. Allergy/ingredient choices, dietary preference, maximum price per
 portion, and maximum cooking time filter the catalog together. Save applies the
-draft with undo; closing the sheet cancels. Existing plans/logs remain intact.
+draft with undo; closing the sheet cancels. Rencana applies the profile automatically.
+Uneaten planned slots are adapted to the profile; consumed meals remain in the diary.
+Rencana also prioritizes recipes whose ingredients are recorded in Pantry. Moving
+checked groceries to Pantry or changing stock quantities refreshes today's and
+future meal slots; undoing a grocery transfer restores the previous plan.
+Stock coverage is a recipe-ranking estimate. Marking a cooked planned meal as
+eaten deducts quantities for compatible ingredient units and logged portions;
+undo or canceling the log restores the quantities actually deducted. Breakfast,
+lunch and dinner slots are maintained for the active week.
+Weekly planning rotates among the highest-ranked eligible recipes, using the
+selected focus, profile preferences and pantry stock. Gizi shows current-day
+logged intake, meal checklists, a consumed-energy trend and an in-app reminder
+for scheduled meals that have not been marked eaten.
 These preferences are session-only, matching the current shared state model.
 
-27 cook recipes carry explicit vegetarian/vegan mock tags based on their listed
-ingredients. Vegan recipes also match Vegetarian. Untagged recipes and all
-current buy fixtures are excluded when a diet is selected; vendor composition
-is not verified. Allergy tags do not certify an allergen-free meal.
+All 82 main-meal mock entries have explicit diet tags, ingredient composition,
+allergen tags and estimated nutrition. Vegan recipes also match Vegetarian.
+Unverified vendor dishes and non-vegetarian meals are excluded from plant-based
+preferences. See [meal data sources](docs/meal_data_sources.md) for references,
+calculation assumptions and limitations. Allergy tags do not certify an allergen-free meal.
 
 ### Updated Beranda and Menu Pilihan
 
@@ -339,3 +351,7 @@ The editorial Home and collection layouts use current session data, existing mea
 photos, bundled Playfair headings, and platform sans-serif body text. See the
 [component/token and navigation specification](docs/home_design.md) for ownership,
 responsive behavior, data meanings, and accessibility adaptations.
+
+The Home Unggulan carousel links to the meal collection, nutrition target
+editor and achievements. Its nutrition and streak photographs are original
+generated stock-style assets bundled under `assets/images/banners/`.

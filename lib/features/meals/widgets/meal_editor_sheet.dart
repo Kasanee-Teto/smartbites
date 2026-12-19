@@ -1,6 +1,5 @@
 // Owner: Jessica | Date, time, portion, and diary status editor.
 
-import 'package:budget_bites/core/widgets/list_tile_spacing.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
@@ -177,18 +176,10 @@ class _MealEditorSheetState extends State<MealEditorSheet> {
                       !value.isFinite ||
                       value < 0.25 ||
                       value > 10) {
-                    return 'Masukkan 0,25 sampai 10 porsi';
+                    return 'Masukkan 0,25 hingga 10 porsi';
                   }
                   return null;
                 },
-              ),
-              ListTileSpacing(
-                child: CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Sudah dimakan'),
-                  value: _eaten,
-                  onChanged: (value) => setState(() => _eaten = value ?? false),
-                ),
               ),
               if (_dateError != null)
                 Text(

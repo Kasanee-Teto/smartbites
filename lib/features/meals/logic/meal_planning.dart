@@ -2,15 +2,35 @@
 
 import 'package:budget_bites/features/grocery/models/grocery_item.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
+import 'package:budget_bites/features/meals/models/meal_preferences.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
+import 'package:budget_bites/features/pantry/models/pantry_item.dart';
 
 enum NutritionFocus {
   general('Umum'),
   cholesterol('Kolesterol'),
-  heart('Jantung');
+  heart('Jantung'),
+  budget('Hemat'),
+  protein('Tinggi Protein');
 
   NutritionFocus(this.label);
   final String label;
+
+  String get orderLabel => switch (this) {
+    general => 'waktu makan',
+    cholesterol => 'lemak jenuh terendah',
+    heart => 'natrium terendah',
+    budget => 'harga terendah',
+    protein => 'protein tertinggi',
+  };
+
+  double? rankValue(Meal meal) => switch (this) {
+    general => null,
+    cholesterol => meal.nutrition.saturatedFatGrams,
+    heart => meal.nutrition.sodiumMilligrams,
+    budget => meal.price.toDouble(),
+    protein => -meal.nutrition.proteinGrams,
+  };
 }
 
 enum Nutrient {
@@ -136,17 +156,12 @@ List<PlannedMeal> sortPlannedMeals(
   Map<String, Meal> catalog,
   NutritionFocus focus,
 ) {
-  final nutrient = switch (focus) {
-    NutritionFocus.general => null,
-    NutritionFocus.cholesterol => Nutrient.saturatedFat,
-    NutritionFocus.heart => Nutrient.sodium,
-  };
   return entries.toList()..sort((a, b) {
-    if (nutrient != null) {
+    if (focus != NutritionFocus.general) {
       final mealA = catalog[a.mealId];
       final mealB = catalog[b.mealId];
-      final amountA = mealA == null ? null : nutrient.amount(mealA);
-      final amountB = mealB == null ? null : nutrient.amount(mealB);
+      final amountA = mealA == null ? null : focus.rankValue(mealA);
+      final amountB = mealB == null ? null : focus.rankValue(mealB);
       if (amountA == null && amountB != null) return 1;
       if (amountA != null && amountB == null) return -1;
       if (amountA != null && amountB != null) {
@@ -189,12 +204,358 @@ int plannedCost(Iterable<PlannedMeal> entries, Map<String, Meal> catalog) =>
         )
         .round();
 
-bool matchesAllergy(Meal meal, List<String> allergies) => meal.allergens.any(
-  (tag) => allergies.any((a) => a.toLowerCase() == tag.toLowerCase()),
-);
+bool matchesAllergy(Meal meal, List<String> allergies) =>
+    meal.allergens.any((tag) {
+      final normalized = tag.toLowerCase();
+      return allergies.any((allergy) {
+        final value = allergy.toLowerCase();
+        return value == normalized ||
+            (value == 'gluten' && normalized == 'gandum') ||
+            (value == 'seafood' &&
+                const [
+                  'ikan',
+                  'udang',
+                  'kepiting',
+                  'kerang',
+                  'moluska',
+                ].contains(normalized));
+      });
+    });
+
+List<Meal> rankProfileMeals(
+  Iterable<Meal> meals,
+  MealPreferences preferences, {
+  List<PantryItem> pantry = const [],
+  DateTime? date,
+  double servings = 1,
+  NutritionFocus focus = NutritionFocus.general,
+}) {
+  final choices = meals.toList();
+  final coverage = date == null || pantry.isEmpty
+      ? <String, double>{}
+      : {
+          for (final meal in choices)
+            meal.id: pantryCoverage(meal, servings, pantry, date),
+        };
+  if (!preferences.hasRanking &&
+      coverage.isEmpty &&
+      focus == NutritionFocus.general) {
+    return choices;
+  }
+  final positions = {for (final (i, meal) in choices.indexed) meal.id: i};
+  int score(Meal meal) =>
+      choices
+          .where(
+            (other) => preferences.preferLowPrice && other.price < meal.price,
+          )
+          .length +
+      choices
+          .where(
+            (other) =>
+                preferences.preferHighProtein &&
+                other.nutrition.proteinGrams > meal.nutrition.proteinGrams,
+          )
+          .length +
+      choices
+          .where(
+            (other) =>
+                preferences.preferLowCalories && other.calories < meal.calories,
+          )
+          .length +
+      choices.where((other) {
+        final value = focus.rankValue(meal);
+        final otherValue = focus.rankValue(other);
+        return otherValue != null && (value == null || otherValue < value);
+      }).length;
+  final scores = {for (final meal in choices) meal.id: score(meal)};
+  return choices..sort((a, b) {
+    final stock = (coverage[b.id] ?? 0).compareTo(coverage[a.id] ?? 0);
+    if (stock != 0) return stock;
+    final order = scores[a.id]!.compareTo(scores[b.id]!);
+    if (order != 0) return order;
+    return preferences.hasRanking || focus != NutritionFocus.general
+        ? a.id.compareTo(b.id)
+        : positions[a.id]!.compareTo(positions[b.id]!);
+  });
+}
+
+List<PlannedMeal> adaptPlanToProfile(
+  List<PlannedMeal> entries,
+  List<Meal> meals,
+  List<String> allergies,
+  MealPreferences preferences, {
+  List<PantryItem> pantry = const [],
+  DateTime? pantryAsOf,
+  NutritionFocus focus = NutritionFocus.general,
+  List<PlannedMeal> history = const [],
+}) {
+  final catalog = {for (final meal in meals) meal.id: meal};
+  final eligible = meals.where(
+    (meal) => preferences.matches(meal) && !matchesAllergy(meal, allergies),
+  );
+  final result = entries.where((entry) => entry.isEaten).toList();
+  final upcoming = entries.where((entry) => !entry.isEaten).toList()
+    ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+  for (final entry in upcoming) {
+    final meal = catalog[entry.mealId];
+    if (meal == null) continue;
+    final stockDate = pantryAsOf ?? entry.scheduledAt;
+    final usePantry = !calendarDay(entry.scheduledAt)
+        .isBefore(calendarDay(stockDate));
+    final choices = rankProfileMeals(
+      eligible.where((candidate) => candidate.category == meal.category),
+      preferences,
+      pantry: usePantry ? pantry : const [],
+      date: entry.scheduledAt,
+      servings: entry.servings,
+      focus: focus,
+    );
+    if (choices.isEmpty) continue;
+    final hasStock =
+        usePantry &&
+        pantryCoverage(
+              choices.first,
+              entry.servings,
+              pantry,
+              entry.scheduledAt,
+            ) >
+            0;
+    final preferred = _variedMeal(
+      choices,
+      [...history, ...result],
+      entry.scheduledAt,
+      existingId:
+          !hasStock &&
+              !preferences.hasRanking &&
+              focus == NutritionFocus.general
+          ? entry.mealId
+          : null,
+    );
+    result.add(entry.copyWith(mealId: preferred.id));
+  }
+  final byId = {for (final entry in result) entry.id: entry};
+  return [
+    for (final entry in entries)
+      if (byId.containsKey(entry.id)) byId[entry.id]!,
+  ];
+}
+
+/// Rotate through the best-ranked, eligible recipes before repeating a dish.
+/// A week can contain seven standard slots of each category.
+Meal _variedMeal(
+  List<Meal> ranked,
+  List<PlannedMeal> entries,
+  DateTime date, {
+  String? existingId,
+}) {
+  final week = mondayOf(date);
+  final counts = <String, int>{};
+  for (final entry in entries.where(
+    (entry) => sameDay(mondayOf(entry.scheduledAt), week),
+  )) {
+    counts.update(entry.mealId, (count) => count + 1, ifAbsent: () => 1);
+  }
+  final existing = ranked.where((meal) => meal.id == existingId).firstOrNull;
+  if (existing != null && (counts[existing.id] ?? 0) == 0) return existing;
+  final shortlist = ranked.take(7).toList();
+  final lowest = shortlist
+      .map((meal) => counts[meal.id] ?? 0)
+      .reduce((a, b) => a < b ? a : b);
+  final leastUsed = shortlist.where((meal) => (counts[meal.id] ?? 0) == lowest);
+  return leastUsed.where((meal) => meal.id == existingId).firstOrNull ??
+      leastUsed.first;
+}
+
+const dailyMealSlots = [
+  (7, 'Sarapan'),
+  (12, 'Makan Siang'),
+  (19, 'Makan Malam'),
+];
+
+bool isInMealSlot(DateTime time, int slotHour) => switch (slotHour) {
+  7 => time.hour < 11,
+  12 => time.hour >= 11 && time.hour < 18,
+  19 => time.hour >= 18,
+  _ => false,
+};
+
+/// Fills missing standard slots without changing existing scheduled records.
+List<PlannedMeal> completeWeeklyPlan(
+  List<PlannedMeal> entries,
+  List<Meal> meals,
+  List<String> allergies,
+  MealPreferences preferences,
+  DateTime weekOf, {
+  List<PantryItem> pantry = const [],
+  DateTime? fromDate,
+  NutritionFocus focus = NutritionFocus.general,
+}) {
+  final result = List<PlannedMeal>.of(entries);
+  final eligible = meals.where(
+    (meal) => preferences.matches(meal) && !matchesAllergy(meal, allergies),
+  );
+  final monday = mondayOf(weekOf);
+  for (var dayOffset = 0; dayOffset < 7; dayOffset++) {
+    final day = calendarDay(monday, dayOffset);
+    if (fromDate != null && day.isBefore(calendarDay(fromDate))) continue;
+    for (final (hour, category) in dailyMealSlots) {
+      if (result.any(
+        (entry) =>
+            sameDay(entry.scheduledAt, day) &&
+            isInMealSlot(entry.scheduledAt, hour),
+      )) {
+        continue;
+      }
+      final time = DateTime(day.year, day.month, day.day, hour);
+      final choices = rankProfileMeals(
+        eligible.where((meal) => meal.category == category),
+        preferences,
+        pantry: day.isBefore(calendarDay(weekOf)) ? const [] : pantry,
+        date: time,
+        focus: focus,
+      );
+      if (choices.isEmpty) continue;
+      final baseId = 'auto_${day.year}_${day.month}_${day.day}_$hour';
+      var id = baseId;
+      var sequence = 0;
+      while (result.any((entry) => entry.id == id)) {
+        id = '${baseId}_${++sequence}';
+      }
+      result.add(
+        PlannedMeal(
+          id: id,
+          mealId: _variedMeal(choices, result, time).id,
+          scheduledAt: time,
+        ),
+      );
+    }
+  }
+  return result;
+}
+
+String _ingredientKey(String name) {
+  final normalized = name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  return switch (normalized) {
+    'telur ayam' => 'telur',
+    'bayam segar' => 'bayam',
+    'tempe balok' => 'tempe',
+    'beras pulen' || 'beras ramos' => 'beras',
+    _ => normalized,
+  };
+}
+
+double? _quantityInUnit(double amount, String from, String to) {
+  final source = from.trim().toLowerCase();
+  final target = to.trim().toLowerCase();
+  if (source == target) return amount;
+  return switch ((source, target)) {
+    ('kg', 'g') || ('l', 'ml') => amount * 1000,
+    ('g', 'kg') || ('ml', 'l') => amount / 1000,
+    _ => null,
+  };
+}
+
+/// Deducts only quantifiable recipe ingredients, using the earliest recorded
+/// expiry first. The receipt stores amounts in each pantry item's own unit.
+({List<PantryItem> pantry, Map<String, double> deductions}) consumeMealStock(
+  Meal meal,
+  double servings,
+  List<PantryItem> pantry,
+  DateTime date,
+) {
+  final remaining = List<PantryItem>.of(pantry);
+  final deductions = <String, double>{};
+  for (final need in recipeGroceries(meal, servings, 'consume')) {
+    if (need.unit == 'porsi' || !need.quantity.isFinite || need.quantity <= 0) {
+      continue;
+    }
+    var needed = need.quantity;
+    final matching =
+        remaining
+            .where(
+              (stock) =>
+                  stock.quantity.isFinite &&
+                  stock.quantity > 0 &&
+                  !calendarDay(stock.expiryDate).isBefore(calendarDay(date)) &&
+                  _ingredientKey(stock.name) == _ingredientKey(need.name),
+            )
+            .toList()
+          ..sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
+    for (final stock in matching) {
+      if (needed <= 0) break;
+      final requested = _quantityInUnit(needed, need.unit, stock.unit);
+      if (requested == null) continue;
+      final used = requested.clamp(0.0, stock.quantity);
+      final index = remaining.indexWhere((item) => item.id == stock.id);
+      remaining[index] = stock.copyWith(quantity: stock.quantity - used);
+      deductions.update(
+        stock.id,
+        (amount) => amount + used,
+        ifAbsent: () => used,
+      );
+      needed = (needed - _quantityInUnit(used, stock.unit, need.unit)!).clamp(
+        0.0,
+        needed,
+      );
+    }
+  }
+  return (pantry: remaining, deductions: deductions);
+}
+
+List<PantryItem> restoreMealStock(
+  List<PantryItem> pantry,
+  Map<String, double> deductions,
+) => [
+  for (final item in pantry)
+    if (deductions.containsKey(item.id))
+      item.copyWith(quantity: item.quantity + deductions[item.id]!)
+    else
+      item,
+];
+
+/// Fraction of the recipe's listed ingredient needs covered by recorded stock.
+/// This estimates each meal independently and does not reserve or consume stock.
+double pantryCoverage(
+  Meal meal,
+  double servings,
+  List<PantryItem> pantry,
+  DateTime date,
+) {
+  final requirements = recipeGroceries(meal, servings, 'coverage');
+  if (requirements.isEmpty) return 0;
+  var covered = 0.0;
+  for (final need in requirements) {
+    var available = 0.0;
+    var hasStock = false;
+    var hasUnknownUnit = false;
+    for (final stock in pantry) {
+      if (stock.quantity <= 0 ||
+          !stock.quantity.isFinite ||
+          calendarDay(stock.expiryDate).isBefore(calendarDay(date)) ||
+          _ingredientKey(stock.name) != _ingredientKey(need.name)) {
+        continue;
+      }
+      hasStock = true;
+      final amount = _quantityInUnit(stock.quantity, stock.unit, need.unit);
+      if (amount == null) {
+        hasUnknownUnit = true;
+      } else {
+        available += amount;
+      }
+    }
+    if (!hasStock) continue;
+    if (need.unit == 'porsi' || need.quantity <= 0) {
+      covered += 1;
+    } else {
+      final fraction = (available / need.quantity).clamp(0.0, 1.0);
+      covered += hasUnknownUnit && fraction < 0.5 ? 0.5 : fraction;
+    }
+  }
+  return covered / requirements.length;
+}
 
 List<Nutrient> focusNutrients(NutritionFocus focus) => switch (focus) {
-  NutritionFocus.general => [
+  NutritionFocus.general || NutritionFocus.budget => [
     Nutrient.calories,
     Nutrient.protein,
     Nutrient.carbs,
@@ -216,6 +577,13 @@ List<Nutrient> focusNutrients(NutritionFocus focus) => switch (focus) {
     Nutrient.cholesterol,
     Nutrient.potassium,
   ],
+  NutritionFocus.protein => [
+    Nutrient.protein,
+    Nutrient.calories,
+    Nutrient.carbs,
+    Nutrient.fat,
+    Nutrient.fiber,
+  ],
 };
 
 List<GroceryItem> recipeGroceries(Meal meal, double servings, String prefix) {
@@ -226,7 +594,7 @@ List<GroceryItem> recipeGroceries(Meal meal, double servings, String prefix) {
     final text = meal.ingredients[i];
     final match = pattern.firstMatch(text);
     final name = match?.group(1) ?? text;
-    if (name.toLowerCase() == 'air') continue;
+    if (const ['air', 'air hangat'].contains(name.toLowerCase())) continue;
     final quantityText = match?.group(2) ?? '1';
     final parts = quantityText.split('/');
     var quantity = double.parse(parts.first.replaceAll(',', '.'));

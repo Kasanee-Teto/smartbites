@@ -1,11 +1,9 @@
 // Owner: Jessica | Search and compare local meal options.
-
-import 'package:budget_bites/core/widgets/list_tile_spacing.dart';
-import 'package:budget_bites/core/widgets/option_icon.dart';
+import 'package:budget_bites/core/utils/formatters.dart';
+import 'package:budget_bites/core/widgets/asset_image.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/meal_preferences.dart';
-import 'package:budget_bites/features/meals/widgets/meal_card.dart';
 import 'package:flutter/material.dart';
 
 class MealCatalog extends StatefulWidget {
@@ -24,169 +22,356 @@ class MealCatalog extends StatefulWidget {
   final MealPreferences preferences;
   final ValueChanged<Meal> onSelect;
   final ValueChanged<Meal> onDetail;
-
   @override
   State<MealCatalog> createState() => _MealCatalogState();
 }
 
 class _MealCatalogState extends State<MealCatalog> {
-  String _query = '';
+  final _search = TextEditingController();
   MealSource? _source;
   String? _category;
-  String? _hoveredSource;
   int _visible = 12;
-  bool _showFilters = false;
-  final _maxCholesterol = TextEditingController();
-
   @override
   void dispose() {
-    _maxCholesterol.dispose();
+    _search.dispose();
     super.dispose();
   }
 
-  double? _number(String value) {
-    final parsed = double.tryParse(value.replaceAll(',', '.'));
-    return parsed != null && parsed.isFinite && parsed >= 0 ? parsed : null;
-  }
+  void _reset() => setState(() {
+    _search.clear();
+    _source = null;
+    _category = null;
+    _visible = 12;
+  });
 
-  String? _error(TextEditingController controller) =>
-      controller.text.trim().isNotEmpty && _number(controller.text) == null
-      ? 'Masukkan angka nol atau lebih'
-      : null;
-
-  @override
-  Widget build(BuildContext context) {
-    final maxCholesterol = _number(_maxCholesterol.text);
-    final results = widget.meals.where((meal) {
-      if (_source != null && meal.source != _source) return false;
-      if (_category != null && meal.category != _category) return false;
-      if (matchesAllergy(meal, widget.allergies)) {
-        return false;
-      }
-      if (!meal.name.toLowerCase().contains(_query.toLowerCase())) return false;
-      if (!widget.preferences.matches(meal)) return false;
-      if (maxCholesterol != null) {
-        final cholesterol = meal.nutrition.cholesterolMilligrams;
-        if (cholesterol == null || cholesterol > maxCholesterol) return false;
-      }
-      return true;
-    }).toList();
-    if (widget.focus != NutritionFocus.general) {
-      results.sort((a, b) {
-        final nutrient = widget.focus == NutritionFocus.heart
-            ? Nutrient.sodium
-            : Nutrient.saturatedFat;
-        return nutrient.amount(a)!.compareTo(nutrient.amount(b)!);
-      });
-    }
-
-    Widget sourceOption(MealSource? source) {
-      final colors = Theme.of(context).colorScheme;
-      final token = source?.name ?? 'all';
-      final selected = _source == source;
-      final active = selected || _hoveredSource == token;
-
-      final label = switch (source) {
-        null => 'Semua\nmenu',
-        MealSource.cook => 'Masak\nsendiri',
-        MealSource.buy => 'Beli siap\nmakan',
-      };
-
-      final icon = switch (source) {
-        null => Icons.restaurant_menu_rounded,
-        MealSource.cook => Icons.soup_kitchen_outlined,
-        MealSource.buy => Icons.storefront_outlined,
-      };
-
-      return Semantics(
-        button: true,
-        selected: selected,
-        child: Material(
-          color: active ? colors.primary : colors.surface,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(
-              color: active ? colors.primary : colors.outlineVariant,
-              width: 1.5,
-            ),
-          ),
-          child: InkWell(
-            hoverColor: Colors.transparent,
-            onHover: (hovered) {
-              setState(() {
-                _hoveredSource = hovered ? token : null;
-              });
-            },
-            onTap: () {
-              setState(() {
-                _source = source;
-                _visible = 12;
-              });
-            },
+  Widget _chip(
+    String label,
+    bool selected,
+    VoidCallback onTap, {
+    bool outlined = false,
+  }) {
+    final t = Theme.of(context);
+    final c = t.colorScheme;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected
+            ? (outlined ? c.surfaceContainerHigh : c.primary)
+            : (outlined ? c.surfaceContainerLowest : c.surfaceContainerLow),
+        shape: StadiumBorder(
+          side: outlined
+              ? BorderSide(color: selected ? c.primary : c.outlineVariant)
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    height: 40,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Center(
-                          child: Icon(
-                            icon,
-                            size: 28,
-                            color: active
-                                ? Colors.white
-                                : colors.onSurfaceVariant,
-                          ),
-                        ),
-                        if (selected)
-                          const Positioned(
-                            right: 0,
-                            top: 0,
-                            child: Icon(
-                              Icons.check_circle_rounded,
-                              size: 16,
-                              color: Colors.white,
-                            ),
-                          ),
-                      ],
-                    ),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              child: Center(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: t.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: selected
+                        ? (outlined ? c.primary : c.onPrimary)
+                        : c.onSurfaceVariant,
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontSize: 13,
-                      height: 1.3,
-                      fontWeight: FontWeight.w600,
-                      color: active ? Colors.white : colors.onSurface,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
 
+  Widget _image(Meal meal, double width, double height) => ExcludeSemantics(
+    child: AssetImageWithFallback(
+      assetPath: meal.imageAsset,
+      width: width,
+      height: height,
+      fallbackIcon: Icons.restaurant,
+      borderRadius: BorderRadius.circular(14),
+    ),
+  );
+
+  String _meta(Meal meal) =>
+      '${formatRupiah(meal.price)} · ${meal.calories} kkal';
+  String _sourceLabel(Meal meal) =>
+      meal.source == MealSource.cook ? 'Masak sendiri' : 'Beli siap makan';
+
+  Widget _heading(String label, {Widget? action}) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      action ?? const SizedBox.shrink(),
+    ],
+  );
+
+  Widget _detailButton(Meal meal) {
+    final t = Theme.of(context);
+    return TextButton(
+      onPressed: () => widget.onDetail(meal),
+      style: TextButton.styleFrom(
+        foregroundColor: t.colorScheme.primary,
+        minimumSize: const Size(48, 48),
+        padding: EdgeInsets.zero,
+        alignment: Alignment.centerLeft,
+        textStyle: t.textTheme.labelMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: Text('Lihat detail')),
+          SizedBox(width: 4),
+          Icon(Icons.arrow_outward_rounded, size: 14),
+        ],
+      ),
+    );
+  }
+
+  Widget _addButton(Meal meal) {
+    final c = Theme.of(context).colorScheme;
+    return IconButton.filledTonal(
+      tooltip: 'Tambahkan ${meal.name} ke rencana',
+      onPressed: () => widget.onSelect(meal),
+      style: IconButton.styleFrom(
+        backgroundColor: c.surfaceContainerHigh,
+        foregroundColor: c.primary,
+        minimumSize: const Size(36, 36),
+        maximumSize: const Size(36, 36),
+        fixedSize: const Size(36, 36),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.padded,
+        shape: const CircleBorder(),
+      ),
+      icon: const Icon(Icons.add_rounded, size: 18),
+    );
+  }
+
+  Widget _featuredName(Meal meal) {
+    final style =
+        Theme.of(context).textTheme.titleSmall
+            ?.copyWith(fontWeight: FontWeight.w700, height: 1.3) ??
+        const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.3);
+    final painter = TextPainter(
+      text: TextSpan(text: 'Ag\nAg', style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final height = painter.height;
+    painter.dispose();
+    return SizedBox(
+      height: height,
+      child: Text(
+        meal.name,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      ),
+    );
+  }
+
+  Widget _featured(Meal meal) {
+    final t = Theme.of(context);
+    return SizedBox(
+      width: 144,
+      child: Material(
+        color: t.colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: () => widget.onDetail(meal),
+                borderRadius: BorderRadius.circular(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _image(meal, 124, 116),
+                    const SizedBox(height: 8),
+                    _featuredName(meal),
+                    const SizedBox(height: 4),
+                    Text(
+                      formatRupiah(meal.price),
+                      style: t.textTheme.bodySmall?.copyWith(
+                        color: t.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              _detailButton(meal),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _recipe(Meal meal) {
+    final t = Theme.of(context);
+    final c = t.colorScheme;
+    return Material(
+      color: c.surfaceContainerLowest,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            InkWell(
+              onTap: () => widget.onDetail(meal),
+              borderRadius: BorderRadius.circular(14),
+              child: _image(meal, 80, 104),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _sourceLabel(meal),
+                    style: t.textTheme.labelSmall?.copyWith(color: c.primary),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    meal.name,
+                    style: t.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _meta(meal),
+                    style: t.textTheme.bodySmall?.copyWith(
+                      color: c.onSurfaceVariant,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _detailButton(meal),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      _addButton(meal),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final c = t.colorScheme;
+    final eligible = widget.meals
+        .where(
+          (m) =>
+              !matchesAllergy(m, widget.allergies) &&
+              widget.preferences.matches(m),
+        )
+        .toList();
+    const categories = ['Sarapan', 'Makan Siang', 'Makan Malam'];
+    final query = _search.text.trim().toLowerCase();
+    final results = rankProfileMeals(
+      eligible.where(
+        (m) =>
+            (_source == null || m.source == _source) &&
+            (_category == null ||
+                m.category.trim().toLowerCase() == _category!.toLowerCase()) &&
+            m.name.toLowerCase().contains(query),
+      ),
+      widget.preferences,
+      focus: widget.focus,
+    ).toList();
+    final filtered = query.isNotEmpty || _source != null || _category != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
-          onChanged: (text) => setState(() {
-            _query = text;
-            _visible = 12;
-          }),
-          decoration: const InputDecoration(
-            labelText: 'Cari menu Indonesia',
-            labelStyle: TextStyle(fontSize: 14),
-            prefixIcon: Icon(Icons.search),
+          controller: _search,
+          textInputAction: TextInputAction.search,
+          onChanged: (_) => setState(() => _visible = 12),
+          style: t.textTheme.bodyMedium?.copyWith(
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+            color: c.onSurface,
+          ),
+          cursorColor: c.primary,
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ),
+            hintStyle: t.textTheme.bodyMedium?.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+              color: c.onSurfaceVariant.withAlpha(180),
+            ),
+            hintText: 'Cari resep atau menu',
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              size: 20,
+              color: c.onSurfaceVariant,
+            ),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 42,
+              minHeight: 48,
+            ),
+            suffixIconConstraints: const BoxConstraints(
+              minWidth: 48,
+              minHeight: 48,
+            ),
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Hapus pencarian',
+                    onPressed: () => setState(() {
+                      _search.clear();
+                      _visible = 12;
+                    }),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+            filled: true,
+            fillColor: c.surfaceContainerLowest,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: c.outlineVariant.withAlpha(150)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: c.outlineVariant.withAlpha(150)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: c.primary),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -194,182 +379,111 @@ class _MealCatalogState extends State<MealCatalog> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: sourceOption(null)),
-              const SizedBox(width: 10),
-              Expanded(child: sourceOption(MealSource.cook)),
-              const SizedBox(width: 10),
-              Expanded(child: sourceOption(MealSource.buy)),
+              for (var i = 0; i < categories.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: _chip(
+                    categories[i],
+                    _category == categories[i],
+                    () => setState(() {
+                      _category = _category == categories[i]
+                          ? null
+                          : categories[i];
+                      _visible = 12;
+                    }),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 5),
-            ListTileSpacing(
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                minTileHeight: 48,
-                dense: true,
-                title: Text(
-                  'Saring pilihan',
-                  style: Theme.of(context).textTheme.titleSmall,
+        const SizedBox(height: 8),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final source in [
+                MealSource.cook,
+                ...MealSource.values.where((s) => s != MealSource.cook).take(1),
+              ]) ...[
+                if (source != MealSource.cook) const SizedBox(width: 8),
+                Expanded(
+                  child: _chip(
+                    source == MealSource.cook
+                        ? 'Masak sendiri'
+                        : 'Beli siap makan',
+                    _source == source,
+                    () => setState(() {
+                      _source = _source == source ? null : source;
+                      _visible = 12;
+                    }),
+                    outlined: true,
+                  ),
                 ),
-                leading: const OptionIcon(
-                  icon: Icons.tune,
-                  color: Colors.blue,
-                  size: 28,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                minLeadingWidth: 28,
-                trailing: Icon(
-                  _showFilters ? Icons.expand_less : Icons.expand_more,
-                ),
-                onTap: () {
-                  setState(() {
-                    _showFilters = !_showFilters;
-                  });
-                },
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (_showFilters) ...[
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        if (!filtered && results.length > 3) ...[
+          _heading('Pilihan untukmu'),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final category in <String?>[
-                    null,
-                    ...widget.meals.map((meal) => meal.category).toSet(),
-                  ])
-                    ChoiceChip(
-                      selected: _category == category,
-                      showCheckmark: false,
-                      selectedColor: Theme.of(context).colorScheme.primary,
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                      surfaceTintColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      labelPadding: const EdgeInsets.symmetric(horizontal: 5),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      side: BorderSide(
-                        color: _category == category
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                      avatar: Icon(
-                        switch (category) {
-                          null => Icons.schedule_rounded,
-                          'Sarapan' => Icons.wb_sunny_outlined,
-                          'Makan Siang' => Icons.lunch_dining_outlined,
-                          'Makan Malam' => Icons.nightlight_round,
-                          _ => Icons.cookie_outlined,
-                        },
-                        size: 20,
-                        color: _category == category
-                            ? Colors.white
-                            : Theme.of(context).colorScheme.primary,
-                      ),
-                      label: Text(category ?? 'Semua waktu'),
-                      labelStyle: Theme.of(context).textTheme.labelLarge
-                          ?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: _category == category
-                                ? Colors.white
-                                : Theme.of(context).colorScheme.onSurface,
-                          ),
-                      onSelected: (_) {
-                        setState(() {
-                          _category = category;
-                          _visible = 12;
-                        });
-                      },
-                    ),
+                  for (final meal in results.take(6)) ...[
+                    if (meal != results.first) const SizedBox(width: 12),
+                    _featured(meal),
+                  ],
                 ],
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _maxCholesterol,
-                style: Theme.of(context).textTheme.bodyMedium,
-                keyboardType: TextInputType.number,
-                onChanged: (_) {
-                  setState(() {
-                    _visible = 12;
-                  });
-                },
-                decoration: InputDecoration(
-                  isDense: true,
-                  constraints: const BoxConstraints(minHeight: 48),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 12,
-                  ),
-                  errorMaxLines: 2,
-                  labelText: 'Kolesterol maksimal per porsi',
-                  labelStyle: const TextStyle(fontSize: 14),
-                  errorText: _error(_maxCholesterol),
-                  suffixText: 'mg',
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-          ],
-        ),
-        if (widget.focus != NutritionFocus.general)
-          Text(
-            widget.focus == NutritionFocus.heart
-                ? 'Diurutkan berdasarkan natrium terendah'
-                : 'Diurutkan berdasarkan lemak jenuh terendah',
-          ),
-        const SizedBox(height: 8),
-        if (results.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Belum ada menu sesuai pencarian (Coba ubah preferensi atau filter) '
-              'Catatan: Menu tanpa tag diet dikecualikan jika diet dipilih ',
             ),
           ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns =
-                constraints.maxWidth >= 680 &&
-                    MediaQuery.textScalerOf(context).scale(14) <= 18
-                ? 2
-                : 1;
-            final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final meal in results.take(_visible))
-                  SizedBox(
-                    width: width,
-                    child: MealCard(
-                      key: ValueKey('catalog_${meal.id}'),
-                      meal: meal,
-                      hasAllergy: matchesAllergy(meal, widget.allergies),
-                      onSelect: () => widget.onSelect(meal),
-                      onTap: () => widget.onDetail(meal),
-                    ),
-                  ),
-              ],
-            );
-          },
+          const SizedBox(height: 24),
+        ],
+        _heading(
+          filtered ? 'Hasil pencarian' : 'Semua resep & menu',
+          action: filtered
+              ? TextButton(onPressed: _reset, child: const Text('Reset'))
+              : null,
         ),
-        if (results.length > _visible) ...[
-          const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        if (results.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.search_off_rounded,
+                  size: 32,
+                  color: c.onSurfaceVariant,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Tidak ada menu yang sesuai',
+                  textAlign: TextAlign.center,
+                ),
+                Text(
+                  'Coba ubah pencarian atau filter. Preferensi dan alergi tetap diterapkan.',
+                  textAlign: TextAlign.center,
+                  style: t.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        for (final meal in results.take(_visible))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _recipe(meal),
+          ),
+        if (results.length > _visible)
           OutlinedButton(
             onPressed: () => setState(() => _visible += 12),
             child: const Text('Tampilkan lebih banyak'),
           ),
-        ],
       ],
     );
   }

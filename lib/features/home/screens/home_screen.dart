@@ -3,12 +3,12 @@
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/responsive_breakpoints.dart';
 import 'package:budget_bites/core/widgets/profile_avatar.dart';
+import 'package:budget_bites/features/home/widgets/featured_carousel.dart';
 import 'package:budget_bites/features/hydration/widgets/water_overview_card.dart';
 import 'package:budget_bites/features/meals/logic/next_meal.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
 import 'package:budget_bites/features/meals/widgets/budget_overview_card.dart';
-import 'package:budget_bites/features/meals/widgets/featured_menu_banner.dart';
 import 'package:budget_bites/features/meals/widgets/next_meal_card.dart';
 import 'package:budget_bites/features/pantry/models/pantry_item.dart';
 import 'package:budget_bites/features/pantry/widgets/pantry_priority_card.dart';
@@ -25,9 +25,12 @@ class HomeScreen extends StatelessWidget {
     this.totalWeeklyBudget = 300000,
     this.currentSpent = 0,
     this.todayWaterMl = 0,
+    this.streakDays = 0,
     this.today,
     this.now,
     this.onOpenCollection,
+    this.onOpenNutritionGoals,
+    this.onOpenAchievements,
     this.onOpenMealPlan,
     this.onOpenMealDetail,
     this.onOpenInsight,
@@ -45,9 +48,12 @@ class HomeScreen extends StatelessWidget {
   final int totalWeeklyBudget;
   final int currentSpent;
   final int todayWaterMl;
+  final int streakDays;
   final DateTime? today;
   final DateTime? now;
   final VoidCallback? onOpenCollection;
+  final VoidCallback? onOpenNutritionGoals;
+  final VoidCallback? onOpenAchievements;
   final VoidCallback? onOpenMealPlan;
   final ValueChanged<Meal>? onOpenMealDetail;
   final VoidCallback? onOpenInsight;
@@ -73,9 +79,12 @@ class HomeScreen extends StatelessWidget {
             final summary = _summary(colors);
             final pantry = _pantry(colors);
             final wisdom = _wisdom(colors);
-            final hero = FeaturedMenuBanner(
-              meal: todayMeals.firstOrNull,
+            final hero = FeaturedCarousel(
+              mealImage: todayMeals.firstOrNull?.imageAsset ?? '',
+              streakDays: streakDays,
               onOpenCollection: onOpenCollection,
+              onOpenNutritionGoals: onOpenNutritionGoals,
+              onOpenAchievements: onOpenAchievements,
             );
             return Align(
               alignment: Alignment.topCenter,

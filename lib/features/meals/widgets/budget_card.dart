@@ -281,7 +281,7 @@ class BudgetCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          title ?? 'Budget Makan Minggu Ini',
+                          title ?? 'Budget makan minggu Ini',
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
@@ -289,7 +289,7 @@ class BudgetCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          subtitle ?? 'Target Senin – Minggu',
+                          subtitle ?? 'Target minggu ini',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),

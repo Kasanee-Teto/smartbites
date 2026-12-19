@@ -1,10 +1,13 @@
 // Owner: Jessica | Calendar, food diary, and local nutrition tracker.
 
+import 'dart:async';
+
 import 'package:budget_bites/core/constants/app_constants.dart';
-import 'package:budget_bites/core/utils/formatters.dart';
+import 'package:budget_bites/core/constants/app_routes.dart';
+import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/responsive_breakpoints.dart';
 import 'package:budget_bites/core/widgets/option_icon.dart';
-import 'package:budget_bites/core/widgets/responsive_layout.dart';
+import 'package:budget_bites/features/meals/logic/budget_status.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/meal_preferences.dart';
@@ -13,8 +16,9 @@ import 'package:budget_bites/features/meals/screens/meal_detail_screen.dart';
 import 'package:budget_bites/features/meals/widgets/meal_card.dart';
 import 'package:budget_bites/features/meals/widgets/meal_catalog.dart';
 import 'package:budget_bites/features/meals/widgets/meal_editor_sheet.dart';
-import 'package:budget_bites/features/meals/widgets/meal_preferences_sheet.dart';
 import 'package:budget_bites/features/meals/widgets/nutrition_summary.dart';
+import 'package:budget_bites/features/meals/widgets/plan_header.dart';
+import 'package:budget_bites/features/pantry/models/pantry_item.dart';
 import 'package:flutter/material.dart';
 
 class MealPlanScreen extends StatefulWidget {
@@ -31,25 +35,28 @@ class MealPlanScreen extends StatefulWidget {
     required this.onAddToGrocery,
     this.allergies = const [],
     this.preferences = const MealPreferences(),
-    this.onPreferencesChanged,
+    this.pantry = const [],
     this.weeklyBudget = 300000,
     this.initialDate,
+    this.now,
+    this.onOpenPantry,
     super.key,
   });
   final List<PlannedMeal> entries;
   final List<Meal> meals;
   final List<String> allergies;
   final MealPreferences preferences;
-  final void Function(List<String>, MealPreferences)? onPreferencesChanged;
+  final List<PantryItem> pantry;
   final Map<Nutrient, double> goals;
   final NutritionFocus focus;
   final int weeklyBudget;
   final DateTime? initialDate;
+  final DateTime? now;
+  final VoidCallback? onOpenPantry;
   final ValueChanged<PlannedMeal> onSave;
   final ValueChanged<String> onDelete;
   final ValueChanged<Map<Nutrient, double>> onGoalsChanged;
 
-  /// Supplied by navigation so Meals can open Profile's editor without importing it.
   final Widget Function(Map<Nutrient, double> goals) nutritionGoalsBuilder;
   final ValueChanged<NutritionFocus> onFocusChanged;
   final void Function(Meal meal, double servings) onAddToGrocery;
@@ -58,74 +65,73 @@ class MealPlanScreen extends StatefulWidget {
   State<MealPlanScreen> createState() => _MealPlanScreenState();
 }
 
+enum _PlanSort { focus, time, price, calories, protein }
+
 class _MealPlanScreenState extends State<MealPlanScreen> {
   late DateTime _date;
   int _section = 0;
   bool _week = false;
-  bool _onlyEaten = true;
+  Timer? _diaryTimer;
+  DateTime get _now => widget.now ?? DateTime.now();
+  _PlanSort _sort = _PlanSort.focus;
 
   Map<String, Meal> get _catalog => {for (final m in widget.meals) m.id: m};
-  List<PlannedMeal> _entriesForDay(DateTime date) => sortPlannedMeals(
-    mealsOnDay(widget.entries, date),
-    _catalog,
-    widget.focus,
-  );
-  List<PlannedMeal> get _dayEntries => _entriesForDay(_date);
+  bool _matchesProfile(Meal meal) =>
+      !matchesAllergy(meal, widget.allergies) &&
+      widget.preferences.matches(meal);
 
-  void _replaceAllergenicMeals() {
+  List<PlannedMeal> _entriesForDay(DateTime date) {
+    final entries = mealsOnDay(widget.entries, date);
+    if (_sort == _PlanSort.focus) {
+      return sortPlannedMeals(entries, _catalog, widget.focus);
+    }
+    if (_sort == _PlanSort.time) return entries;
     final catalog = _catalog;
-    final safeMeals = widget.meals
-        .where(
-          (meal) =>
-              !matchesAllergy(meal, widget.allergies) &&
-              widget.preferences.matches(meal),
-        )
-        .toList();
-    if (safeMeals.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tidak ada menu yang sesuai dengan profil alergi'),
-        ),
-      );
-      return;
-    }
-    final entries = mealsOnDay(widget.entries, _date);
-    var replaced = 0;
-    for (final entry in entries) {
+    double value(PlannedMeal entry) {
       final meal = catalog[entry.mealId];
-
-      if (entry.isEaten ||
-          meal == null ||
-          !matchesAllergy(meal, widget.allergies)) {
-        continue;
-      }
-      final replacement = safeMeals[replaced % safeMeals.length];
-      widget.onSave(
-        PlannedMeal(
-          id: entry.id,
-          mealId: replacement.id,
-          scheduledAt: entry.scheduledAt,
-          servings: entry.servings,
-          isEaten: entry.isEaten,
-        ),
-      );
-      replaced++;
+      if (meal == null) return double.infinity;
+      return switch (_sort) {
+        _PlanSort.price => meal.price * entry.servings,
+        _PlanSort.protein => -meal.nutrition.proteinGrams * entry.servings,
+        _ => meal.calories * entry.servings,
+      };
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          replaced == 0
-              ? 'Tidak ada menu beralergen yang perlu diganti'
-              : '$replaced menu diganti sesuai profil alergi',
-        ),
-      ),
-    );
+
+    return entries..sort((a, b) {
+      final order = value(a).compareTo(value(b));
+      return order != 0 ? order : a.scheduledAt.compareTo(b.scheduledAt);
+    });
   }
+
+  List<PlannedMeal> _visibleEntries(DateTime date) =>
+      _entriesForDay(date).where((entry) {
+        final meal = _catalog[entry.mealId];
+        return meal != null && (entry.isEaten || _matchesProfile(meal));
+      }).toList();
+
+  String get _sortLabel => switch (_sort) {
+    _PlanSort.time => 'waktu makan',
+    _PlanSort.price => 'harga terendah',
+    _PlanSort.calories => 'kalori terendah',
+    _PlanSort.protein => 'protein tertinggi',
+    _PlanSort.focus => widget.focus.orderLabel,
+  };
 
   @override
   void initState() {
     super.initState();
-    _date = calendarDay(widget.initialDate ?? DateTime.now());
+    _date = calendarDay(widget.initialDate ?? _now);
+    if (widget.now == null) {
+      _diaryTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted && _section == 1) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _diaryTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _edit({
@@ -135,28 +141,97 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
     bool eaten = false,
     int? hour,
   }) {
-    if (widget.meals.isEmpty) return Future<void>.value();
+    final now = _now;
+    final diary = _section == 1;
+    final selectedDate = calendarDay(
+      entry?.scheduledAt ?? (diary ? now : _date),
+    );
+    final time = entry != null
+        ? TimeOfDay.fromDateTime(entry.scheduledAt)
+        : hour != null
+        ? TimeOfDay(hour: hour, minute: 0)
+        : sameDay(selectedDate, now)
+        ? TimeOfDay.fromDateTime(now)
+        : const TimeOfDay(hour: 12, minute: 0);
+    final category = time.hour < 11
+        ? 'Sarapan'
+        : time.hour < 18
+        ? 'Makan Siang'
+        : 'Makan Malam';
+    final choices = widget.meals
+        .where(
+          (candidate) =>
+              _matchesProfile(candidate) || candidate.id == entry?.mealId,
+        )
+        .toList();
+    final matching = choices.where(
+      (candidate) => candidate.category == category,
+    );
+    final other = choices.where((candidate) => candidate.category != category);
+    final available = [
+      ...rankProfileMeals(
+        matching,
+        widget.preferences,
+        pantry: widget.pantry,
+        date: selectedDate,
+        servings: entry?.servings ?? servings,
+        focus: widget.focus,
+      ),
+      ...rankProfileMeals(
+        other,
+        widget.preferences,
+        pantry: widget.pantry,
+        date: selectedDate,
+        servings: entry?.servings ?? servings,
+        focus: widget.focus,
+      ),
+    ];
+    if (entry != null &&
+        !available.any((candidate) => candidate.id == entry.mealId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Menu tidak tersedia. Hapus jadwal lalu pilih menu baru.',
+          ),
+        ),
+      );
+      return Future<void>.value();
+    }
+    if (available.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tidak ada menu sesuai preferensi dan alergi yang tercatat.',
+          ),
+        ),
+      );
+      return Future<void>.value();
+    }
     return showModalBottomSheet<PlannedMeal>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
       builder: (_) => MealEditorSheet(
-        meals: widget.meals,
-        date: _date,
+        meals: available,
+        date: selectedDate,
         entry: entry,
-        initialMeal: meal,
+        initialMeal: available.any((candidate) => candidate.id == meal?.id)
+            ? meal
+            : null,
         initialServings: servings,
         initialEaten: eaten,
-        initialTime: hour == null ? null : TimeOfDay(hour: hour, minute: 0),
+        initialTime: time,
         allergies: widget.allergies,
       ),
     ).then((result) {
       if (result != null && mounted) {
         widget.onSave(result);
         setState(() {
-          _date = calendarDay(result.scheduledAt);
-          _section = 0;
+          if (!diary) {
+            _date = calendarDay(result.scheduledAt);
+            _section = 0;
+          }
         });
       }
     });
@@ -188,12 +263,45 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
     });
   }
 
-  void _detail(Meal meal) {
+  void _detail(Meal meal, {PlannedMeal? entry}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: RouteSettings(name: AppRoutes.mealDetail, arguments: meal.id),
         builder: (detailContext) => MealDetailScreen(
           meal: meal,
           userAllergies: widget.allergies,
+          initialServings: entry?.servings ?? 1,
+          actions: entry == null
+              ? const []
+              : [
+                  PopupMenuButton<String>(
+                    tooltip: 'Tindakan menu',
+                    onSelected: (action) async {
+                      Navigator.of(detailContext).pop();
+                      if (action == 'edit') await _edit(entry: entry);
+                      if (action == 'delete') widget.onDelete(entry.id);
+                      if (action == 'eaten') _toggle(entry, !entry.isEaten);
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Ubah jadwal'),
+                      ),
+                      PopupMenuItem(
+                        value: 'eaten',
+                        child: Text(
+                          entry.isEaten
+                              ? 'Batalkan catatan makan'
+                              : 'Tandai dimakan',
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Hapus menu'),
+                      ),
+                    ],
+                  ),
+                ],
           onAddToGrocery: widget.onAddToGrocery,
           onPlan: (selected, servings) =>
               _planFromDetail(detailContext, selected, servings),
@@ -217,8 +325,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
   }
 
   void _toggle(PlannedMeal entry, bool eaten) {
-    if (eaten &&
-        calendarDay(entry.scheduledAt).isAfter(calendarDay(DateTime.now()))) {
+    if (eaten && calendarDay(entry.scheduledAt).isAfter(calendarDay(_now))) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Tanggal mendatang belum bisa dicatat dimakan'),
@@ -250,7 +357,10 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
         time: mealTimeLabel(entry.scheduledAt),
         isEaten: entry.isEaten,
         hasAllergy: matchesAllergy(meal, widget.allergies),
-        onTap: () => _detail(meal),
+        compactPlan: _section != 2,
+        showEatenChecklist: _section == 1,
+        preferenceMismatch: !widget.preferences.matches(meal),
+        onTap: () => _detail(meal, entry: entry),
         onEdit: () => _edit(entry: entry),
         onDelete: () => widget.onDelete(entry.id),
         onEatenChanged: (value) => _toggle(entry, value),
@@ -259,84 +369,20 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
   }
 
   Widget _header(BuildContext context) {
-    final theme = Theme.of(context);
     final monday = mondayOf(_date);
-    final weekEntries = widget.entries.where(
-      (e) =>
-          !e.scheduledAt.isBefore(monday) &&
-          e.scheduledAt.isBefore(calendarDay(monday, 7)),
-    );
-    final cost = plannedCost(weekEntries, _catalog);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer.withAlpha(25),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text('Menu & Gizi', style: theme.textTheme.titleLarge),
-              ),
-              Icon(Icons.restaurant_menu, color: theme.colorScheme.primary),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Text('${weekEntries.length} menu minggu ini'),
-              Text(
-                formatRupiah(cost),
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(
-            value: widget.weeklyBudget > 0
-                ? (cost / widget.weeklyBudget).clamp(0.0, 1.0)
-                : 0,
-            minHeight: 4,
-            borderRadius: BorderRadius.circular(4),
-            color: cost > widget.weeklyBudget
-                ? theme.colorScheme.secondary
-                : null,
-          ),
-          const SizedBox(height: 5),
-          Text(
-            'Anggaran ${formatRupiah(widget.weeklyBudget)}',
-            style: theme.textTheme.bodySmall,
-          ),
-        ],
-      ),
+    final weekEntries = widget.entries
+        .where(
+          (entry) =>
+              !entry.scheduledAt.isBefore(monday) &&
+              entry.scheduledAt.isBefore(calendarDay(monday, 7)),
+        )
+        .toList();
+    return WeeklyPlanSummary(
+      cost: weeklyTotal(weekEntries, widget.meals),
+      budget: widget.weeklyBudget,
+      count: weekEntries.length,
     );
   }
-
-  Future<void> _preferences() => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (_) => MealPreferencesSheet(
-      allergies: widget.allergies,
-      preferences: widget.preferences,
-      onSave: widget.onPreferencesChanged!,
-    ),
-  );
-
-  Widget _preferencesButton() => OutlinedButton.icon(
-    onPressed: widget.onPreferencesChanged == null ? null : _preferences,
-    icon: const Icon(Icons.tune, size: 18),
-    label: const Text('Preferensi makan'),
-  );
 
   Future<void> _focusPicker() {
     return showModalBottomSheet<void>(
@@ -352,7 +398,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: AppConstants.spaceXs),
                 child: Text(
-                  'Fokus perbandingan gizi',
+                  'Fokus rencana makan',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
@@ -363,8 +409,13 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                       NutritionFocus.general => Icons.restaurant_menu,
                       NutritionFocus.cholesterol => Icons.water_drop_outlined,
                       NutritionFocus.heart => Icons.favorite_rounded,
+                      NutritionFocus.budget =>
+                        Icons.account_balance_wallet_outlined,
+                      NutritionFocus.protein => Icons.fitness_center,
                     },
-                    color: focus == NutritionFocus.heart
+                    color: focus == NutritionFocus.protein
+                        ? Colors.blue.shade700
+                        : focus == NutritionFocus.heart
                         ? Colors.red.shade700
                         : focus == NutritionFocus.cholesterol
                         ? Colors.orange.shade800
@@ -380,15 +431,11 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                       ? const Icon(Icons.check_circle)
                       : null,
                   title: Text(focus.label),
-                  subtitle: Text(switch (focus) {
-                    NutritionFocus.general =>
-                      'Jadwal diurutkan menurut waktu makan',
-                    NutritionFocus.cholesterol =>
-                      'Jadwal diurutkan dari lemak jenuh terendah',
-                    NutritionFocus.heart =>
-                      'Jadwal diurutkan dari natrium terendah',
-                  }),
+                  subtitle: Text('Prioritas: ${focus.orderLabel}'),
                   onTap: () {
+                    setState(() {
+                      _sort = _PlanSort.focus;
+                    });
                     widget.onFocusChanged(focus);
                     Navigator.of(sheetContext).pop();
                   },
@@ -400,19 +447,36 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
     );
   }
 
-  Widget _focusButton() => OutlinedButton.icon(
-    onPressed: _focusPicker,
-    icon: const Icon(Icons.tune, size: 18),
-    label: Text('Fokus: ${widget.focus.label}'),
-  );
+  Widget _focusButton() {
+    final colors = EditorialTheme.of(context);
+    return TextButton(
+      onPressed: _focusPicker,
+      style: TextButton.styleFrom(
+        foregroundColor: colors.green,
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+      ),
+      child: Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Icon(Icons.tune, size: 18),
+          Text(
+            'Fokus: ${widget.focus.label}',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const Icon(Icons.keyboard_arrow_down, size: 16),
+        ],
+      ),
+    );
+  }
 
-  Widget _navigation() => DecoratedBox(
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(4),
+  Widget _navigation() {
+    final colors = EditorialTheme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.border)),
+      ),
       child: Row(
         children: [
           for (var i = 0; i < 3; i++)
@@ -423,120 +487,32 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                   key: ValueKey('meal_section_button_$i'),
                   onPressed: () => setState(() => _section = i),
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
-                    ),
-                    backgroundColor: _section == i
-                        ? Theme.of(context).colorScheme.surfaceContainerLowest
-                        : null,
                     foregroundColor: _section == i
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                        ? colors.green
+                        : colors.muted,
+                    minimumSize: const Size(0, 52),
+                    padding: EdgeInsets.zero,
+                    shape: const RoundedRectangleBorder(),
                   ),
-                  child: Text(
-                    ['Rencana', 'Gizi', 'Menu'][i],
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _dateBar({required double daySpacing}) => Column(
-    children: [
-      Row(
-        children: [
-          IconButton(
-            tooltip: 'Periode sebelumnya',
-            icon: const Icon(Icons.chevron_left),
-            onPressed: () =>
-                setState(() => _date = calendarDay(_date, _week ? -7 : -1)),
-          ),
-          Expanded(
-            child: Tooltip(
-              message: 'Pilih tanggal',
-              child: TextButton(
-                onPressed: _pickDate,
-                child: Text(
-                  '${_date.day} '
-                  '${monthNames[_date.month - 1].substring(0, 3)} ${_date.year}',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Periode berikutnya',
-            icon: const Icon(Icons.chevron_right),
-            onPressed: () =>
-                setState(() => _date = calendarDay(_date, _week ? 7 : 1)),
-          ),
-          TextButton.icon(
-            onPressed: () {
-              setState(() {
-                _date = calendarDay(DateTime.now());
-              });
-            },
-            icon: const Icon(Icons.today_outlined),
-            label: const Text('Hari ini'),
-          ),
-        ],
-      ),
-      const SizedBox(height: 4),
-      Row(
-        spacing: daySpacing,
-        children: [
-          for (var i = 0; i < 7; i++)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: _date.weekday == i + 1,
-                label:
-                    '${shortDays[i]} ${mealDateLabel(calendarDay(mondayOf(_date), i))}',
-                child: InkWell(
-                  onTap: () =>
-                      setState(() => _date = calendarDay(mondayOf(_date), i)),
-                  borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      color: _date.weekday == i + 1
-                          ? Theme.of(context).colorScheme.primary
-                          : null,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 14,
+                      horizontal: 4,
                     ),
-                    child: Column(
-                      children: [
-                        Text(
-                          shortDays[i],
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: _date.weekday == i + 1
-                                ? Theme.of(context).colorScheme.onPrimary
-                                : null,
-                          ),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: _section == i
+                              ? colors.green
+                              : Colors.transparent,
+                          width: 2,
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${calendarDay(mondayOf(_date), i).day}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: _date.weekday == i + 1
-                                ? Theme.of(context).colorScheme.onPrimary
-                                : null,
-                          ),
-                        ),
-                      ],
+                      ),
+                    ),
+                    child: Text(
+                      ['Rencana', 'Gizi', 'Resep'][i],
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -544,70 +520,141 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
             ),
         ],
       ),
-    ],
+    );
+  }
+
+  Widget _dateBar({required double daySpacing}) => PlanDateStrip(
+    date: _date,
+    spacing: daySpacing,
+    onPick: _pickDate,
+    onPrevious: () =>
+        setState(() => _date = calendarDay(_date, _week ? -7 : -1)),
+    onNext: () => setState(() => _date = calendarDay(_date, _week ? 7 : 1)),
+    onSelect: (date) => setState(() => _date = date),
   );
 
-  Widget _calendar() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          ChoiceChip(
-            label: const Text('Hari'),
-            showCheckmark: false,
-            selected: !_week,
-            onSelected: (_) => setState(() => _week = false),
-          ),
-          ChoiceChip(
-            label: const Text('Minggu'),
-            showCheckmark: false,
-            selected: _week,
-            onSelected: (_) => setState(() => _week = true),
-          ),
-          _focusButton(),
-          _preferencesButton(),
-          FilledButton.icon(
-            onPressed: widget.meals.isEmpty
-                ? null
-                : () => setState(() => _section = 2),
-            icon: const Icon(Icons.add),
-            label: const Text('Tambah menu'),
-          ),
-          OutlinedButton.icon(
-            onPressed: widget.allergies.isEmpty
-                ? null
-                : _replaceAllergenicMeals,
-            icon: const Icon(Icons.swap_horiz),
-            label: const Text('Ganti menu beralergen'),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      Text(switch (widget.focus) {
-        NutritionFocus.general => 'Urutan: waktu makan',
-        NutritionFocus.cholesterol =>
-          'Urutan: lemak jenuh terendah sesuai porsi',
-        NutritionFocus.heart => 'Urutan: natrium terendah sesuai porsi',
-      }, style: Theme.of(context).textTheme.bodySmall),
-      const SizedBox(height: 12),
-      if (_week)
-        _weekCalendar()
-      else ...[
-        if (_dayEntries.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'Belum ada rencana pada tanggal ini (Pilih menu untuk memulai)',
+  Widget _calendar() {
+    final colors = EditorialTheme.of(context);
+    final visible = _visibleEntries(_date);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            if (widget.onOpenPantry != null)
+              TextButton.icon(
+                onPressed: widget.onOpenPantry,
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.green,
+                  minimumSize: const Size(48, 48),
+                  padding: EdgeInsets.zero,
+                ),
+                icon: const Icon(Icons.list, size: 20),
+                label: const Text(
+                  'Bahan hari ini',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            TextButton.icon(
+              onPressed: widget.meals.isEmpty ? null : _edit,
+              style: TextButton.styleFrom(
+                foregroundColor: colors.green,
+                minimumSize: const Size(48, 48),
+                padding: EdgeInsets.zero,
+              ),
+              icon: const Icon(Icons.add),
+              label: const Text(
+                'Tambah menu',
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
-          ),
-        for (final entry in _dayEntries) _entry(entry),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Semantics(
+          header: true,
+          child: Text('Rencana makan', style: colors.heading(size: 24)),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            PopupMenuButton<String>(
+              tooltip: 'Urutkan rencana dan tampilan kalender',
+              onSelected: (value) => setState(() {
+                if (value == 'week') {
+                  _week = !_week;
+                } else {
+                  _sort = _PlanSort.values.byName(value);
+                }
+              }),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'time', child: Text('Waktu makan')),
+                const PopupMenuItem(
+                  value: 'price',
+                  child: Text('Harga terendah'),
+                ),
+                const PopupMenuItem(
+                  value: 'calories',
+                  child: Text('Kalori terendah'),
+                ),
+                const PopupMenuItem(
+                  value: 'focus',
+                  child: Text('Sesuai fokus gizi'),
+                ),
+                PopupMenuItem(
+                  value: 'week',
+                  child: Text(_week ? 'Tampilan hari' : 'Tampilan minggu'),
+                ),
+              ],
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                child: Align(
+                  widthFactor: 1,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Urutan: $_sortLabel',
+                    style: TextStyle(color: colors.muted, fontSize: 13),
+                  ),
+                ),
+              ),
+            ),
+            _focusButton(),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (_week)
+          _weekCalendar()
+        else ...[
+          if (visible.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                'Tidak ada menu sesuai profil pada tanggal ini',
+                style: TextStyle(color: colors.muted),
+              ),
+            ),
+          for (final entry in visible) _entry(entry),
+          for (final (hour, category) in dailyMealSlots)
+            if (!visible.any((entry) => isInMealSlot(entry.scheduledAt, hour)))
+              ListTile(
+                title: Text(
+                  '$category · ${mealTimeLabel(DateTime(_date.year, _date.month, _date.day, hour))}',
+                ),
+                subtitle: const Text('Belum ada menu untuk waktu ini'),
+                trailing: const Icon(Icons.add),
+                onTap: () => _addAt(_date, hour),
+              ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 
   String _entryPortion(PlannedMeal entry) =>
       '${nutrientNumber(entry.servings)} porsi'
@@ -615,11 +662,9 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
 
   int _period(DateTime date) => date.hour < 11
       ? 0
-      : date.hour < 15
-      ? 1
       : date.hour < 18
-      ? 2
-      : 3;
+      ? 1
+      : 2;
 
   Widget _weekCalendar() {
     final monday = mondayOf(_date);
@@ -658,12 +703,12 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                       ),
                   ],
                 ),
-                for (var period = 0; period < 4; period++)
+                for (var period = 0; period < dailyMealSlots.length; period++)
                   TableRow(
                     children: [
                       Padding(
                         padding: const EdgeInsets.all(12),
-                        child: Text(['Pagi', 'Siang', 'Sore', 'Malam'][period]),
+                        child: Text(['Pagi', 'Siang', 'Malam'][period]),
                       ),
                       for (var d = 0; d < 7; d++)
                         ConstrainedBox(
@@ -674,7 +719,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 for (final entry
-                                    in _entriesForDay(calendarDay(monday, d))
+                                    in _visibleEntries(calendarDay(monday, d))
                                         .where(
                                           (e) =>
                                               _period(e.scheduledAt) == period,
@@ -712,7 +757,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                                       ? null
                                       : () => _addAt(
                                           calendarDay(monday, d),
-                                          [7, 12, 16, 19][period],
+                                          dailyMealSlots[period].$1,
                                         ),
                                   icon: const Icon(Icons.add_circle_outline),
                                 ),
@@ -731,65 +776,180 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
   }
 
   Widget _nutrition() {
-    final entries = _dayEntries.where((e) => !_onlyEaten || e.isEaten).toList();
+    final now = _now;
+    final today = mealsOnDay(widget.entries, now);
+    final eaten = today.where((entry) => entry.isEaten).toList();
+    final due = today
+        .where(
+          (entry) =>
+              !entry.isEaten &&
+              !entry.scheduledAt.isAfter(now) &&
+              _catalog.containsKey(entry.mealId),
+        )
+        .lastOrNull;
+    final colors = EditorialTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            ChoiceChip(
-              label: const Text('Dimakan'),
-              selected: _onlyEaten,
-              onSelected: (_) => setState(() => _onlyEaten = true),
-            ),
-            ChoiceChip(
-              label: const Text('Rencana'),
-              selected: !_onlyEaten,
-              onSelected: (_) => setState(() => _onlyEaten = false),
-            ),
-            OutlinedButton.icon(
-              onPressed: _goals,
-              icon: const Icon(Icons.tune),
-              label: const Text('Target & batas'),
-            ),
-          ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: _goals,
+            icon: const Icon(Icons.tune),
+            label: const Text('Target & batas'),
+          ),
         ),
         const SizedBox(height: 12),
+        if (due != null) ...[_mealReminder(due), const SizedBox(height: 12)],
         NutritionSummary(
-          entries: entries,
+          entries: eaten,
           meals: widget.meals,
           goals: widget.goals,
-          focus: widget.focus,
+          focus: widget.focus == NutritionFocus.budget
+              ? NutritionFocus.general
+              : widget.focus,
           allNutrients: true,
         ),
         const SizedBox(height: 16),
-        NutritionTrend(
-          entries: widget.entries,
-          meals: widget.meals,
-          date: _date,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [Text('Catatan makan', style: colors.heading(size: 24))],
         ),
-        const SizedBox(height: 16),
-        Text('Catatan makan', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          '${eaten.length} dari ${today.length} menu tercatat dimakan hari ini',
+          style: TextStyle(color: colors.muted, fontSize: 13),
+        ),
         const SizedBox(height: 8),
-        FilledButton.tonalIcon(
-          onPressed: widget.meals.isEmpty ? null : () => _edit(eaten: true),
-          icon: const Icon(Icons.add_task),
-          label: const Text('Catat makan'),
-        ),
-        const SizedBox(height: 12),
-        if (!_dayEntries.any((e) => e.isEaten))
-          const Text('Belum ada menu yang ditandai dimakan pada tanggal ini'),
-        for (final entry in _dayEntries.where((e) => e.isEaten)) _entry(entry),
+        if (today.isEmpty) const Text('Belum ada catatan makan hari ini'),
+        for (final entry in today) _entry(entry),
+        const SizedBox(height: 16),
+        NutritionTrend(entries: widget.entries, meals: widget.meals, date: now),
       ],
+    );
+  }
+
+  Widget _mealReminder(PlannedMeal due) {
+    final colors = EditorialTheme.of(context);
+    final meal = _catalog[due.mealId]!;
+    final alternate = rankProfileMeals(
+      widget.meals.where(
+        (candidate) =>
+            candidate.id != meal.id &&
+            candidate.category == meal.category &&
+            _matchesProfile(candidate),
+      ),
+      widget.preferences,
+      pantry: widget.pantry,
+      date: due.scheduledAt,
+      servings: due.servings,
+      focus: widget.focus,
+    ).firstOrNull;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: const Color(0xFF9DB56D),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.schedule_rounded,
+                color: Colors.white,
+                size: 26,
+              ),
+            ),
+
+            const SizedBox(width: 12),
+
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Pengingat makan',
+                    style: TextStyle(
+                      color: colors.ink,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      height: 1.4,
+                    ),
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  Text(
+                    '${meal.category[0].toUpperCase()}'
+                    '${meal.category.substring(1).toLowerCase()} '
+                    'belum tercatat :(',
+                    style: TextStyle(
+                      color: colors.ink.withValues(alpha: 0.65),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      height: 1.4,
+                    ),
+                  ),
+                  Text(
+                    'Pastikan catatan untuk ${meal.category.toLowerCase()} sudah diberikan checklist!',
+                    style: TextStyle(
+                      color: colors.ink.withValues(alpha: 0.65),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      height: 1.4,
+                    ),
+                  ),
+
+                  if (alternate != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Alternatif: ${alternate.name}',
+                      style: TextStyle(
+                        color: colors.green,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            if (alternate != null) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                onPressed: () =>
+                    _edit(entry: due.copyWith(mealId: alternate.id)),
+                tooltip: 'Pilih menu lain',
+                icon: Icon(
+                  Icons.swap_horiz_rounded,
+                  color: colors.green,
+                  size: 22,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
   Widget _main() => LayoutBuilder(
     builder: (context, constraints) {
       final compact = windowSizeFor(constraints.maxWidth) == WindowSize.compact;
-      final gutter = compact ? 12.0 : 16.0;
+      final gutter = compact ? 16.0 : 24.0;
       return ListView(
         key: PageStorageKey('meal_section_$_section'),
         padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 32),
@@ -805,23 +965,22 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _section == 1 ? 'Catatan gizi' : 'Jelajah menu',
+                    _section == 1 ? 'Catatan gizi' : 'Resep & menu',
                     style: Theme.of(context).textTheme.headlineSmall
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _section == 1
-                        ? 'Asupan dan target harian dalam satu tempat'
-                        : 'Temukan pilihan masak dan beli untuk harimu',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  if (_section == 1) const SizedBox(height: 4),
+                  if (_section == 1)
+                    Text(
+                      'Asupan dari makanan hari ini',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
-          if (_section != 2) ...[
+          if (_section == 0) ...[
             const SizedBox(height: 8),
             _dateBar(
               daySpacing: compact ? AppConstants.spaceXs : AppConstants.spaceSm,
@@ -829,18 +988,10 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
           ],
           const SizedBox(height: 12),
           if (_section == 0) _calendar(),
-          if (_section == 1) ...[
-            Align(alignment: Alignment.centerLeft, child: _focusButton()),
-            const SizedBox(height: 8),
-            _nutrition(),
-          ],
+          if (_section == 1) ...[_nutrition()],
           if (_section == 2) ...[
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [_focusButton(), _preferencesButton()],
-            ),
-            const SizedBox(height: 8),
+            Align(alignment: Alignment.centerLeft, child: _focusButton()),
+            const SizedBox(height: 4),
             MealCatalog(
               meals: widget.meals,
               allergies: widget.allergies,
@@ -856,39 +1007,13 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => ResponsiveLayout(
-    compact: (_) => _main(),
-    medium: (_) => _main(),
-    expanded: (_) => _section == 0 && _week
-        ? _main()
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(flex: 2, child: _main()),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(0, 16, 16, 110),
-                  children: [
-                    Text(
-                      mealDateLabel(_date),
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 12),
-                    NutritionSummary(
-                      entries: _dayEntries.where((e) => e.isEaten).toList(),
-                      meals: widget.meals,
-                      goals: widget.goals,
-                      focus: widget.focus,
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      onPressed: _goals,
-                      child: const Text('Atur target harian'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) => Material(
+    color: EditorialTheme.of(context).background,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 840),
+        child: _main(),
+      ),
+    ),
   );
 }

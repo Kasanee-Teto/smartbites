@@ -40,17 +40,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Isi koleksi'), findsOneWidget);
       expect(find.text('Sarapan · 07:30'), findsOneWidget);
-      expect(find.text('800 kkal · 2 porsi'), findsOneWidget);
+      expect(
+        find.text('${_meals.first.calories * 2} kkal · 2 porsi'),
+        findsOneWidget,
+      );
       expect(find.text('Rp 24.000'), findsOneWidget);
       await tester.tap(find.text(_meals.first.name));
       expect(selected, same(_meals.first));
       await tester.scrollUntilVisible(
-        find.text('Pindah halaman menu'),
+        find.text('Pindah ke halaman menu'),
         250,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Pindah halaman menu'));
+      await tester.tap(find.text('Pindah ke halaman menu'));
       expect(planOpened, isTrue);
     },
   );
@@ -75,7 +78,7 @@ void main() {
       find.textContaining('Belum ada catatan untuk menu hari ini'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Pindah halaman menu'));
+    await tester.tap(find.text('Pindah ke halaman menu'));
     expect(opened, isTrue);
   });
 
@@ -111,7 +114,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           await tester.scrollUntilVisible(
-            find.text('Pindah halaman menu'),
+            find.text('Pindah ke halaman menu'),
             250,
             scrollable: find.byType(Scrollable).first,
           );

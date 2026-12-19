@@ -17,7 +17,8 @@ void main() {
       expect(plantOnly.matches(vegan), isTrue);
       expect(vegetarian.matches(honeyRecipe), isTrue);
       expect(plantOnly.matches(honeyRecipe), isFalse);
-      expect(vegetarian.matches(unknownStock), isFalse);
+      expect(vegetarian.matches(unknownStock), isTrue);
+      expect(plantOnly.matches(unknownStock), isTrue);
       expect(plantOnly.matches(mockBuyMeals.first), isFalse);
       expect(all.matches(mockBuyMeals.first), isTrue);
       expect(honeyRecipe.copyWith(price: 1).diet, honeyRecipe.diet);

@@ -5,6 +5,7 @@
 
 import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
+import 'package:budget_bites/core/widgets/asset_image.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
 import 'package:budget_bites/features/pantry/models/pantry_item.dart';
@@ -28,47 +29,24 @@ class QuickLogSheet extends StatefulWidget {
     this.lastWaterMl = 250,
     this.pantryItems = const [],
     this.onOpenWasteForm,
+    this.pantryEntries = const [],
     this.onClose,
   });
 
-  /// Target hidrasi harian pengguna dalam ml.
   final int dailyWaterTargetMl;
-
-  /// Jumlah asupan air minum pengguna hari ini dalam ml.
   final int currentWaterMl;
-
-  /// Indeks tab yang aktif saat modal dibuka (0: Minum, 1: Makan, 2: Waste).
   final int initialTab;
-
-  /// Ukuran asupan air terakhir yang dicatat (default 250 ml).
   final int lastWaterMl;
-
-  /// Daftar jadwal makan hari ini.
   final List<PlannedMeal> todayPlannedMeals;
-
-  /// Katalog menu untuk lookup nama, harga, dan kalori makanan.
   final List<Meal> mealCatalog;
-
-  /// Daftar item bahan dari kulkas/pantry untuk chip catatan cepat food waste.
   final List<PantryItem> pantryItems;
-
-  /// Callback instan saat pengguna mencatat air minum (+ml).
+  final List<({String name, int basePrice})> pantryEntries;
   final ValueChanged<int> onLogWater;
-
-  /// Callback instan saat pengguna menandai menu makan selesai dimakan.
   final ValueChanged<PlannedMeal> onMarkMealEaten;
-
-  /// Callback instan saat pengguna mencatat sisa makanan terbuang.
   final void Function(String itemName, String portion, int estimatedLoss)
   onLogWaste;
-
-  /// Callback instan saat pengguna menandai komitmen bebas sampah ("Nihil").
   final VoidCallback onNoWaste;
-
-  /// Callback untuk membuka form lengkap food waste (navigasi ke tab Air & Waste).
   final VoidCallback? onOpenWasteForm;
-
-  /// Callback untuk menutup modal.
   final VoidCallback? onClose;
 
   @override
@@ -89,62 +67,45 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Center(
+    return Align(
+      alignment: Alignment.bottomCenter,
+      heightFactor: 1,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: Container(
+          width: double.infinity,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: colorScheme.surfaceContainerLowest,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withAlpha(35),
-                blurRadius: 28,
-                offset: const Offset(0, -8),
-              ),
-            ],
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
           ),
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: EdgeInsets.only(
-                left: AppConstants.spaceMd,
-                right: AppConstants.spaceMd,
-                bottom: MediaQuery.viewInsetsOf(context).bottom,
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Drag Handle Pill
                   Center(
                     child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 10),
-                      width: 40,
-                      height: 5,
+                      margin: const EdgeInsets.only(top: 10, bottom: 20),
+                      width: 36,
+                      height: 4,
                       decoration: BoxDecoration(
-                        color: colorScheme.outlineVariant.withAlpha(160),
-                        borderRadius: BorderRadius.circular(
-                          AppConstants.radiusFull,
-                        ),
+                        color: colorScheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(100),
                       ),
                     ),
                   ),
-
-                  // 2. Sheet Header
                   _buildHeader(context, theme, colorScheme),
-                  const SizedBox(height: AppConstants.spaceSm),
-
-                  // 3. Segmented Tab Controls (Minum, Makan, Food Waste)
+                  const SizedBox(height: 20),
                   _buildTabSwitcher(context, theme, colorScheme),
-                  const SizedBox(height: AppConstants.spaceMd),
-
-                  // 4. Tab Body Content
+                  const SizedBox(height: 20),
                   Flexible(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(
-                        bottom: AppConstants.spaceLg,
-                      ),
+                      padding: EdgeInsets.zero,
+                      physics: const ClampingScrollPhysics(),
                       child: switch (_selectedTab) {
                         0 => _buildWaterPane(context, theme, colorScheme),
                         1 => _buildMealPane(context, theme, colorScheme),
@@ -171,87 +132,42 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
     ColorScheme colorScheme,
   ) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Icon(Icons.bolt_rounded, color: colorScheme.primary),
+        ),
+        const SizedBox(width: 12),
         Expanded(
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: colorScheme.secondaryContainer.withAlpha(45),
-                  shape: BoxShape.circle,
+              Text(
+                'Catat Cepat',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: colorScheme.onSurface,
                 ),
-                child: Icon(Icons.bolt, color: colorScheme.secondary, size: 22),
               ),
-              const SizedBox(width: AppConstants.spaceSm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            '⚡ Catat Cepat',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.onSurface,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: AppConstants.spaceXs),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.secondaryFixed.withAlpha(90),
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.radiusSm,
-                            ),
-                          ),
-                          child: Text(
-                            'FAST-LOG',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              color: colorScheme.onSecondaryFixed,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Pencatatan harian cepat ≤ 2 ketukan',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+              const SizedBox(height: 4),
+              Text(
+                'Catat aktivitas harian dalam 2 ketukan',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: AppConstants.spaceSm),
-        IconButton.filledTonal(
+        IconButton(
           onPressed: widget.onClose ?? () => Navigator.of(context).pop(),
           tooltip: 'Tutup',
-          style: IconButton.styleFrom(
-            backgroundColor: colorScheme.surfaceContainer,
-            foregroundColor: colorScheme.onSurfaceVariant,
-            minimumSize: const Size(36, 36),
-          ),
-          icon: const Icon(Icons.close, size: 18),
+          icon: const Icon(Icons.close_rounded),
         ),
       ],
     );
@@ -273,8 +189,8 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
           Expanded(
             child: _buildTabButton(
               index: 0,
-              iconEmoji: '💧',
-              label: 'Minum (+ml)',
+              icon: Icons.water_drop_outlined,
+              label: 'Minum',
               theme: theme,
               colorScheme: colorScheme,
             ),
@@ -283,7 +199,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
           Expanded(
             child: _buildTabButton(
               index: 1,
-              iconEmoji: '🍽️',
+              icon: Icons.restaurant_rounded,
               label: 'Makan',
               theme: theme,
               colorScheme: colorScheme,
@@ -293,7 +209,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
           Expanded(
             child: _buildTabButton(
               index: 2,
-              iconEmoji: '🗑️',
+              icon: Icons.delete_outline_rounded,
               label: 'Food Waste',
               theme: theme,
               colorScheme: colorScheme,
@@ -306,7 +222,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
 
   Widget _buildTabButton({
     required int index,
-    required String iconEmoji,
+    required IconData icon,
     required String label,
     required ThemeData theme,
     required ColorScheme colorScheme,
@@ -318,26 +234,21 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
       borderRadius: BorderRadius.circular(AppConstants.radiusFull),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
         decoration: BoxDecoration(
-          color: isSelected
-              ? colorScheme.surfaceContainerLowest
-              : Colors.transparent,
+          color: isSelected ? colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withAlpha(20),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ]
-              : null,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(iconEmoji, style: const TextStyle(fontSize: 13)),
+            Icon(
+              icon,
+              size: 16,
+              color: isSelected
+                  ? colorScheme.onPrimary
+                  : colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
@@ -345,7 +256,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                   color: isSelected
-                      ? colorScheme.primary
+                      ? colorScheme.onPrimary
                       : colorScheme.onSurfaceVariant,
                 ),
                 maxLines: 1,
@@ -370,141 +281,122 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
     final target = widget.dailyWaterTargetMl > 0
         ? widget.dailyWaterTargetMl
         : 2000;
-    final percent = ((widget.currentWaterMl / target) * 100).round();
-
+    final progress = (widget.currentWaterMl / target).clamp(0.0, 1.0);
+    final percent = (widget.currentWaterMl / target * 100).round();
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Target Card Banner
         Container(
-          padding: const EdgeInsets.all(AppConstants.spaceSm + 2),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+            borderRadius: BorderRadius.circular(24),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: colorScheme.tertiaryContainer.withAlpha(50),
-                        borderRadius: BorderRadius.circular(
-                          AppConstants.radiusMd,
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Hidrasi hari ini',
+                          style: theme.textTheme.bodySmall,
                         ),
-                      ),
-                      child: Icon(
-                        Icons.water_drop,
-                        color: colorScheme.tertiary,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.spaceSm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'TARGET HIDRASI HARI INI',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: colorScheme.onSurfaceVariant,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                          Row(
+                        const SizedBox(height: 6),
+                        Text.rich(
+                          TextSpan(
                             children: [
-                              Text(
-                                '${widget.currentWaterMl}',
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: colorScheme.tertiary,
+                              TextSpan(
+                                text: '${widget.currentWaterMl}',
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: colorScheme.primary,
                                 ),
                               ),
-                              Text(
-                                ' / $target ml',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
+                              TextSpan(
+                                text: ' / $target ml',
+                                style: theme.textTheme.bodyMedium,
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.water_drop_rounded,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  color: colorScheme.primary,
+                  backgroundColor: colorScheme.surfaceContainerHighest,
                 ),
               ),
-              const SizedBox(width: AppConstants.spaceXs),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: colorScheme.tertiaryFixed.withAlpha(90),
-                  borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-                ),
-                child: Text(
-                  '$percent% Tercapai',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.tertiary,
-                  ),
+              const SizedBox(height: 8),
+              Text(
+                '$percent% dari target harian',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppConstants.spaceMd),
-
+        const SizedBox(height: 20),
         Text(
-          'PILIHAN 1-KETUKAN CEPAT',
-          style: theme.textTheme.labelSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onSurfaceVariant,
-            letterSpacing: 0.5,
+          'Pilih jumlah minum',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: AppConstants.spaceSm),
-
-        // 1. +150 ml (Cangkir)
+        const SizedBox(height: 8),
         _buildWaterOptionCard(
           context,
           theme,
           colorScheme,
           amount: 150,
           label: '+150 ml',
-          subtitle: 'Cangkir / Kopi Pagi',
-          icon: Icons.coffee,
+          subtitle: 'Cangkir / Kopi pagi',
+          icon: Icons.coffee_rounded,
           isLastUsed: widget.lastWaterMl == 150,
         ),
-        const SizedBox(height: AppConstants.spaceSm),
-
-        // 2. +250 ml (Gelas) - Highlighted
         _buildWaterOptionCard(
           context,
           theme,
           colorScheme,
           amount: 250,
-          label: '+250 ml (Gelas)',
-          subtitle: 'Paling sering dicatat anak kos',
-          icon: Icons.local_drink,
+          label: '+250 ml',
+          subtitle: 'Gelas minum',
+          icon: Icons.local_drink_outlined,
           isLastUsed: widget.lastWaterMl == 250,
         ),
-        const SizedBox(height: AppConstants.spaceSm),
-
-        // 3. +500 ml (Botol)
         _buildWaterOptionCard(
           context,
           theme,
           colorScheme,
           amount: 500,
           label: '+500 ml',
-          subtitle: 'Botol minum / Tumbler kos',
-          icon: Icons.sports_bar,
+          subtitle: 'Botol / Tumbler',
+          icon: Icons.water_drop_outlined,
           isLastUsed: widget.lastWaterMl == 500,
         ),
       ],
@@ -521,112 +413,71 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
     required IconData icon,
     required bool isLastUsed,
   }) {
-    return Card(
-      elevation: 0,
-      color: isLastUsed
-          ? colorScheme.tertiaryContainer.withAlpha(25)
-          : colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        side: BorderSide(
-          color: isLastUsed
-              ? colorScheme.tertiary.withAlpha(120)
-              : colorScheme.outlineVariant.withAlpha(50),
-          width: isLastUsed ? 1.5 : 1.0,
-        ),
-      ),
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
+        borderRadius: BorderRadius.circular(16),
         onTap: () => widget.onLogWater(amount),
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(icon, color: colorScheme.primary, size: 24),
+              ),
+              const SizedBox(width: 12),
               Expanded(
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: isLastUsed
-                            ? colorScheme.tertiary
-                            : colorScheme.surfaceContainerLowest,
-                        borderRadius: BorderRadius.circular(
-                          AppConstants.radiusSm,
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          label,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      child: Icon(
-                        icon,
-                        color: isLastUsed
-                            ? colorScheme.onTertiary
-                            : colorScheme.tertiary,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.spaceSm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  label,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.onSurface,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (isLastUsed) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.secondary,
-                                    borderRadius: BorderRadius.circular(
-                                      AppConstants.radiusSm,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Terakhir',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.onSecondary,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                        if (isLastUsed)
                           Text(
-                            subtitle,
+                            'Terakhir',
                             style: theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                              color: colorScheme.primary,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: AppConstants.spaceSm),
-              Icon(
-                Icons.add_circle,
-                color: isLastUsed ? colorScheme.tertiary : colorScheme.primary,
-                size: 22,
+              const SizedBox(width: 8),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: colorScheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.add_rounded,
+                  color: colorScheme.onPrimary,
+                  size: 20,
+                ),
               ),
             ],
           ),
@@ -639,484 +490,366 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
   // TAB 2: MAKAN (MEAL LOGGING - FR-32)
   // ---------------------------------------------------------------------------
 
-  Widget _buildMealPane(
-    BuildContext context,
+  Widget _summaryCard(
     ThemeData theme,
-    ColorScheme colorScheme,
-  ) {
-    final completedCount = widget.todayPlannedMeals
-        .where((m) => m.isEaten)
-        .length;
-    final totalCount = widget.todayPlannedMeals.length;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                'JADWAL MAKAN HARI INI',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurfaceVariant,
-                  letterSpacing: 0.5,
+    ColorScheme colors, {
+    required String title,
+    required String value,
+    required String detail,
+    required IconData icon,
+    String suffix = '',
+    double? progress,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 6),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: value,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: colors.primary,
+                            ),
+                          ),
+                          TextSpan(
+                            text: suffix,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(width: AppConstants.spaceSm),
-            Text(
-              '$completedCount dari $totalCount Selesai',
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.primary,
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: colors.primary),
+              ),
+            ],
+          ),
+          if (progress != null) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 6,
+                color: colors.primary,
+                backgroundColor: colors.surfaceContainerHighest,
               ),
             ),
           ],
-        ),
-        const SizedBox(height: AppConstants.spaceSm),
-
-        if (widget.todayPlannedMeals.isEmpty)
-          _buildEmptyMealsCard(context, theme, colorScheme)
-        else
-          ...List.generate(widget.todayPlannedMeals.length, (index) {
-            final plannedMeal = widget.todayPlannedMeals[index];
-            final meal = widget.mealCatalog
-                .where((m) => m.id == plannedMeal.mealId)
-                .firstOrNull;
-            if (meal == null) return const SizedBox.shrink();
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: AppConstants.spaceSm),
-              child: _buildMealCard(
-                context,
-                theme,
-                colorScheme,
-                plannedMeal: plannedMeal,
-                meal: meal,
-                slotIndex: index,
-              ),
-            );
-          }),
-      ],
-    );
-  }
-
-  Widget _buildEmptyMealsCard(
-    BuildContext context,
-    ThemeData theme,
-    ColorScheme colorScheme,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(AppConstants.spaceLg),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.restaurant_menu_outlined,
-            size: 36,
-            color: colorScheme.primary,
-          ),
-          const SizedBox(height: AppConstants.spaceSm),
+          const SizedBox(height: 8),
           Text(
-            'Belum ada jadwal menu hari ini',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Rencanakan menu harian di tab Menu & Gizi',
+            detail,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
+              color: colors.onSurfaceVariant,
             ),
-            textAlign: TextAlign.center,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMealCard(
+  Widget _activityIcon(ColorScheme colors, IconData icon) => Container(
+    width: 52,
+    height: 52,
+    decoration: BoxDecoration(
+      color: colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Icon(icon, color: colors.primary, size: 24),
+  );
+
+  Widget _sectionTitle(ThemeData theme, String title) => Text(
+    title,
+    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+  );
+
+  Widget _buildMealPane(
     BuildContext context,
     ThemeData theme,
-    ColorScheme colorScheme, {
-    required PlannedMeal plannedMeal,
-    required Meal meal,
-    required int slotIndex,
-  }) {
-    final isEaten = plannedMeal.isEaten;
-    final slotLabel = switch (slotIndex) {
-      0 => 'Sarapan (Pagi)',
-      1 => 'Makan Siang (Aktif)',
-      _ => 'Makan Malam (Rencana)',
-    };
-
-    return Card(
-      elevation: 0,
-      color: isEaten
-          ? colorScheme.surfaceContainerLow.withAlpha(160)
-          : colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        side: BorderSide(
-          color: isEaten
-              ? Colors.transparent
-              : colorScheme.outlineVariant.withAlpha(50),
+    ColorScheme colors,
+  ) {
+    final entries = <({PlannedMeal plan, Meal? meal, int index})>[
+      for (var i = 0; i < widget.todayPlannedMeals.length; i++)
+        (
+          plan: widget.todayPlannedMeals[i],
+          meal: widget.mealCatalog
+              .where((m) => m.id == widget.todayPlannedMeals[i].mealId)
+              .firstOrNull,
+          index: i,
         ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: isEaten
-                          ? colorScheme.primary.withAlpha(35)
-                          : colorScheme.secondaryContainer.withAlpha(35),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      isEaten ? Icons.check_circle : Icons.restaurant,
-                      color: isEaten
-                          ? colorScheme.primary
-                          : colorScheme.secondary,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: AppConstants.spaceSm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          slotLabel,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: isEaten
-                                ? colorScheme.onSurfaceVariant
-                                : colorScheme.secondary,
-                          ),
-                        ),
-                        Text(
-                          meal.name,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: isEaten
-                                ? colorScheme.onSurfaceVariant
-                                : colorScheme.onSurface,
-                            decoration: isEaten
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          '${formatRupiah(meal.price)} • ${meal.calories} kkal',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+    ];
+    final total = entries.length;
+    final completed = entries.where((e) => e.plan.isEaten).length;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _summaryCard(
+          theme,
+          colors,
+          title: 'Makan hari ini',
+          value: '$completed',
+          suffix: ' / $total menu',
+          icon: Icons.restaurant_rounded,
+          progress: total == 0 ? 0.0 : completed / total,
+          detail: total == 0
+              ? 'Belum ada jadwal makan'
+              : '${(completed / total * 100).round()}% menu selesai',
+        ),
+        const SizedBox(height: 20),
+        _sectionTitle(theme, 'Jadwal makan hari ini'),
+        const SizedBox(height: 8),
+        if (entries.isEmpty)
+          Text(
+            'Rencanakan menu harian di tab Menu & Gizi',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
             ),
-            const SizedBox(width: AppConstants.spaceSm),
-            if (isEaten)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-                ),
-                child: Text(
-                  'Selesai',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurfaceVariant,
+          ),
+        for (final entry in entries)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: AssetImageWithFallback(
+                    assetPath: entry.meal!.imageAsset,
+                    width: 72,
+                    height: 72,
+                    borderRadius: BorderRadius.circular(12),
+                    fallbackIcon: Icons.restaurant,
                   ),
                 ),
-              )
-            else
-              FilledButton.tonalIcon(
-                onPressed: () => widget.onMarkMealEaten(plannedMeal),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        switch (entry.index) {
+                          0 => 'Sarapan',
+                          1 => 'Makan Siang',
+                          2 => 'Makan Malam',
+                          _ => 'Menu ${entry.index + 1}',
+                        },
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        entry.meal?.name ?? 'Menu tidak tersedia',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (entry.meal != null)
+                        Text(
+                          '${formatRupiah(entry.meal!.price)} • ${entry.meal!.calories} kkal',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      if (entry.plan.isEaten)
+                        Text(
+                          'Tercatat',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colors.primary,
+                          ),
+                        ),
+                    ],
                   ),
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                  visualDensity: VisualDensity.compact,
                 ),
-                icon: const Icon(Icons.done, size: 16),
-                label: const Text(
-                  'Selesai',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                ),
-              ),
-          ],
-        ),
-      ),
+                const SizedBox(width: 15),
+                if (!entry.plan.isEaten)
+                  IconButton.filled(
+                    tooltip: 'Tandai selesai',
+                    onPressed: () => widget.onMarkMealEaten(entry.plan),
+                    style: IconButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      minimumSize: const Size(44, 44),
+                    ),
+                    icon: const Icon(Icons.done_rounded, size: 20),
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
-
-  // ---------------------------------------------------------------------------
-  // TAB 3: FOOD WASTE (FR-33 & FR-34)
-  // ---------------------------------------------------------------------------
 
   Widget _buildWastePane(
     BuildContext context,
     ThemeData theme,
-    ColorScheme colorScheme,
+    ColorScheme colors,
   ) {
-    // 4 staple items for quick logging (matching HTML + Pantry)
-    final stapleItems = [
-      (name: 'Sayur Bayam', basePrice: 4000),
-      (name: 'Susu Kedelai', basePrice: 3500),
-      (name: 'Roti Tawar', basePrice: 6000),
-      (name: 'Tahu Putih', basePrice: 2500),
-    ];
-
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Hero Action: Nihil Food Waste Hari Ini (SDG 12.3)
-        Card(
-          elevation: 0,
-          color: colorScheme.primaryContainer.withAlpha(35),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-            side: BorderSide(
-              color: colorScheme.primary.withAlpha(90),
-              width: 1.5,
-            ),
-          ),
-          child: InkWell(
-            onTap: widget.onNoWaste,
-            borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary.withAlpha(40),
-                      shape: BoxShape.circle,
+        _summaryCard(
+          theme,
+          colors,
+          title: 'Food waste hari ini',
+          value: '${widget.pantryEntries.length}',
+          suffix: ' bahan siap dicatat',
+          detail: 'Catat sisa makanan atau hari tanpa sisa',
+          icon: Icons.eco_outlined,
+        ),
+        const SizedBox(height: 20),
+        _sectionTitle(theme, 'Catat aktivitas'),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              _activityIcon(colors, Icons.eco_outlined),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tanpa sisa makanan',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    child: const Center(
-                      child: Text('🌟', style: TextStyle(fontSize: 18)),
+                    Text(
+                      'Catat hari ini tanpa makanan terbuang',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: AppConstants.spaceSm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Tidak ada makanan terbuang hari ini',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          'Piring bersih • SDG 12.3 (+1 Streak Hari Ini)',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppConstants.spaceSm),
-                  Icon(Icons.verified, color: colorScheme.primary, size: 22),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppConstants.spaceMd),
-
-        Text(
-          'ATAU CATAT SISA BAHAN KULKAS (1-KETUKAN):',
-          style: theme.textTheme.labelSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onSurfaceVariant,
-            letterSpacing: 0.5,
-          ),
-        ),
-        const SizedBox(height: AppConstants.spaceSm),
-
-        // 2. Up to 4 Waste Items with Direct Portion Buttons (2-taps total)
-        ...stapleItems.map(
-          (item) => Padding(
-            padding: const EdgeInsets.only(bottom: AppConstants.spaceSm),
-            child: _buildWasteItemRow(
-              context,
-              theme,
-              colorScheme,
-              itemName: item.name,
-              basePrice: item.basePrice,
-            ),
-          ),
-        ),
-        const SizedBox(height: AppConstants.spaceXs),
-
-        // 3. Link ke Form Lengkap Food Waste di Tab Air & Waste (Edbert)
-        Center(
-          child: TextButton.icon(
-            onPressed: widget.onOpenWasteForm,
-            icon: const Icon(Icons.open_in_new, size: 16),
-            label: const Text(
-              'Lainnya: Buka form lengkap catat sampah makanan',
-            ),
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildWasteItemRow(
-    BuildContext context,
-    ThemeData theme,
-    ColorScheme colorScheme, {
-    required String itemName,
-    required int basePrice,
-  }) {
-    final sedikitLoss = (basePrice * 0.25).round();
-    final setengahLoss = (basePrice * 0.50).round();
-    final semuaLoss = basePrice;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: colorScheme.outlineVariant.withAlpha(40)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  itemName,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  ],
                 ),
-                Text(
-                  formatRupiah(basePrice),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                tooltip: 'Catat tanpa sisa',
+                onPressed: widget.onNoWaste,
+                style: IconButton.styleFrom(
+                  backgroundColor: colors.primary,
+                  foregroundColor: colors.onPrimary,
+                  minimumSize: const Size(44, 44),
+                ),
+                icon: const Icon(Icons.done_rounded, size: 20),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _sectionTitle(theme, 'Catat sisa bahan pantry'),
+        const SizedBox(height: 8),
+        if (widget.pantryEntries.isEmpty)
+          Text(
+            widget.pantryItems.isEmpty
+                ? 'Belum ada bahan di pantry.'
+                : 'Data bahan belum tersedia untuk catat cepat',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        for (final item in widget.pantryEntries)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    _activityIcon(colors, Icons.inventory_2_outlined),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            item.basePrice > 0
+                                ? formatRupiah(item.basePrice)
+                                : 'Harga belum tersedia',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final portion in [
+                      (label: 'Sedikit', fraction: .25),
+                      (label: 'Setengah', fraction: .5),
+                      (label: 'Semua', fraction: 1.0),
+                    ])
+                      FilledButton.tonal(
+                        onPressed: () => widget.onLogWaste(
+                          item.name,
+                          portion.label,
+                          (item.basePrice * portion.fraction).round(),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: colors.surfaceContainerHighest,
+                          foregroundColor: colors.onSurface,
+                          minimumSize: const Size(44, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        child: Text(portion.label),
+                      ),
+                  ],
                 ),
               ],
             ),
           ),
-          const SizedBox(width: AppConstants.spaceSm),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildPortionButton(
-                theme,
-                colorScheme,
-                label: 'Sedikit',
-                onPressed: () =>
-                    widget.onLogWaste(itemName, 'Sedikit', sedikitLoss),
-              ),
-              const SizedBox(width: 4),
-              _buildPortionButton(
-                theme,
-                colorScheme,
-                label: 'Setengah',
-                isProminent: true,
-                onPressed: () =>
-                    widget.onLogWaste(itemName, 'Setengah', setengahLoss),
-              ),
-              const SizedBox(width: 4),
-              _buildPortionButton(
-                theme,
-                colorScheme,
-                label: 'Semua',
-                onPressed: () =>
-                    widget.onLogWaste(itemName, 'Semua', semuaLoss),
-              ),
-            ],
+        if (widget.onOpenWasteForm != null)
+          Align(
+            child: TextButton.icon(
+              onPressed: widget.onOpenWasteForm,
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              label: const Text('Catat lainnya'),
+            ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPortionButton(
-    ThemeData theme,
-    ColorScheme colorScheme, {
-    required String label,
-    required VoidCallback onPressed,
-    bool isProminent = false,
-  }) {
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(
-          color: isProminent
-              ? colorScheme.secondary.withAlpha(30)
-              : colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-          border: Border.all(
-            color: isProminent
-                ? colorScheme.secondary.withAlpha(120)
-                : Colors.transparent,
-          ),
-        ),
-        child: Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            fontWeight: isProminent ? FontWeight.bold : FontWeight.w600,
-            fontSize: 10.5,
-            color: isProminent
-                ? colorScheme.secondary
-                : colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ),
+      ],
     );
   }
 }
 
-/// Menampilkan [QuickLogSheet] melalui Material 3 `showModalBottomSheet`.
 Future<void> showQuickLogSheet(
   BuildContext context, {
   required int dailyWaterTargetMl,
@@ -1131,6 +864,7 @@ Future<void> showQuickLogSheet(
   int initialTab = 0,
   int lastWaterMl = 250,
   List<PantryItem> pantryItems = const [],
+  List<({String name, int basePrice})> pantryEntries = const [],
   VoidCallback? onOpenWasteForm,
 }) {
   return showModalBottomSheet<void>(
@@ -1138,6 +872,7 @@ Future<void> showQuickLogSheet(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
+    showDragHandle: false,
     builder: (modalContext) => QuickLogSheet(
       dailyWaterTargetMl: dailyWaterTargetMl,
       currentWaterMl: currentWaterMl,
@@ -1146,6 +881,7 @@ Future<void> showQuickLogSheet(
       todayPlannedMeals: todayPlannedMeals,
       mealCatalog: mealCatalog,
       pantryItems: pantryItems,
+      pantryEntries: pantryEntries,
       onLogWater: (amount) {
         Navigator.of(modalContext).pop();
         onLogWater(amount);
@@ -1162,10 +898,12 @@ Future<void> showQuickLogSheet(
         Navigator.of(modalContext).pop();
         onNoWaste();
       },
-      onOpenWasteForm: () {
-        Navigator.of(modalContext).pop();
-        onOpenWasteForm?.call();
-      },
+      onOpenWasteForm: onOpenWasteForm == null
+          ? null
+          : () {
+              Navigator.of(modalContext).pop();
+              onOpenWasteForm.call();
+            },
       onClose: () => Navigator.of(modalContext).pop(),
     ),
   );

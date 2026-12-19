@@ -7,7 +7,6 @@ import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/app_colors.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/responsive_layout.dart';
-import 'package:budget_bites/core/widgets/sdg_badge.dart';
 import 'package:budget_bites/core/widgets/section_title.dart';
 import 'package:budget_bites/core/widgets/status_badge.dart';
 import 'package:flutter/material.dart';
@@ -148,7 +147,7 @@ class InsightScreen extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              'Estimasi pengeluaran Senin – Minggu',
+                              'Estimasi pengeluaran untuk satu minggu',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: textTheme.labelSmall?.copyWith(
@@ -326,10 +325,7 @@ class InsightScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SectionTitle(
-              title: 'Grafik Pengeluaran 7 Hari',
-              trailing: SdgBadge.both(compact: true),
-            ),
+            const SectionTitle(title: 'Grafik Pengeluaran 7 Hari'),
             Text(
               dailyTarget > 0
                   ? 'Target rata-rata harian: ${formatRupiah(dailyTarget)}'
@@ -578,21 +574,21 @@ class InsightScreen extends StatelessWidget {
         title: 'Belanja Sayur di Pasar Pagi',
         subtitle:
             'Harga sayuran segar dan tempe di pasar tradisional rata-rata '
-            'lebih hemat dibanding ritel modern.',
+            'lebih hemat dibanding ritel modern',
         icon: Icons.storefront_outlined,
       ),
       (
         title: 'Cek Stok Pantry Sebelum Belanja',
         subtitle:
             'Prioritaskan bahan yang mendekati tanggal kedaluwarsa agar '
-            'tidak terbuang sia-sia (SDG 12.3).',
+            'tidak terbuang sia-sia',
         icon: Icons.kitchen_outlined,
       ),
       (
         title: 'Kombinasi Protein Nabati & Telur',
         subtitle:
             'Tahu, tempe, dan telur memberi asupan protein harian dengan '
-            'biaya per porsi yang ramah saku kos.',
+            'biaya per porsi yang ramah saku kos',
         icon: Icons.tips_and_updates_outlined,
       ),
     ];

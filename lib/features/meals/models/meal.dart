@@ -12,7 +12,9 @@ enum MealSource {
 
 enum MealDiet {
   vegetarian('Vegetarian'),
-  vegan('Vegan');
+  vegan('Vegan'),
+  omnivore('Non-vegetarian'),
+  unverified('Belum terverifikasi');
 
   MealDiet(this.label);
   final String label;
@@ -32,6 +34,7 @@ class Meal {
     required this.allergens,
     required this.steps,
     this.diet,
+    this.recipeReference,
   }) : source = MealSource.cook;
 
   const Meal.buy({
@@ -44,9 +47,10 @@ class Meal {
     required this.nutrition,
     required this.allergens,
     this.diet,
+    this.ingredients = const [],
+    this.recipeReference,
   }) : source = MealSource.buy,
        cookTimeMinutes = 0,
-       ingredients = const [],
        steps = const [];
 
   final String id;
@@ -61,8 +65,9 @@ class Meal {
   final List<String> allergens;
   final List<String> steps;
   final MealSource source;
-  // Null means untagged; it must not be inferred from the dish name.
+  // A missing or unverified tag never qualifies for a restricted diet.
   final MealDiet? diet;
+  final String? recipeReference;
 
   Meal copyWith({
     String? id,
@@ -77,6 +82,7 @@ class Meal {
     List<String>? allergens,
     List<String>? steps,
     MealDiet? diet,
+    String? recipeReference,
   }) {
     if (source == MealSource.buy) {
       return Meal.buy(
@@ -88,7 +94,9 @@ class Meal {
         calories: calories ?? this.calories,
         nutrition: nutrition ?? this.nutrition,
         allergens: allergens ?? this.allergens,
+        ingredients: ingredients ?? this.ingredients,
         diet: diet ?? this.diet,
+        recipeReference: recipeReference ?? this.recipeReference,
       );
     }
 
@@ -105,6 +113,7 @@ class Meal {
       allergens: allergens ?? this.allergens,
       steps: steps ?? this.steps,
       diet: diet ?? this.diet,
+      recipeReference: recipeReference ?? this.recipeReference,
     );
   }
 }

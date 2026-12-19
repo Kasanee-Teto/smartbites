@@ -1,5 +1,6 @@
 // Owner: Edbert | FR: FR-26, FR-27, FR-28
 
+import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/meal_preferences.dart';
 
 class UserProfile {
@@ -19,6 +20,17 @@ class UserProfile {
   final bool darkMode;
   final String avatarAsset;
   final MealPreferences mealPreferences;
+
+  MealPreferences get planningPreferences => MealPreferences(
+    diet:
+        mealPreferences.diet ??
+        (preferences.contains('Vegetarian') ? MealDiet.vegetarian : null),
+    maxPrice: mealPreferences.maxPrice,
+    maxCookMinutes: mealPreferences.maxCookMinutes,
+    preferLowPrice: preferences.contains('Hemat'),
+    preferHighProtein: preferences.contains('Tinggi Protein'),
+    preferLowCalories: preferences.contains('Rendah Kalori'),
+  );
 
   UserProfile copyWith({
     int? weeklyBudget,

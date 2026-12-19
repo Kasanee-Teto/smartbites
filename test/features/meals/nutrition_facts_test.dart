@@ -1,3 +1,4 @@
+import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/nutrition_facts.dart';
 import 'package:budget_bites/navigation/data/mock_data.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +25,42 @@ NutritionFacts _facts({
 }
 
 void main() {
+  test('catalog meals contain complete sample information', () {
+    expect(mockMeals.length, 82);
+    expect(mockMeals.map((meal) => meal.category).toSet(), {
+      'Sarapan',
+      'Makan Siang',
+      'Makan Malam',
+    });
+    expect(mockMeals.map((meal) => meal.id).toSet().length, mockMeals.length);
+    for (final meal in mockMeals) {
+      final facts = meal.nutrition;
+      expect(meal.diet, isNotNull, reason: meal.name);
+      expect(meal.ingredients, isNotEmpty, reason: meal.name);
+      expect(meal.recipeReference, startsWith('https://'), reason: meal.name);
+      expect(facts.isEstimate, isTrue);
+      expect(
+        [
+          facts.transFatGrams,
+          facts.cholesterolMilligrams,
+          facts.addedSugarsGrams,
+          facts.vitaminDMicrograms,
+          facts.calciumMilligrams,
+          facts.ironMilligrams,
+          facts.potassiumMilligrams,
+        ],
+        everyElement(isNotNull),
+        reason: meal.name,
+      );
+      if (meal.source == MealSource.cook) {
+        expect(meal.steps, isNotEmpty, reason: meal.name);
+        expect(meal.cookTimeMinutes, greaterThan(0));
+      } else {
+        expect(meal.steps, isEmpty);
+      }
+    }
+  });
+
   test('unknown nutrient values remain distinct from a stated zero', () {
     final unknown = _facts();
     final zero = _facts(transFatGrams: 0, vitaminDMicrograms: 0);
@@ -34,6 +71,16 @@ void main() {
     expect(zero.vitaminDMicrograms, 0);
     expect(unknown.isEstimate, isTrue);
   });
+
+  test(
+    'copying nutrition facts preserves independent sugar and fat amounts',
+    () {
+      final facts = _facts();
+      expect(facts.copyWith(totalFatGrams: 8).totalSugarsGrams, 5);
+      expect(facts.copyWith(totalSugarsGrams: 4).totalSugarsGrams, 4);
+      expect(facts.copyWith(totalSugarsGrams: 4).totalFatGrams, 10);
+    },
+  );
 
   test('sample servings have positive finite weights', () {
     for (final meal in mockMeals) {
