@@ -1,26 +1,24 @@
 import 'package:budget_bites/core/constants/app_routes.dart';
 import 'package:budget_bites/core/theme/app_theme.dart';
 import 'package:budget_bites/features/achievements/screens/achievements_screen.dart';
+import 'package:budget_bites/features/food_waste/screens/food_waste_screen.dart';
 import 'package:budget_bites/features/grocery/screens/grocery_screen.dart';
 import 'package:budget_bites/features/home/screens/home_screen.dart';
-import 'package:budget_bites/features/home/widgets/featured_carousel.dart';
 import 'package:budget_bites/features/hydration/screens/water_tracker_screen.dart';
-import 'package:budget_bites/features/hydration/widgets/water_overview_card.dart';
 import 'package:budget_bites/features/insights/screens/insight_screen.dart';
+import 'package:budget_bites/features/insights/widgets/streak_card.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
-import 'package:budget_bites/features/meals/screens/meal_collection_screen.dart';
 import 'package:budget_bites/features/meals/screens/meal_detail_screen.dart';
 import 'package:budget_bites/features/meals/screens/meal_plan_screen.dart';
-import 'package:budget_bites/features/meals/widgets/budget_overview_card.dart';
-import 'package:budget_bites/features/meals/widgets/next_meal_card.dart';
+import 'package:budget_bites/features/meals/widgets/budget_card.dart';
 import 'package:budget_bites/features/meals/widgets/nutrition_summary.dart';
 import 'package:budget_bites/features/pantry/screens/pantry_screen.dart';
-import 'package:budget_bites/features/profile/widgets/nutrition_goals_sheet.dart';
 import 'package:budget_bites/navigation/data/mock_data.dart';
 import 'package:budget_bites/navigation/main_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Routes extends NavigatorObserver {
   final names = <String?>[];
@@ -44,9 +42,11 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  testWidgets('featured carousel opens nutrition targets and achievements', (
-    tester,
-  ) async {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('Home StreakCard opens AchievementsScreen', (tester) async {
     tester.view.physicalSize = const Size(390, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -55,17 +55,7 @@ void main() {
       MaterialApp(theme: AppTheme.lightTheme, home: const MainNavigation()),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(FeaturedCarousel), findsOneWidget);
-    final scroll = find.byKey(const PageStorageKey('home-featured-scroll'));
-    await tester.drag(scroll, const Offset(-280, 0));
-    await tester.pumpAndSettle();
-    await _tap(tester, find.text('Atur target'));
-    expect(find.byType(NutritionGoalsSheet), findsOneWidget);
-    Navigator.of(tester.element(find.byType(NutritionGoalsSheet))).pop();
-    await tester.pumpAndSettle();
-    await tester.drag(scroll, const Offset(-280, 0));
-    await tester.pumpAndSettle();
-    await _tap(tester, find.text('Lihat pencapaian'));
+    await _tap(tester, find.byType(StreakCard));
     expect(find.byType(AchievementsScreen), findsOneWidget);
   });
 
@@ -200,35 +190,8 @@ void main() {
     },
   );
 
-  testWidgets('next meal remains consistent across the navigation breakpoint', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      MaterialApp(theme: AppTheme.lightTheme, home: const MainNavigation()),
-    );
-    await tester.pumpAndSettle();
-    final before = tester
-        .widgetList<NextMealCard>(find.byType(NextMealCard))
-        .map((card) => card.entry.id)
-        .toList();
-    tester.view.physicalSize = const Size(768, 1000);
-    await tester.pumpAndSettle();
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(
-      tester
-          .widgetList<NextMealCard>(find.byType(NextMealCard))
-          .map((card) => card.entry.id),
-      before,
-    );
-    expect(find.byType(ChoiceChip), findsNothing);
-  });
-
   testWidgets(
-    'Home routes to collection, detail, insights, water and shared pantry',
+    'Home routes to detail, insights, dedicated water & food waste, and shared pantry',
     (tester) async {
       final routes = _Routes();
       tester.view.physicalSize = const Size(390, 1000);
@@ -243,44 +206,37 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await _tap(tester, find.text('Lihat koleksi'));
-      expect(find.byType(MealCollectionScreen), findsOneWidget);
-      expect(routes.names.last, AppRoutes.mealCollection);
-      await _tap(tester, find.byTooltip('Kembali ke Beranda'));
-      expect(find.byType(HomeScreen), findsOneWidget);
-      await _tap(tester, find.text('Lihat koleksi'));
-      final collection = tester.widget<MealCollectionScreen>(
-        find.byType(MealCollectionScreen),
-      );
-      final selected = collection.meals.firstWhere(
-        (meal) => meal.id == collection.entries.first.mealId,
-      );
-      await _tap(tester, find.text(selected.name));
+
+      // Open Meal Detail directly from Home's Menu Hari Ini
+      final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
+      final firstMeal = home.todayMeals.first;
+      await _tap(tester, find.text(firstMeal.name));
       expect(find.byType(MealDetailScreen), findsOneWidget);
       expect(routes.names.last, AppRoutes.mealDetail);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byType(MealCollectionScreen), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.byTooltip('Kembali ke Beranda'),
-        -250,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await _tap(tester, find.byTooltip('Kembali ke Beranda'));
-      await _tap(tester, find.byType(BudgetOverviewCard));
+
+      // Open InsightScreen from BudgetCard
+      await _tap(tester, find.byType(BudgetCard));
       expect(find.byType(InsightScreen), findsOneWidget);
       expect(routes.names.last, AppRoutes.insight);
       await _tap(tester, find.byIcon(Icons.arrow_back));
-      await tester.pumpAndSettle();
-      await _tap(tester, find.byType(WaterOverviewCard));
+
+      // Open dedicated WaterTrackerScreen route from Home summary card
+      await _tap(tester, find.text('Air Minum'));
       expect(find.byType(WaterTrackerScreen), findsOneWidget);
-      await _tap(
-        tester,
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text('Beranda'),
-        ),
-      );
+      expect(routes.names.last, AppRoutes.waterTracker);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Open dedicated FoodWasteScreen route from Home summary card
+      await _tap(tester, find.text('Sisa Makanan'));
+      expect(find.byType(FoodWasteScreen), findsOneWidget);
+      expect(routes.names.last, AppRoutes.foodWaste);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Open shared PantryScreen
       await _tap(tester, find.text('Buka pantry'));
       expect(find.byType(PantryScreen), findsOneWidget);
       expect(routes.names.last, AppRoutes.pantry);
@@ -305,14 +261,6 @@ void main() {
             .first
             .quantity,
         0,
-      );
-      await _tap(tester, find.text('Lihat koleksi'));
-      await _tap(tester, find.text('Pindah ke halaman menu'));
-      expect(find.byType(MealCollectionScreen), findsNothing);
-      expect(find.byType(MealPlanScreen), findsOneWidget);
-      expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        1,
       );
     },
   );
