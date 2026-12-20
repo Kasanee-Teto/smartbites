@@ -1,4 +1,4 @@
-import 'package:budget_bites/core/widgets/app_bar.dart';
+import 'package:budget_bites/features/home/screens/home_screen.dart';
 import 'package:budget_bites/features/hydration/logic/hydration.dart';
 import 'package:budget_bites/features/hydration/models/hydration_reminder.dart';
 import 'package:budget_bites/features/hydration/models/water_record.dart';
@@ -96,7 +96,7 @@ void main() {
     expect(find.text('Target tercapai'), findsOneWidget);
   });
 
-  testWidgets('logs, edits and restores drinks through the Air tab', (
+  testWidgets('logs, edits and restores drinks through Air Minum on Home', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 850);
@@ -111,15 +111,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tester.pumpWidget(
-      const MaterialApp(home: MainNavigation(initialIndex: 3)),
-    );
+    await tester.pumpWidget(const MaterialApp(home: MainNavigation()));
     await tester.pumpAndSettle();
-    final appBar = find.byType(SmartBitesAppBar);
-    final activityStreak = tester.widget<SmartBitesAppBar>(appBar).streakDays;
+    final home = find.byType(HomeScreen, skipOffstage: false);
+    final activityStreak = tester.widget<HomeScreen>(home).streakDays;
+    await tap(find.text('Air Minum'));
     await tap(find.widgetWithText(OutlinedButton, 'Kopi'));
     expect(find.text('120'), findsOneWidget);
-    expect(tester.widget<SmartBitesAppBar>(appBar).streakDays, activityStreak);
+    expect(tester.widget<HomeScreen>(home).streakDays, activityStreak);
     await tap(find.widgetWithText(OutlinedButton, 'Wine'));
     expect(find.text('45'), findsOneWidget);
     expect(

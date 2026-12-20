@@ -1,22 +1,8 @@
 import 'package:budget_bites/core/theme/editorial_theme.dart';
-import 'package:budget_bites/core/utils/formatters.dart';
+import 'package:budget_bites/features/pantry/logic/pantry_expiry.dart';
 import 'package:budget_bites/features/pantry/models/pantry_item.dart';
+import 'package:budget_bites/features/pantry/widgets/pantry_item_tile.dart';
 import 'package:flutter/material.dart';
-
-/// Earliest recorded dates among stocked items due within three calendar days.
-/// Past dates stay visible; a pantry record does not establish food safety.
-List<PantryItem> priorityPantryItems(List<PantryItem> items, DateTime today) {
-  final end = DateTime(today.year, today.month, today.day + 4);
-  return (items
-          .where((item) => item.quantity > 0 && item.expiryDate.isBefore(end))
-          .toList()
-        ..sort((a, b) {
-          final date = a.expiryDate.compareTo(b.expiryDate);
-          return date == 0 ? a.name.compareTo(b.name) : date;
-        }))
-      .take(2)
-      .toList();
-}
 
 class PantryPriorityCard extends StatelessWidget {
   const PantryPriorityCard({
@@ -32,156 +18,75 @@ class PantryPriorityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = EditorialTheme.of(context);
-    final priority = priorityPantryItems(items, today);
-    final day = DateTime(today.year, today.month, today.day);
-    final expired = priority
-        .where((item) => item.expiryDate.isBefore(day))
-        .length;
-    final subtitle = priority.isEmpty
-        ? 'Belum ada bahan yang perlu diprioritaskan'
-        : expired == priority.length
-        ? '${priority.length} bahan melewati tanggal kadaluwarsa'
-        : expired == 0
-        ? '${priority.length} bahan mendekati tanggal kadaluwarsa'
-        : '${priority.length} bahan perlu diperiksa lagi tanggalnya';
-    return Material(
-      color: colors.soft,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: colors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpenPantry,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundColor: colors.sage,
-                    child: Icon(
-                      Icons.kitchen_outlined,
-                      color: colors.green,
-                      size: 22,
+    final due = priorityPantryItems(items, today);
+    final soon = due
+        .where((item) => expiryDays(item.expiryDate, today) >= 0)
+        .toList();
+    final expired = due
+        .where((item) => expiryDays(item.expiryDate, today) < 0)
+        .toList();
+    final priority = [...soon, ...expired];
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                soon.isEmpty && expired.isNotEmpty
+                    ? 'List makanan kadaluwarsa'
+                    : 'Mendekati kadaluwarsa',
+                style: colors.theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: colors.ink,
+                ),
+              ),
+            ),
+            if (onOpenPantry != null)
+              TextButton(
+                onPressed: onOpenPantry,
+                child: Text(
+                  'Buka pantry',
+                  style: colors.theme.textTheme.labelMedium?.copyWith(
+                    color: colors.green,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (priority.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: colors.soft,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Text('Belum ada bahan yang mendekati kadaluwarsa'),
+          )
+        else
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final item in priority) ...[
+                  SizedBox(
+                    width: 144.0 * scale.clamp(1.0, 1.6),
+                    child: PantryItemTile(
+                      item: item,
+                      today: today,
+                      compact: true,
+                      onTap: onOpenPantry,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Prioritas pantry',
-                          style: TextStyle(
-                            color: colors.green,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          style: TextStyle(color: colors.muted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
-              ),
-              if (priority.isNotEmpty) ...[
-                const SizedBox(height: 20),
-                Container(
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: colors.border),
-                  ),
-                  child: Table(
-                    columnWidths: const {
-                      0: FlexColumnWidth(),
-                      1: FlexColumnWidth(1.25),
-                    },
-                    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                    border: TableBorder(
-                      horizontalInside: BorderSide(color: colors.border),
-                    ),
-                    children: [
-                      TableRow(
-                        decoration: BoxDecoration(color: colors.sage),
-                        children: [
-                          _cell('Bahan', colors.green, header: true),
-                          _cell(
-                            'Tanggal kadaluwarsa',
-                            colors.green,
-                            right: true,
-                            header: true,
-                          ),
-                        ],
-                      ),
-                      for (final item in priority)
-                        TableRow(
-                          decoration: BoxDecoration(color: colors.soft),
-                          children: [
-                            _cell(item.name, colors.green),
-                            _cell(
-                              shortIndonesianDate(item.expiryDate),
-                              colors.green,
-                              right: true,
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
               ],
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: onOpenPantry,
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.green,
-                    minimumSize: const Size(48, 48),
-                    padding: EdgeInsets.zero,
-                  ),
-                  iconAlignment: IconAlignment.end,
-                  icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: const Text(
-                    'Buka pantry',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+      ],
     );
   }
-
-  Widget _cell(
-    String text,
-    Color color, {
-    bool right = false,
-    bool header = false,
-  }) => Padding(
-    padding: const EdgeInsets.all(12),
-    child: Semantics(
-      header: header,
-      child: Text(
-        text,
-        textAlign: right ? TextAlign.right : TextAlign.left,
-        style: TextStyle(
-          color: color,
-          fontSize: 12,
-          fontWeight: header ? FontWeight.w700 : FontWeight.w400,
-        ),
-      ),
-    ),
-  );
 }

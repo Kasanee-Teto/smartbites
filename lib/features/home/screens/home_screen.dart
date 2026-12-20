@@ -573,7 +573,7 @@ class HomeScreen extends StatelessWidget {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionTitle(title: 'Pakai Dulu'),
+          const SectionTitle(title: 'Prioritas pantry'),
           if (restockSuggestions.isNotEmpty) ...[
             const SizedBox(height: 4),
             _RestockSuggestionBanner(

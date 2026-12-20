@@ -9,6 +9,7 @@ import 'package:budget_bites/core/widgets/status_badge.dart';
 import 'package:budget_bites/features/food_waste/models/waste_record.dart';
 import 'package:budget_bites/features/food_waste/widgets/waste_item_tile.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
+import 'package:budget_bites/features/pantry/logic/pantry_stock_values.dart';
 import 'package:budget_bites/features/pantry/models/pantry_item.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -81,8 +82,8 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
   List<_Suggestion> _suggestions() {
     final seen = <String>{};
     final result = <_Suggestion>[];
-    for (final item in widget.pantryItems) {
-      if (seen.add(item.name)) result.add(_Suggestion(item.name, null));
+    for (final item in pantryStockValues(widget.pantryItems)) {
+      if (seen.add(item.name)) result.add(_Suggestion(item.name, item.price));
     }
     for (final meal in widget.recentMeals) {
       if (seen.add(meal.name)) result.add(_Suggestion(meal.name, meal.price));

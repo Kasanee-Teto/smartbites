@@ -17,7 +17,6 @@ import 'package:budget_bites/features/profile/models/user_profile.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Snapshot seluruh state bersama yang disimpan di perangkat lokal.
 class AppStateSnapshot {
   const AppStateSnapshot({
     required this.profile,
@@ -31,6 +30,7 @@ class AppStateSnapshot {
     required this.lastWaterMl,
     required this.nutritionFocus,
     required this.nutritionGoals,
+    this.grocerySpending = const {},
   });
 
   final UserProfile profile;
@@ -44,6 +44,7 @@ class AppStateSnapshot {
   final int lastWaterMl;
   final NutritionFocus nutritionFocus;
   final Map<Nutrient, double> nutritionGoals;
+  final Map<String, int> grocerySpending;
 }
 
 typedef StorageLoadResult = ({
@@ -127,6 +128,7 @@ class LocalStorageService {
     'profile': _encodeProfile(s.profile),
     'plan': [for (final item in s.plan) _encodePlannedMeal(item)],
     'grocery': [for (final item in s.grocery) _encodeGrocery(item)],
+    'grocerySpending': s.grocerySpending,
     'pantry': [for (final item in s.pantry) _encodePantry(item)],
     'waterRecords': [for (final item in s.waterRecords) _encodeWater(item)],
     'wasteRecords': [for (final item in s.wasteRecords) _encodeWaste(item)],
@@ -154,6 +156,15 @@ class LocalStorageService {
     final lastWaterRaw = data['lastWaterMl'] ?? 250;
     final focusRaw = data['nutritionFocus'];
     final goalsRaw = data['nutritionGoals'];
+    final spendingRaw = data['grocerySpending'] ?? <String, int>{};
+    if (spendingRaw is! Map) return null;
+    final grocerySpending = <String, int>{};
+    for (final entry in spendingRaw.entries) {
+      final key = entry.key;
+      final value = entry.value;
+      if (key is! String || value is! int || value < 0) return null;
+      grocerySpending[key] = value;
+    }
 
     if (profile == null ||
         plan == null ||
@@ -198,6 +209,7 @@ class LocalStorageService {
       profile: profile,
       plan: plan,
       grocery: grocery,
+      grocerySpending: grocerySpending,
       pantry: pantry,
       waterRecords: waterRecords,
       wasteRecords: wasteRecords,
@@ -349,6 +361,7 @@ class LocalStorageService {
   }
 
   Map<String, Object?> _encodeGrocery(GroceryItem g) => {
+    'packCount': g.packCount,
     'id': g.id,
     'name': g.name,
     'quantity': g.quantity,
@@ -360,6 +373,8 @@ class LocalStorageService {
 
   GroceryItem? _decodeGrocery(Object? raw) {
     if (raw is! Map) return null;
+    final packCount = raw['packCount'] ?? 1;
+    if (packCount is! int || packCount < 1) return null;
     final id = raw['id'];
     final name = raw['name'];
     final quantity = raw['quantity'];
@@ -385,12 +400,14 @@ class LocalStorageService {
       quantity: quantity.toDouble(),
       unit: unit,
       price: price,
+      packCount: packCount,
       isChecked: isChecked,
       imageAsset: imageAsset,
     );
   }
 
   Map<String, Object?> _encodePantry(PantryItem p) => {
+    'unitPrice': p.unitPrice,
     'id': p.id,
     'name': p.name,
     'category': p.category,
@@ -403,6 +420,8 @@ class LocalStorageService {
 
   PantryItem? _decodePantry(Object? raw) {
     if (raw is! Map) return null;
+    final unitPrice = raw['unitPrice'] ?? 0;
+    if (unitPrice is! num || !unitPrice.isFinite || unitPrice < 0) return null;
     final id = raw['id'];
     final name = raw['name'];
     final category = raw['category'];
@@ -434,6 +453,7 @@ class LocalStorageService {
       unit: unit,
       expiryDate: expiryDate,
       imageAsset: imageAsset,
+      unitPrice: unitPrice.toDouble(),
     );
   }
 

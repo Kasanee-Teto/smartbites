@@ -5,6 +5,7 @@
 
 import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
+import 'package:budget_bites/core/widgets/asset_image.dart';
 import 'package:budget_bites/features/pantry/models/pantry_item.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -59,8 +60,12 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
   late int _selectedTab;
   final _nameController = TextEditingController();
   final _costController = TextEditingController();
+  final _wasteSearchController = TextEditingController();
   String? _nameError;
   String? _costError;
+  int? _selectedWasteIndex;
+  bool _showAllWasteItems = false;
+  String _wasteQuery = '';
 
   @override
   void initState() {
@@ -72,6 +77,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
   void dispose() {
     _nameController.dispose();
     _costController.dispose();
+    _wasteSearchController.dispose();
     super.dispose();
   }
 
@@ -144,6 +150,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                   const SizedBox(height: AppConstants.spaceMd),
                   Flexible(
                     child: SingleChildScrollView(
+                      key: ValueKey(_selectedTab),
                       physics: const ClampingScrollPhysics(),
                       child: _selectedTab == 0
                           ? _buildExternalMealPane(theme, colors)
@@ -188,7 +195,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                 ),
               ),
               Text(
-                'Catat jajan di luar atau sisa makanan dalam 2 ketukan',
+                'Catat jajan di luar atau sisa makanan',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
@@ -334,7 +341,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
           const SizedBox(height: AppConstants.spaceMd),
         ],
         Text(
-          'Pilih cepat (1 ketukan)',
+          'Pilih cepat',
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -410,7 +417,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: AppConstants.spaceSm),
+        const SizedBox(height: AppConstants.spaceMd),
         TextField(
           controller: _nameController,
           textCapitalization: TextCapitalization.sentences,
@@ -419,13 +426,29 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
             if (_nameError != null) setState(() => _nameError = null);
           },
           decoration: InputDecoration(
+            labelStyle: WidgetStateTextStyle.resolveWith(
+              (states) => TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                color: states.contains(WidgetState.error)
+                    ? colors.error
+                    : states.contains(WidgetState.focused)
+                    ? colors.onSurfaceVariant.withAlpha(180)
+                    : colors.onSurfaceVariant,
+              ),
+            ),
+            hintStyle: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              color: colors.onSurfaceVariant.withAlpha(180),
+            ),
             labelText: 'Nama jajan / makan di luar',
             hintText: 'Contoh: Nasi padang sederhana',
             errorText: _nameError,
             prefixIcon: const Icon(Icons.fastfood_outlined),
           ),
         ),
-        const SizedBox(height: AppConstants.spaceSm),
+        const SizedBox(height: AppConstants.spaceMd),
         TextField(
           controller: _costController,
           keyboardType: TextInputType.number,
@@ -436,6 +459,22 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
           },
           onSubmitted: (_) => _submitCustomExternalMeal(),
           decoration: InputDecoration(
+            labelStyle: WidgetStateTextStyle.resolveWith(
+              (states) => TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                color: states.contains(WidgetState.error)
+                    ? colors.error
+                    : states.contains(WidgetState.focused)
+                    ? colors.onSurfaceVariant.withAlpha(180)
+                    : colors.onSurfaceVariant,
+              ),
+            ),
+            hintStyle: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              color: colors.onSurfaceVariant.withAlpha(180),
+            ),
             labelText: 'Biaya',
             prefixText: 'Rp ',
             hintText: '15000',
@@ -454,12 +493,18 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
   }
 
   Widget _buildWastePane(ThemeData theme, ColorScheme colors) {
+    final entries = widget.pantryEntries;
+    final matches = [
+      for (var index = 0; index < entries.length; index++)
+        if (entries[index].name.toLowerCase().contains(_wasteQuery)) index,
+    ];
+    final visible = _showAllWasteItems ? matches : matches.take(3);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: colors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(AppConstants.radiusLg),
@@ -513,14 +558,26 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
           ),
         ),
         const SizedBox(height: AppConstants.spaceMd),
-        Text(
-          'Catat cepat sisa bahan pantry',
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Sisa bahan pantry',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              '${entries.length} bahan',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: AppConstants.spaceSm),
-        if (widget.pantryEntries.isEmpty)
+        if (entries.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
@@ -531,27 +588,128 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                 color: colors.onSurfaceVariant,
               ),
             ),
+          )
+        else ...[
+          Text(
+            'Pilih bahan, lalu jumlah yang terbuang.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
           ),
-        for (final item in widget.pantryEntries)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+          const SizedBox(height: 8),
+          if (_showAllWasteItems) ...[
+            TextField(
+              controller: _wasteSearchController,
+              onChanged: (value) => setState(() {
+                _wasteQuery = value.trim().toLowerCase();
+                _selectedWasteIndex = null;
+              }),
+              decoration: const InputDecoration(
+                hintText: 'Cari bahan pantry',
+                prefixIcon: Icon(Icons.search_rounded),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (matches.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text('Bahan tidak ditemukan.'),
+            )
+          else
+            for (final index in visible) ...[
+              _buildWasteItem(index, theme, colors),
+              const SizedBox(height: 6),
+            ],
+          if (entries.length > 3)
+            TextButton.icon(
+              onPressed: () => setState(() {
+                _showAllWasteItems = !_showAllWasteItems;
+                _wasteQuery = '';
+                _wasteSearchController.clear();
+                _selectedWasteIndex = null;
+              }),
+              icon: Icon(
+                _showAllWasteItems
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+              ),
+              label: Text(
+                _showAllWasteItems
+                    ? 'Tampilkan lebih sedikit'
+                    : 'Lihat semua ${entries.length} bahan',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colors.primary,
+                ),
+              ),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            ),
+        ],
+        if (widget.onOpenWasteForm != null) ...[
+          const SizedBox(height: AppConstants.spaceSm),
+          OutlinedButton.icon(
+            onPressed: widget.onOpenWasteForm,
+            icon: const Icon(Icons.open_in_new_rounded, size: 18),
+            label: Text(
+              'Buka Halaman Sisa Makanan',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: colors.primary,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildWasteItem(int index, ThemeData theme, ColorScheme colors) {
+    final item = widget.pantryEntries[index];
+    final photo =
+        widget.pantryItems
+            .where(
+              (stock) =>
+                  stock.quantity > 0 &&
+                  stock.name.trim().toLowerCase() ==
+                      item.name.trim().toLowerCase() &&
+                  stock.imageAsset.isNotEmpty,
+            )
+            .firstOrNull
+            ?.imageAsset ??
+        '';
+    final selected = index == _selectedWasteIndex;
+    return Material(
+      color: selected ? colors.surfaceContainerLow : colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: selected ? colors.primary : colors.outlineVariant,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            expanded: selected,
+            child: InkWell(
+              onTap: () {
+                FocusScope.of(context).unfocus();
+                setState(() => _selectedWasteIndex = selected ? null : index);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
                   children: [
-                    Container(
+                    AssetImageWithFallback(
+                      assetPath: photo,
                       width: 40,
                       height: 40,
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.inventory_2_outlined,
-                        color: colors.primary,
-                        size: 20,
-                      ),
+                      fallbackIcon: Icons.inventory_2_outlined,
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -570,57 +728,94 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                                 : 'Harga belum tersedia',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colors.onSurfaceVariant,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
+                    Icon(
+                      selected
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      color: colors.primary,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    for (final portion in [
-                      (label: 'Sedikit', fraction: .25),
-                      (label: 'Setengah', fraction: .5),
-                      (label: 'Semua', fraction: 1.0),
-                    ])
-                      FilledButton.tonal(
-                        onPressed: () => widget.onLogWaste(
-                          item.name,
-                          portion.label,
-                          (item.basePrice * portion.fraction).round(),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colors.surfaceContainerHighest,
-                          foregroundColor: colors.onSurface,
-                          minimumSize: const Size(
-                            AppConstants.minTouchTarget,
-                            AppConstants.minTouchTarget,
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                        ),
-                        child: Text(portion.label),
-                      ),
-                  ],
-                ),
-              ],
+              ),
             ),
           ),
-        if (widget.onOpenWasteForm != null) ...[
-          const SizedBox(height: AppConstants.spaceSm),
-          OutlinedButton.icon(
-            onPressed: widget.onOpenWasteForm,
-            icon: const Icon(Icons.open_in_new_rounded, size: 18),
-            label: const Text('Buka Halaman Sisa Makanan'),
-          ),
+          if (selected)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final columns = (constraints.maxWidth / (88 * scale))
+                      .floor()
+                      .clamp(1, 3);
+                  final width =
+                      (constraints.maxWidth - (columns - 1) * 8) / columns;
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final portion in [
+                        (label: 'Sedikit', fraction: .25),
+                        (label: 'Setengah', fraction: .5),
+                        (label: 'Semua', fraction: 1.0),
+                      ])
+                        SizedBox(
+                          width: width,
+                          child: FilledButton.tonal(
+                            onPressed: () => widget.onLogWaste(
+                              item.name,
+                              portion.label,
+                              (item.basePrice * portion.fraction).round(),
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: colors.surfaceContainerHighest,
+                              foregroundColor: colors.primary,
+                              minimumSize: const Size(48, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    portion.label,
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: colors.primary,
+                                    ),
+                                  ),
+                                  Text(
+                                    item.basePrice > 0
+                                        ? formatRupiah(
+                                            (item.basePrice * portion.fraction)
+                                                .round(),
+                                          )
+                                        : '${(portion.fraction * 100).round()}%',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
         ],
-      ],
+      ),
     );
   }
 }

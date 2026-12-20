@@ -61,9 +61,7 @@ class StreakCard extends StatelessWidget {
     final padding = compact ? 12.0 : AppConstants.spaceMd;
 
     return Semantics(
-      label:
-          '$titleText, Level $level. $subtitle'
-          '${freezeActive ? ' Jeda aman aktif.' : ''}',
+      label: '$titleText, Level $level. $subtitle',
       button: onTap != null,
       excludeSemantics: true,
       child: Card(
@@ -126,20 +124,6 @@ class StreakCard extends StatelessWidget {
                               background: colorScheme.secondaryFixed,
                               foreground: colorScheme.onSecondaryFixed,
                             ),
-                            if (freezeActive)
-                              _InfoPill(
-                                label: 'Jeda aman aktif',
-                                icon: Icons.ac_unit_rounded,
-                                background: colorScheme.tertiaryFixed,
-                                foreground: colorScheme.onTertiaryFixed,
-                              )
-                            else if (hasStreak && freezeAvailable)
-                              _InfoPill(
-                                label: '1x Jeda aman',
-                                icon: Icons.shield_outlined,
-                                background: colorScheme.surfaceContainerHigh,
-                                foreground: colorScheme.onSurfaceVariant,
-                              ),
                           ],
                         ),
                         const SizedBox(height: 2),
@@ -185,13 +169,11 @@ class _InfoPill extends StatelessWidget {
     required this.label,
     required this.background,
     required this.foreground,
-    this.icon,
   });
 
   final String label;
   final Color background;
   final Color foreground;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -204,10 +186,6 @@ class _InfoPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 11, color: foreground),
-            const SizedBox(width: 3),
-          ],
           Flexible(
             child: Text(
               label,

@@ -127,13 +127,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
             const SizedBox(height: AppConstants.spaceXs),
-            Text(
-              'Akun demo lokal tersimpan hanya di perangkat ini.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
             const SizedBox(height: AppConstants.spaceLg),
             if (_errorMessage != null) ...[
               Container(

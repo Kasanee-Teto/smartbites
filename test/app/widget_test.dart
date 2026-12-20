@@ -279,6 +279,14 @@ void main() {
       expect(sheet.pantryEntries, isNotEmpty);
       final firstItem = sheet.pantryEntries.first;
 
+      expect(find.text('Sedikit'), findsNothing);
+      final ingredient = find.descendant(
+        of: find.byType(QuickLogSheet),
+        matching: find.text(firstItem.name),
+      );
+      await tester.ensureVisible(ingredient);
+      await tester.tap(ingredient);
+      await tester.pumpAndSettle();
       final sedikitBtn = find.text('Sedikit').first;
       await tester.ensureVisible(sedikitBtn);
       await tester.tap(sedikitBtn);
@@ -554,9 +562,8 @@ void main() {
       // 5. Dismiss previous SnackBar, then Reset Data Demo restores mock data WITHOUT logging out
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
-      ScaffoldMessenger.of(
-        tester.element(find.byType(MainNavigation)),
-      ).hideCurrentSnackBar();
+      ScaffoldMessenger.of(tester.element(find.byType(MainNavigation)))
+          .hideCurrentSnackBar();
       await tester.pumpAndSettle();
       await tester.drag(
         find

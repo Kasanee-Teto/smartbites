@@ -31,7 +31,6 @@ void main() {
       expect(find.textContaining('🔥'), findsNothing);
       expect(find.byIcon(Icons.local_fire_department_rounded), findsOneWidget);
       expect(find.text('Level 2'), findsOneWidget);
-      expect(find.text('1x Jeda aman'), findsOneWidget);
       expect(
         find.text('Pertahankan kebiasaan sehat dan hematmu!'),
         findsOneWidget,
@@ -56,7 +55,6 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Jeda aman aktif'), findsOneWidget);
       expect(
         find.text('Jeda aman aktif. Catat 1 aktivitas hari ini agar lanjut!'),
         findsOneWidget,

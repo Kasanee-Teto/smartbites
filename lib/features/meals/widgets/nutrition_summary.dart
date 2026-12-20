@@ -80,7 +80,9 @@ class NutritionSummary extends StatelessWidget {
             const SizedBox(height: 12),
             if (allNutrients) ...[
               ExpansionTile(
-                key: PageStorageKey<String>('energy_${focus.name}'),
+                key: PageStorageKey<String>(
+                  'energy_${mode.name}_${focus.name}',
+                ),
                 tilePadding: EdgeInsets.zero,
                 initiallyExpanded: true,
                 shape: const Border(),
@@ -100,8 +102,7 @@ class NutritionSummary extends StatelessWidget {
                           .clamp(1, isDetail ? 3 : 6);
                       final gap = isDetail ? 12.0 : 6.0;
                       final width =
-                          (constraints.maxWidth -
-                              (columns - 1) * (isDetail ? gap : 8)) /
+                          (constraints.maxWidth - (columns - 1) * gap) /
                           columns;
                       return Wrap(
                         spacing: gap,
@@ -139,7 +140,9 @@ class NutritionSummary extends StatelessWidget {
             ],
             if (allNutrients)
               ExpansionTile(
-                key: PageStorageKey<String>('wellness_${focus.name}'),
+                key: PageStorageKey<String>(
+                  'wellness_${mode.name}_${focus.name}',
+                ),
                 tilePadding: EdgeInsets.zero,
                 initiallyExpanded: true,
                 shape: const Border(),
@@ -151,8 +154,7 @@ class NutritionSummary extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 children: [
-                  if (goals.isEmpty)
-                    const Padding(padding: EdgeInsets.only(bottom: 8)),
+                  if (isDetail || goals.isEmpty) const SizedBox(height: 8),
                   for (final nutrient in nutrients.where(
                     (nutrient) => !energy.contains(nutrient),
                   ))
@@ -174,7 +176,9 @@ class NutritionSummary extends StatelessWidget {
                 ),
             if (allNutrients)
               ExpansionTile(
-                key: PageStorageKey<String>('other_nutrients_${focus.name}'),
+                key: PageStorageKey<String>(
+                  'other_nutrients_${mode.name}_${focus.name}',
+                ),
                 tilePadding: EdgeInsets.zero,
                 shape: const Border(),
                 collapsedShape: const Border(),
@@ -289,7 +293,7 @@ class _NutrientRing extends StatelessWidget {
     final amount = known
         ? '${total.isComplete ? '' : '≥ '}${nutrientNumber(total.value)} ${nutrient.unit}'
         : 'Belum tersedia';
-    final hasProgress = goal != null && total.isComplete;
+    final hasProgress = goal != null && (total.isComplete || total.count == 0);
     final color = nutrient.isLimit && goal != null && total.value > goal!
         ? theme.colorScheme.error
         : theme.colorScheme.primary;
@@ -340,6 +344,41 @@ class _NutrientRing extends StatelessWidget {
                 color: theme.colorScheme.onSurface,
               ),
             ),
+            if (goal != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                '${nutrient.isLimit ? 'Batas' : 'Target'}: '
+                '${nutrientNumber(goal!)} ${nutrient.unit}',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (hasProgress) ...[
+                const SizedBox(height: 4),
+                Text(
+                  '${(total.value / goal! * 100).round()}%',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              if (nutrient.isLimit && total.value > goal!)
+                Text(
+                  'Melebihi batas',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                )
+              else if (!total.isComplete)
+                Text(
+                  'Data belum lengkap',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall,
+                ),
+            ],
           ],
         ),
       ),
@@ -398,20 +437,28 @@ class _NutrientRow extends StatelessWidget {
             ],
           ),
           if (goal != null) ...[
+            const SizedBox(height: 8),
+            if (total.isComplete || total.count == 0)
+              LinearProgressIndicator(
+                value: (total.value / goal!).clamp(0.0, 1.0),
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(8),
+                backgroundColor: theme.colorScheme.outlineVariant.withAlpha(
+                  110,
+                ),
+                color: nutrient.isLimit && total.value > goal!
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.primary,
+              ),
             const SizedBox(height: 6),
-            LinearProgressIndicator(
-              value: (total.value / goal!).clamp(0.0, 1.0),
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(8),
-              color: nutrient.isLimit && total.value > goal!
-                  ? theme.colorScheme.secondary
-                  : null,
-            ),
-            const SizedBox(height: 4),
             Text(
-              '${nutrient.isLimit ? 'Batas' : 'Target'} pilihan: '
-              '${nutrientNumber(goal!)} ${nutrient.unit} • '
-              '${_status()}',
+              '${nutrient.isLimit ? 'Batas' : 'Target'}: '
+              '${nutrientNumber(goal!)} ${nutrient.unit} • ${_status()}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: nutrient.isLimit && total.value > goal!
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ],

@@ -11,11 +11,15 @@ class GroceryItemTile extends StatelessWidget {
     super.key,
     this.onDismissed,
     this.canSelect = true,
+    this.onPackChanged,
+    this.onEditPrice,
   });
   final GroceryItem item;
   final VoidCallback? onToggle;
   final VoidCallback? onDismissed;
   final bool canSelect;
+  final ValueChanged<int>? onPackChanged;
+  final VoidCallback? onEditPrice;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +29,7 @@ class GroceryItemTile extends StatelessWidget {
     final enabled = onToggle != null && (selected || canSelect);
     final quantity = item.quantity == item.quantity.roundToDouble()
         ? item.quantity.toInt().toString()
-        : item.quantity.toString();
+        : item.quantity.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
@@ -80,54 +84,91 @@ class GroceryItemTile extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '$quantity ${item.unit}',
+              '$quantity ${item.unit}${item.packCount > 1 ? ' · ${item.packCount} paket' : ''}',
               style: t.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
             ),
-            const Spacer(),
+            const SizedBox(height: 8),
             Text(
               item.price <= 0 ? 'Harga belum diisi' : formatRupiah(item.price),
               style: t.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    selected
-                        ? 'Dipilih'
-                        : !canSelect
-                        ? (item.price <= 0
-                              ? 'Harga diperlukan'
-                              : 'Dana tidak cukup')
-                        : '',
-                    style: t.textTheme.labelSmall?.copyWith(
-                      color: selected ? c.primary : c.error,
+            const SizedBox(height: 20),
+            if (selected &&
+                onPackChanged != null &&
+                (item.price > 0 || onEditPrice == null))
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton.filledTonal(
+                    tooltip: 'Kurangi ${item.name}',
+                    onPressed: () => onPackChanged!(item.packCount - 1),
+                    icon: const Icon(Icons.remove, size: 18),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '${item.packCount}',
+                      textAlign: TextAlign.center,
+                      style: t.textTheme.labelLarge,
                     ),
                   ),
+                  IconButton.filled(
+                    tooltip: 'Tambah ${item.name}',
+                    onPressed: item.packCount < 99
+                        ? () => onPackChanged!(item.packCount + 1)
+                        : null,
+                    icon: const Icon(Icons.add, size: 18),
+                  ),
+                ],
+              )
+            else if (item.price <= 0 && onEditPrice != null)
+              TextButton.icon(
+                onPressed: onEditPrice,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: Text(
+                  'Isi harga',
+                  style: t.textTheme.labelMedium?.copyWith(color: c.primary),
                 ),
-                IconButton.filledTonal(
-                  tooltip: selected
-                      ? 'Batalkan pilihan ${item.name}'
-                      : 'Pilih ${item.name}',
-                  onPressed: enabled ? onToggle : null,
-                  style: IconButton.styleFrom(
-                    backgroundColor: selected
-                        ? c.primary
-                        : c.surfaceContainerHigh,
-                    foregroundColor: selected ? c.onPrimary : c.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      selected
+                          ? 'Dipilih'
+                          : !canSelect
+                          ? (item.price <= 0
+                                ? 'Harga diperlukan'
+                                : 'Dana tidak cukup')
+                          : '',
+                      style: t.textTheme.labelSmall?.copyWith(
+                        color: selected ? c.primary : c.error,
+                      ),
                     ),
                   ),
-                  icon: Icon(
-                    selected ? Icons.check_rounded : Icons.add_rounded,
-                    size: 20,
+                  IconButton.filledTonal(
+                    tooltip: selected
+                        ? 'Batalkan pilihan ${item.name}'
+                        : 'Pilih ${item.name}',
+                    onPressed: enabled ? onToggle : null,
+                    style: IconButton.styleFrom(
+                      backgroundColor: selected
+                          ? c.primary
+                          : c.surfaceContainerHigh,
+                      foregroundColor: selected ? c.onPrimary : c.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: Icon(
+                      selected ? Icons.check_rounded : Icons.add_rounded,
+                      size: 20,
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
           ],
         ),
       ),

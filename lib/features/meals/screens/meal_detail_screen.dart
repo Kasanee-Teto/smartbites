@@ -558,9 +558,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       children: [
         Text('Beli siap makan', style: theme.textTheme.titleMedium),
         const SizedBox(height: 6),
-        const Text(
-          'Tidak ada daftar bahan dan resep pada makanan siap saji',
-        ),
+        const Text('Tidak ada daftar bahan dan resep pada makanan siap saji'),
       ],
     ),
   );

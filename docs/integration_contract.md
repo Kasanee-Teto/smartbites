@@ -24,7 +24,7 @@ Following the PRD principles and the project's technical constraints:
 | **MealPlanScreen** | Jessica | User-supplied planner/calendar/nutrition references and `design.md` | `List<PlannedMeal> entries`, `List<Meal> meals`, `List<String> allergies`, `MealPreferences preferences`, optional `List<PantryItem> pantry`, `Map<Nutrient, double> goals`, `Widget Function(Map<Nutrient, double>) nutritionGoalsBuilder`, `NutritionFocus focus`, `int weeklyBudget`, optional `DateTime initialDate` | `ValueChanged<PlannedMeal> onSave`, `ValueChanged<String> onDelete`, `ValueChanged<Map<Nutrient, double>> onGoalsChanged`, `ValueChanged<NutritionFocus> onFocusChanged`, `void Function(Meal, double) onAddToGrocery`, `VoidCallback? onOpenPantry` | `_plan`, `_meals`, `_nutritionGoals`, `_nutritionFocus`, `_profile`, `_pantry` |
 | **MealDetailScreen** | Jessica | User-supplied recipe/nutrition references and `design.md` | `Meal meal`, `List<String> userAllergies` | optional `void Function(Meal, double) onAddToGrocery`, `void Function(Meal, double) onPlan`, `VoidCallback onBack`; optional `double initialServings` and `List<Widget> actions` for an existing planned entry | Read-only meal; portion selection stays local |
 | **GroceryScreen** | Gilbert | `smartbites_belanja_pantry/code.html` | `List<GroceryItem> items`, `int weeklyBudget`, optional `Widget? pantryView` | `ValueChanged<String>? onToggleItem`, `ValueChanged<GroceryItem>? onAddItem`, `ValueChanged<String>? onDeleteItem`, `VoidCallback? onClearChecked` | `_grocery`, `_profile.weeklyBudget` |
-| **PantryScreen** | Gilbert | `smartbites_belanja_pantry/code.html` | `List<PantryItem> items` | `ValueChanged<PantryItem>? onAddItem`, `ValueChanged<PantryItem>? onUpdateItem`, `ValueChanged<String>? onDeleteItem` | `_pantry` |
+| **PantryScreen** | Gilbert | Visual inventory | `List<PantryItem> items`, `DateTime? today`, `List<PantryRecipeSuggestion> suggestions` | `VoidCallback? onOpenWaste`, recipe suggestion callbacks | `_pantry` |
 | **WaterTrackerScreen** | Edbert | Dedicated pushed route `/water-tracker` from Home | `int dailyTargetMl`, `List<WaterRecord> records`, `HydrationReminder reminder` | `void Function(DrinkCategory, int)? onAddDrink`, `ValueChanged<WaterRecord>? onEditDrink`, `ValueChanged<String>? onDeleteRecord`, `ValueChanged<HydrationReminder>? onReminderChanged`, `ValueChanged<int>? onGoalChanged` | `_waterRecords`, `_profile.waterTargetMl`, `_drinkReminder` |
 | **FoodWasteScreen** | Edbert | Dedicated pushed route `/food-waste` from Home & QuickLog | `List<WasteRecord> records`, optional `List<PantryItem> pantryItems`, `List<Meal> recentMeals`, `bool noWasteMarked` | `ValueChanged<WasteRecord>? onAddRecord`, `ValueChanged<String>? onDeleteRecord`, optional `VoidCallback? onMarkNoWaste` | `_wasteRecords`, `_pantry`, `_dailyLogs` |
 | **ProfileScreen** | Edbert | `smartbites_profil_pencapaian/code.html` | `UserProfile profile` | `ValueChanged<UserProfile>? onUpdateProfile`, `VoidCallback? onResetData`, `VoidCallback? onOpenAchievements` | `_profile` |
@@ -82,7 +82,7 @@ In Step 7, Home integrated the delivered feature widgets. The updated Beranda re
 | **QuickLogSheet** | Louis (Step 4) | Global FAB (`Catat Cepat`, meaning Quick Log) | A modal bottom sheet with multiple actions for logging water, marking lunch as eaten, and recording food waste with one tap. |
 | **MealCard** | Jessica (Step 6) | `HomeScreen`, `MealPlanScreen` | A meal card with a photo, calories, price, allergen tags, and a checkbox for marking the meal as eaten. |
 | **GroceryItemTile** | Gilbert (Step 7) | `GroceryScreen` | A grocery-list item with a checkbox, quantity, estimated price, and swipe-to-delete interaction. |
-| **PantryItemTile** | Gilbert (Step 7) | `PantryScreen` | A pantry-list item with a visual expiry warning and a restock button. |
+| **PantryItemTile** | Gilbert (Step 7) | `PantryScreen`, Home expiry preview | Read-only ingredient photo, quantity, recorded expiry and stock value. |
 | **WaterProgressCard** | Edbert (Step 8) | `HomeScreen` | A daily plain-water visualization with +150 ml, +250 ml, and +500 ml quick-add buttons. |
 | **WasteItemTile** | Edbert (Step 8) | `FoodWasteScreen` | A food-waste history card showing estimated financial loss in Rupiah and the reason for the waste. |
 
@@ -100,7 +100,7 @@ Based on the comparative audit of eight HTML screens against the PRD 9.2 specifi
 | `tags` (“Budget-Friendly”, “High Protein”) | Meals | Not yet included in `Meal`; only `category` exists | **Jessica** | Propose adding `List<String> tags` to `Meal` for the pill-shaped filter bar. |
 | `category` (“Protein”, “Vegetables”, “Seasonings”) | Shopping | Not yet included in `GroceryItem` | **Gilbert** | Propose adding `String category` to `GroceryItem` for grocery-list grouping. |
 | `storeName` (“Traditional Market”, “Convenience Store”) | Shopping | Not yet included in `GroceryItem` | **Gilbert** | Needed if Gilbert chooses to display the least expensive purchase location. |
-| `estimatedLoss` / `purchasePrice` | Pantry | Not yet included in `PantryItem` | **Gilbert** | Pantry items in the HTML show the potential financial loss if they expire. |
+| `unitPrice` / `price` | Pantry | Included in `PantryItem` | **Gilbert** | Cost per stock unit and derived value of remaining quantity. |
 | Container labels (“1 Cup”, “1 Glass”, “1 Bottle”) | Home, Water | Not yet included in `WaterRecord` | **Edbert** | Can be handled in the UI presentation layer: 150 ml → Cup, 250 ml → Glass, 500 ml → Bottle. |
 | `badgeEmoji` | Profile, Achievements | Not yet included in `Achievement` | **Edbert** | Can be mapped in a UI helper using the achievement ID. |
 | Dynamic Streak Count and Level | Home, Profile | Calculated from `DailyLog` | **Louis** | Calculate using a pure function over the `DailyLog` list; no new hardcoded field is needed. |
@@ -275,6 +275,15 @@ Tags describe sample recipes and do not establish vendor certification, allergen
 
 ## Ingredient images (Grocery and Pantry)
 
+Grocery displays the bundled product catalog alongside custom and recipe items.
+Search and the cart filter are local view state. Selected products can increase
+or decrease their pack count; `quantity` and `price` represent totals for the
+selected packs. Checkout transfers selected records with their image and cost
+per unit, and records weekly grocery spending in local storage. Purchase undo
+restores the shopping list, pantry, weekly grocery spending, and plan. Pantry
+prices are read-only in Pantry; legacy records use matching
+sample prices where possible. Catalog products remain available after checkout.
+
 `GroceryItem` and `PantryItem` accept an optional `String imageAsset` (default
 `''`). Their `copyWith` methods preserve it when toggling checked state or
 changing quantity. Grocery-to-pantry transfer carries the override into the new
@@ -352,11 +361,15 @@ previous streak/zero-waste cards and inline logging controls with the supplied
 reference sections. Streaks/achievements remain available from Profile, and meal,
 water, and waste quick logging remain available through Catat Cepat and their
 feature screens. Main tabs preserve their IndexedStack state. Pantry navigation
-uses the same inventory and quantity-update callback as the embedded pantry.
-Quick waste logging lists positive-quantity pantry records. Its sample cost
-uses a matching grocery name and unit when a priced record exists, scaled to the
-stored quantity. Unavailable prices are shown explicitly; the waste record uses
-zero estimated loss in that case.
+uses the same read-only inventory as the embedded pantry. Stock changes through
+grocery transfers and meal consumption or undo; unit prices come from recorded
+purchases and sample fixture values.
+Quick waste logging lists ingredients with positive stock and their bundled
+photos. It combines matching pantry batches by name and uses the remaining
+stock value in both Quick Log and the detailed waste form. Older records can
+fall back to matching sample prices. If a batch lacks a price, the combined
+value is unavailable until it is recorded; quick logging uses zero estimated
+loss in that case. Logging waste records an estimate without changing inventory.
 
 ## Next meal and avatar contract
 
@@ -416,7 +429,7 @@ Recipe choices without stock matches retain profile-based ordering. The pantry
 is passed to the planner's add-menu flow as well. Stock is not reserved or
 deducted by scheduling, and coverage is evaluated per meal.
 
-Moving checked groceries to Pantry or updating an inventory quantity replans
+Moving checked groceries to Pantry or consuming a planned recipe replans
 today's and future uneaten slots. Grocery-transfer undo restores grocery items,
 pantry items and the previous plan together. Consumed entries are preserved.
 
@@ -470,6 +483,10 @@ width and scroll horizontally when seven targets cannot fit.
 - Strictly 2 off-screen actions (<= 2 taps):
   1. `Jajan / Makan di Luar` (`onLogExternalMeal(name, cost, {replacedPlannedMealId})`)
   2. `Sisa Makanan` (`onNoWaste`, `onLogWaste(itemName, portion, estimatedLoss)`, `onOpenWasteForm`)
+     The pantry preview shows three ingredients; opening the full list enables
+     name search. Only the selected ingredient displays portion actions (25%,
+     50%, or 100%) and any available estimated loss. The detailed waste form
+     remains available from the same sheet.
 
 ### Cross-Feature Hardening Contracts (Louis -> Jessica, Gilbert, Edbert)
 - `enum BudgetPeriod { daily, weekly }` & `typedef UpdateBudgetCallback = bool Function(int amountRupiah, {BudgetPeriod period})`:

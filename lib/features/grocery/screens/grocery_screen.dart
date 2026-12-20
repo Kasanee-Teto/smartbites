@@ -9,19 +9,23 @@ class GroceryScreen extends StatefulWidget {
   const GroceryScreen({
     super.key,
     this.items = const [],
+    this.catalog = const [],
     this.weeklyBudget = 300000,
     this.spentThisWeek,
     this.onToggleItem,
     this.onAddItem,
+    this.onUpdateItem,
     this.onDeleteItem,
     this.onClearChecked,
     this.pantryView,
   });
   final List<GroceryItem> items;
+  final List<GroceryItem> catalog;
   final int weeklyBudget;
   final int? spentThisWeek;
   final ValueChanged<String>? onToggleItem;
   final ValueChanged<GroceryItem>? onAddItem;
+  final ValueChanged<GroceryItem>? onUpdateItem;
   final ValueChanged<String>? onDeleteItem;
   final VoidCallback? onClearChecked;
   final Widget? pantryView;
@@ -33,9 +37,29 @@ class _GroceryScreenState extends State<GroceryScreen> {
   int _tab = 0;
   int _sessionSpent = 0;
   bool _committing = false;
+  String _query = '';
+  bool _cartOnly = false;
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<GroceryItem> get _products {
+    final active = {for (final item in widget.items) item.id: item};
+    final catalogIds = widget.catalog.map((item) => item.id).toSet();
+    return [
+      for (final item in widget.items)
+        if (!catalogIds.contains(item.id)) item,
+      for (final item in widget.catalog)
+        active[item.id] ?? item.copyWith(isChecked: false),
+    ];
+  }
+
   int get _spent => widget.spentThisWeek ?? _sessionSpent;
-  int get _available =>
-      (widget.weeklyBudget - _spent).clamp(0, 1 << 62);
+  int get _available => (widget.weeklyBudget - _spent).clamp(0, 1 << 62);
   List<GroceryItem> get _selected =>
       widget.items.where((i) => i.isChecked).toList();
   int get _selectedTotal => _selected.fold<int>(0, (sum, i) => sum + i.price);
@@ -56,7 +80,76 @@ class _GroceryScreenState extends State<GroceryScreen> {
       _message('Dana tidak mencukupi atau harga belum tersedia.');
       return;
     }
-    widget.onToggleItem?.call(i.id);
+    if (widget.items.any((item) => item.id == i.id)) {
+      widget.onToggleItem?.call(i.id);
+    } else {
+      widget.onAddItem?.call(i.copyWith(isChecked: true));
+    }
+  }
+
+  void _changePacks(GroceryItem item, int count) {
+    if (count < 1) {
+      _toggle(item);
+      return;
+    }
+    if (count > 99) return;
+    final updated = item.withPackCount(count);
+    if (updated.price > item.price &&
+        _selectedTotal - item.price + updated.price > _available) {
+      _message('Dana tidak mencukupi untuk menambah jumlah.');
+      return;
+    }
+    widget.onUpdateItem?.call(updated);
+  }
+
+  Future<void> _editPrice(GroceryItem item) async {
+    final controller = TextEditingController(
+      text: item.price > 0 ? '${item.price}' : '',
+    );
+    final form = GlobalKey<FormState>();
+    try {
+      final route = DialogRoute<int>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Harga ${item.name}'),
+          content: Form(
+            key: form,
+            child: TextFormField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Total harga (Rp)'),
+              validator: (value) => (int.tryParse(value ?? '') ?? 0) <= 0
+                  ? 'Masukkan harga yang valid'
+                  : null,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (form.currentState!.validate()) {
+                  Navigator.pop(context, int.parse(controller.text));
+                }
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      );
+      final price = await Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(route);
+      await route.completed;
+      if (mounted && price != null) {
+        widget.onUpdateItem?.call(item.copyWith(price: price));
+      }
+    } finally {
+      controller.dispose();
+    }
   }
 
   void _buy() {
@@ -78,11 +171,14 @@ class _GroceryScreenState extends State<GroceryScreen> {
   Future<void> _add() async {
     final name = TextEditingController();
     final price = TextEditingController();
+    final quantity = TextEditingController(text: '1');
+    final unit = TextEditingController(text: 'pcs');
     final form = GlobalKey<FormState>();
     try {
-      final item = await showDialog<GroceryItem>(
+      final route = DialogRoute<GroceryItem>(
         context: context,
         builder: (ctx) => AlertDialog(
+          scrollable: true,
           title: const Text('Tambah bahan'),
           content: Form(
             key: form,
@@ -96,6 +192,39 @@ class _GroceryScreenState extends State<GroceryScreen> {
                   validator: (v) => v == null || v.trim().isEmpty
                       ? 'Masukkan nama bahan'
                       : null,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: quantity,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(labelText: 'Jumlah'),
+                        validator: (v) {
+                          final amount = double.tryParse(
+                            (v ?? '').replaceAll(',', '.'),
+                          );
+                          return amount == null ||
+                                  !amount.isFinite ||
+                                  amount <= 0
+                              ? 'Jumlah tidak valid'
+                              : null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextFormField(
+                        controller: unit,
+                        decoration: const InputDecoration(labelText: 'Satuan'),
+                        validator: (v) =>
+                            v == null || v.trim().isEmpty ? 'Isi satuan' : null,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 15),
                 TextFormField(
@@ -123,9 +252,11 @@ class _GroceryScreenState extends State<GroceryScreen> {
                     ctx,
                     GroceryItem(
                       id: 'g_${DateTime.now().microsecondsSinceEpoch}',
-                      name: name.text.trim(),
-                      quantity: 1,
-                      unit: 'pcs',
+                      name: name.text.trim().replaceAll(RegExp(r'\s+'), ' '),
+                      quantity: double.parse(
+                        quantity.text.replaceAll(',', '.'),
+                      ),
+                      unit: unit.text.trim(),
                       price: int.parse(price.text),
                     ),
                   );
@@ -136,10 +267,21 @@ class _GroceryScreenState extends State<GroceryScreen> {
           ],
         ),
       );
-      if (mounted && item != null) widget.onAddItem?.call(item);
+      final item = await Navigator.of(context, rootNavigator: true).push(route);
+      await route.completed;
+      if (mounted && item != null) {
+        widget.onAddItem?.call(item);
+        setState(() {
+          _cartOnly = false;
+          _query = '';
+          _searchController.clear();
+        });
+      }
     } finally {
       name.dispose();
       price.dispose();
+      quantity.dispose();
+      unit.dispose();
     }
   }
 
@@ -148,11 +290,10 @@ class _GroceryScreenState extends State<GroceryScreen> {
     final c = t.colorScheme;
     final over = _selectedTotal > _available;
     final progress = widget.weeklyBudget > 0
-        ? ((_spent + _selectedTotal) / widget.weeklyBudget)
-              .clamp(0.0, 1.0)
+        ? ((_spent + _selectedTotal) / widget.weeklyBudget).clamp(0.0, 1.0)
         : 1.0;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: over ? c.errorContainer : c.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
@@ -161,29 +302,37 @@ class _GroceryScreenState extends State<GroceryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 4,
+            spacing: 8,
             children: [
-              Icon(
-                Icons.account_balance_wallet_outlined,
-                color: over ? c.onErrorContainer : c.primary,
-                size: 20,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.account_balance_wallet_outlined,
+                    color: over ? c.onErrorContainer : c.primary,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Sisa anggaran mingguan',
+                      style: t.textTheme.labelLarge,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Sisa anggaran mingguan',
-                  style: t.textTheme.labelLarge,
+              Text(
+                formatRupiah(_available),
+                style: t.textTheme.titleLarge?.copyWith(
+                  color: over ? c.onErrorContainer : c.primary,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            formatRupiah(_available),
-            style: t.textTheme.headlineSmall?.copyWith(
-              color: over ? c.onErrorContainer : c.primary,
-              fontWeight: FontWeight.w700,
-            ),
           ),
           const SizedBox(height: 12),
           LinearProgressIndicator(
@@ -249,7 +398,12 @@ class _GroceryScreenState extends State<GroceryScreen> {
                 onPressed: _canBuy ? _buy : null,
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                 icon: const Icon(Icons.shopping_bag_outlined),
-                label: Text('Konfirmasi belanja (${_selected.length})'),
+                label: Text(
+                  'Konfirmasi belanja (${_selected.length})',
+                  style: t.textTheme.labelLarge?.copyWith(
+                    color: _canBuy ? c.onPrimary : c.onSurfaceVariant,
+                  ),
+                ),
               ),
             ],
           ],
@@ -260,6 +414,14 @@ class _GroceryScreenState extends State<GroceryScreen> {
 
   Widget _shopping(BuildContext context) {
     final t = Theme.of(context);
+    final c = t.colorScheme;
+    final products = _products
+        .where(
+          (item) =>
+              (!_cartOnly || item.isChecked) &&
+              item.name.toLowerCase().contains(_query),
+        )
+        .toList();
     return Column(
       children: [
         Expanded(
@@ -291,20 +453,87 @@ class _GroceryScreenState extends State<GroceryScreen> {
                                 OutlinedButton.icon(
                                   onPressed: _add,
                                   icon: const Icon(Icons.add, size: 18),
-                                  label: const Text('Tambah'),
+                                  label: Text(
+                                    'Tambah',
+                                    style: t.textTheme.labelLarge?.copyWith(
+                                      color: c.primary,
+                                    ),
+                                  ),
                                 ),
                             ],
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${widget.items.length} bahan • ${_selected.length} dipilih',
+                            '${_products.length} bahan • ${_selected.length} dipilih',
                             style: t.textTheme.bodySmall,
                           ),
-                          if (widget.items.isEmpty)
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _searchController,
+                            style: t.textTheme.bodyMedium,
+                            decoration: InputDecoration(
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              hintText: 'Cari bahan belanja',
+                              hintStyle: t.textTheme.bodyMedium?.copyWith(
+                                color: c.onSurfaceVariant,
+                              ),
+                              isDense: true,
+                              suffixIcon: _query.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Hapus pencarian',
+                                      onPressed: () => setState(() {
+                                        _query = '';
+                                        _searchController.clear();
+                                      }),
+                                      icon: const Icon(Icons.close_rounded),
+                                    ),
+                            ),
+                            onChanged: (value) => setState(
+                              () => _query = value.trim().toLowerCase(),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              ChoiceChip(
+                                label: Text(
+                                  'Semua bahan',
+                                  style: t.textTheme.labelMedium?.copyWith(
+                                    color: !_cartOnly
+                                        ? c.onPrimary
+                                        : c.onSurface,
+                                  ),
+                                ),
+                                selected: !_cartOnly,
+                                selectedColor: c.primary,
+                                showCheckmark: false,
+                                onSelected: (_) =>
+                                    setState(() => _cartOnly = false),
+                              ),
+                              ChoiceChip(
+                                label: Text(
+                                  'Keranjang (${_selected.length})',
+                                  style: t.textTheme.labelMedium?.copyWith(
+                                    color: _cartOnly
+                                        ? c.onPrimary
+                                        : c.onSurface,
+                                  ),
+                                ),
+                                selected: _cartOnly,
+                                selectedColor: c.primary,
+                                showCheckmark: false,
+                                onSelected: (_) =>
+                                    setState(() => _cartOnly = true),
+                              ),
+                            ],
+                          ),
+                          if (products.isEmpty)
                             const Padding(
                               padding: EdgeInsets.symmetric(vertical: 32),
                               child: Center(
-                                child: Text('Belum ada bahan belanja'),
+                                child: Text('Tidak ada bahan yang cocok'),
                               ),
                             ),
                         ],
@@ -312,27 +541,41 @@ class _GroceryScreenState extends State<GroceryScreen> {
                     ),
                   ),
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                     sliver: SliverGrid(
                       delegate: SliverChildBuilderDelegate((context, index) {
-                        final i = widget.items[index];
+                        final i = products[index];
                         return GroceryItemTile(
                           key: ValueKey(i.id),
                           item: i,
                           canSelect: _canSelect(i),
-                          onToggle: widget.onToggleItem == null || _committing
+                          onToggle:
+                              (widget.onToggleItem == null &&
+                                      widget.onAddItem == null) ||
+                                  _committing
                               ? null
                               : () => _toggle(i),
-                          onDismissed: widget.onDeleteItem == null
+                          onDismissed:
+                              widget.onDeleteItem == null ||
+                                  widget.catalog.any((item) => item.id == i.id)
                               ? null
                               : () => widget.onDeleteItem!(i.id),
+                          onPackChanged:
+                              widget.onUpdateItem == null || !i.isChecked
+                              ? null
+                              : (count) => _changePacks(i, count),
+                          onEditPrice:
+                              widget.onUpdateItem == null ||
+                                  !widget.items.any((item) => item.id == i.id)
+                              ? null
+                              : () => _editPrice(i),
                         );
-                      }, childCount: widget.items.length),
+                      }, childCount: products.length),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: columns,
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
-                        mainAxisExtent: 190 + 90 * scale,
+                        mainAxisExtent: 200 + 100 * scale,
                       ),
                     ),
                   ),

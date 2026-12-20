@@ -140,7 +140,7 @@ class AchievementsScreen extends StatelessWidget {
                           maxCrossAxisExtent: 220,
                           mainAxisSpacing: AppConstants.spaceMd,
                           crossAxisSpacing: AppConstants.spaceMd,
-                          mainAxisExtent: 290,
+                          mainAxisExtent: 230,
                         ),
                     itemBuilder: (context, index) {
                       return BadgeTile(achievement: achievements[index]);

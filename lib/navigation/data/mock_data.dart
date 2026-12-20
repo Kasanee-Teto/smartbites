@@ -4672,6 +4672,7 @@ const List<GroceryItem> mockGroceryItems = [
 final List<PantryItem> mockPantryItems = [
   PantryItem(
     id: 'p1',
+    unitPrice: 1700,
     name: 'Telur Ayam',
     imageAsset: 'assets/images/pantries/telur_ayam.jpeg',
     category: 'Protein',
@@ -4682,6 +4683,7 @@ final List<PantryItem> mockPantryItems = [
   ),
   PantryItem(
     id: 'p2',
+    unitPrice: 1000,
     name: 'Tahu Kuning',
     imageAsset: 'assets/images/pantries/tahu_kuning.jpeg',
     category: 'Protein',
@@ -4692,6 +4694,7 @@ final List<PantryItem> mockPantryItems = [
   ),
   PantryItem(
     id: 'p3',
+    unitPrice: 4000,
     name: 'Bayam Segar',
     imageAsset: 'assets/images/pantries/bayam.jpg',
     category: 'Sayuran',
@@ -4702,6 +4705,7 @@ final List<PantryItem> mockPantryItems = [
   ),
   PantryItem(
     id: 'p4',
+    unitPrice: 2000,
     name: 'Wortel',
     imageAsset: 'assets/images/pantries/wortel.jpeg',
     category: 'Sayuran',
@@ -4712,6 +4716,7 @@ final List<PantryItem> mockPantryItems = [
   ),
   PantryItem(
     id: 'p5',
+    unitPrice: 45,
     name: 'Bawang Putih',
     imageAsset: 'assets/images/pantries/bawang_putih.png',
     category: 'Bumbu',
@@ -4722,6 +4727,7 @@ final List<PantryItem> mockPantryItems = [
   ),
   PantryItem(
     id: 'p6',
+    unitPrice: 13600,
     name: 'Beras Pulen',
     imageAsset: 'assets/images/pantries/beras_pulen.jpeg',
     category: 'Pokok',
@@ -4732,6 +4738,7 @@ final List<PantryItem> mockPantryItems = [
   ),
   PantryItem(
     id: 'p7',
+    unitPrice: 6000,
     name: 'Mie Telur',
     imageAsset: 'assets/images/pantries/mie_telur.jpeg',
     category: 'Pokok',
@@ -4742,6 +4749,7 @@ final List<PantryItem> mockPantryItems = [
   ),
   PantryItem(
     id: 'p8',
+    unitPrice: 5500,
     name: 'Susu UHT Cokelat',
     imageAsset: 'assets/images/pantries/susu_uht.jpeg',
     category: 'Minuman',

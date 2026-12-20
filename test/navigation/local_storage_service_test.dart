@@ -42,6 +42,7 @@ void main() {
             quantity: 6,
             unit: 'butir',
             price: 18000,
+            packCount: 2,
             isChecked: true,
           ),
         ],
@@ -53,6 +54,7 @@ void main() {
             quantity: 1,
             minQuantity: 0.5,
             unit: 'papan',
+            unitPrice: 6000,
             expiryDate: DateTime(2026, 12, 24),
           ),
         ],
@@ -92,12 +94,16 @@ void main() {
         lastWaterMl: 500,
         nutritionFocus: NutritionFocus.budget,
         nutritionGoals: const {Nutrient.calories: 1800},
+        grocerySpending: const {'2026-12-14': 18000},
       );
 
       expect(await storage.saveState(snapshot), isTrue);
       final result = await storage.loadState();
       expect(result.recoveredFromCorruption, isFalse);
       expect(result.snapshot, isNotNull);
+      expect(result.snapshot!.grocery.single.packCount, 2);
+      expect(result.snapshot!.pantry.single.unitPrice, 6000);
+      expect(result.snapshot!.grocerySpending, {'2026-12-14': 18000});
       final loaded = result.snapshot!;
       expect(loaded.profile.weeklyBudget, 250000);
       expect(loaded.plan.single.id, 'p1');

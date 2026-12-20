@@ -1,152 +1,100 @@
-import 'package:budget_bites/features/pantry/models/pantry_item.dart';
 import 'package:budget_bites/features/pantry/screens/pantry_screen.dart';
 import 'package:budget_bites/features/pantry/widgets/pantry_item_tile.dart';
+import 'package:budget_bites/navigation/data/mock_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('PantryScreen Widget tests', () {
-    testWidgets('shows empty state when pantry items are empty', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: PantryScreen())),
-      );
+  testWidgets('shows empty inventory without a manual add action', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: PantryScreen())),
+    );
+    expect(find.text('Pantry kosong'), findsOneWidget);
+    expect(find.byType(PantryItemTile), findsNothing);
+    expect(find.byIcon(Icons.add), findsNothing);
+  });
 
-      expect(find.text('Pantry kosong'), findsOneWidget);
-      expect(find.byIcon(Icons.kitchen_outlined), findsOneWidget);
-      expect(
-        find.text('Belum ada bahan makanan yang tersimpan di pantry Anda.'),
-        findsOneWidget,
-      );
-      expect(find.byType(PantryItemTile), findsNothing);
-    });
-
-    testWidgets('renders summary card with correct counts and grouped items '
-        'alphabetically', (tester) async {
-      final now = DateTime.now();
-      final items = [
-        PantryItem(
-          id: 'p1',
-          name: 'Telur Ayam',
-          category: 'Protein',
-          quantity: 2,
-          minQuantity: 4, // low stock!
-          unit: 'butir',
-          expiryDate: now.add(const Duration(days: 7)), // safe
+  testWidgets('expiry shelf, search and category filters use actual stock', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final today = DateTime(2026, 12, 20);
+    final stock = [
+      mockPantryItems[0].copyWith(expiryDate: DateTime(2026, 12, 21)),
+      mockPantryItems[2].copyWith(expiryDate: DateTime(2026, 12, 19)),
+      mockPantryItems[4].copyWith(expiryDate: DateTime(2027)),
+      mockPantryItems[1].copyWith(quantity: 0),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PantryScreen(items: stock, today: today),
         ),
-        PantryItem(
-          id: 'p2',
-          name: 'Bayam',
-          category: 'Sayuran',
-          quantity: 3,
-          minQuantity: 1, // safe stock
-          unit: 'ikat',
-          expiryDate: now.subtract(const Duration(days: 1)), // expired!
-        ),
-        PantryItem(
-          id: 'p3',
-          name: 'Bawang Merah',
-          category: 'Bumbu',
-          quantity: 200,
-          minQuantity: 100,
-          unit: 'g',
-          expiryDate: now.add(const Duration(days: 10)), // safe
-        ),
-      ];
+      ),
+    );
+    expect(
+      find.text('1 mendekati kedaluwarsa • 1 kedaluwarsa'),
+      findsOneWidget,
+    );
+    expect(find.text('3 bahan'), findsOneWidget);
+    expect(find.text('Tahu Kuning'), findsNothing);
+    await tester.tap(find.text('Bumbu'));
+    await tester.pumpAndSettle();
+    final grid = find.byWidgetPredicate(
+      (widget) => widget is PantryItemTile && !widget.compact,
+    );
+    expect(
+      tester.widgetList<PantryItemTile>(grid).map((card) => card.item.name),
+      ['Bawang Putih'],
+    );
+    await tester.tap(find.text('Semua'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Cari bahan pantry'),
+      'telur',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widgetList<PantryItemTile>(grid).map((card) => card.item.name),
+      ['Telur Ayam'],
+    );
+    expect(tester.takeException(), isNull);
+  });
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(body: PantryScreen(items: items)),
-        ),
-      );
-
-      // Summary Card (first Card in the list) — scoped so stepper values
-      // don't collide
-      final summary = find.byType(Card).first;
-      expect(find.text('Total Bahan'), findsOneWidget);
-      expect(
-        find.descendant(of: summary, matching: find.text('3')),
-        findsOneWidget,
-      ); // 3 items total
-      expect(find.text('Stok Menipis'), findsOneWidget);
-      expect(
-        find.descendant(of: summary, matching: find.text('1')),
-        findsNWidgets(2),
-      ); // 1 low stock (Telur), 1 expired (Bayam)
-      expect(
-        find.descendant(of: summary, matching: find.text('Kedaluwarsa')),
-        findsOneWidget,
-      );
-
-      // Category Headers sorted alphabetically: Bumbu, Protein, Sayuran
-      expect(find.text('Bumbu'), findsOneWidget);
-      expect(find.text('Protein'), findsOneWidget);
-      expect(find.text('Sayuran'), findsOneWidget);
-
-      final bumbuPosition = tester.getTopLeft(find.text('Bumbu')).dy;
-      final proteinPosition = tester.getTopLeft(find.text('Protein')).dy;
-      final sayuranPosition = tester.getTopLeft(find.text('Sayuran')).dy;
-
-      expect(bumbuPosition < proteinPosition, isTrue);
-      expect(proteinPosition < sayuranPosition, isTrue);
-
-      // Verify all items are rendered
-      expect(find.text('Telur Ayam'), findsOneWidget);
-      expect(find.text('Bayam'), findsOneWidget);
-      expect(find.text('Bawang Merah'), findsOneWidget);
-    });
-
-    testWidgets('stepper updates item quantity on screen', (tester) async {
-      final now = DateTime.now();
-      final items = [
-        PantryItem(
-          id: 'p1',
-          name: 'Telur Ayam',
-          category: 'Protein',
-          quantity: 2,
-          minQuantity: 4,
-          unit: 'butir',
-          expiryDate: now.add(const Duration(days: 7)),
-        ),
-      ];
-
-      // PantryScreen is stateless; host the state like MainNavigation does.
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: StatefulBuilder(
-              builder: (context, setState) => PantryScreen(
-                items: items,
-                onUpdateItem: (updated) => setState(() => items[0] = updated),
+  testWidgets('SDG recipe and food-waste actions open real callbacks', (
+    tester,
+  ) async {
+    var recipeOpened = false;
+    var wasteOpened = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PantryScreen(
+            suggestions: [
+              (
+                name: 'Sup Sayur',
+                imageAsset: '',
+                coverage: .75,
+                onOpen: () => recipeOpened = true,
               ),
-            ),
+            ],
+            onOpenWaste: () => wasteOpened = true,
           ),
         ),
-      );
-
-      expect(find.text('2 butir'), findsOneWidget);
-
-      // Tap + button
-      await tester.tap(find.byIcon(Icons.add));
-      await tester.pump();
-
-      expect(find.text('3 butir'), findsOneWidget);
-
-      // Tap - button
-      await tester.tap(find.byIcon(Icons.remove));
-      await tester.pump();
-
-      expect(find.text('2 butir'), findsOneWidget);
-    });
-
-    testWidgets('renders directly without own Scaffold or AppBar', (
-      tester,
-    ) async {
-      const widget = PantryScreen();
-      // PantryScreen root should not be Scaffold
-      final element = widget.createElement();
-      expect(element, isNotNull);
-    });
+      ),
+    );
+    await tester.ensureVisible(find.text('Masak dari stok'));
+    await tester.tap(find.text('Masak dari stok'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sup Sayur'));
+    await tester.tap(find.text('Sup Sayur'));
+    expect(recipeOpened, isTrue);
+    await tester.ensureVisible(find.text('Catat sisa makanan'));
+    await tester.tap(find.text('Catat sisa makanan'));
+    expect(wasteOpened, isTrue);
   });
 }

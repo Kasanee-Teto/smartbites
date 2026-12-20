@@ -1,410 +1,817 @@
-// Owner: Gilbert | FR: FR-18, FR-19, FR-20, FR-21
-// Design: stitch_smartbites_meal_budget_planner/smartbites_belanja_pantry/code.html
-
-import 'package:budget_bites/core/constants/app_constants.dart';
-import 'package:budget_bites/core/theme/app_colors.dart';
+// Owner: Gilbert | FR-18..FR-21
+import 'package:budget_bites/core/theme/editorial_theme.dart';
+import 'package:budget_bites/core/utils/formatters.dart';
+import 'package:budget_bites/core/widgets/asset_image.dart';
+import 'package:budget_bites/features/pantry/logic/pantry_expiry.dart';
 import 'package:budget_bites/features/pantry/models/pantry_item.dart';
+import 'package:budget_bites/features/pantry/widgets/discard_item_sheet.dart';
 import 'package:budget_bites/features/pantry/widgets/pantry_item_tile.dart';
+import 'package:budget_bites/features/pantry/widgets/pantry_priority_card.dart';
 import 'package:flutter/material.dart';
 
-String _formatQty(double quantity) {
-  if (quantity == quantity.roundToDouble()) {
-    return quantity.toInt().toString();
-  }
-  return quantity.toString();
-}
+typedef PantryRecipeSuggestion = ({
+  String name,
+  String imageAsset,
+  double coverage,
+  VoidCallback onOpen,
+});
 
-/// Pantry inventory with grouped categories, critical stock alert banner,
-/// expiry alerts, and quantity stepper adjustments (FR-18..FR-21).
-///
-/// State lives in MainNavigation (see docs/integration_contract.md).
-/// Embedded inside GroceryScreen's TabBarView (no separate Scaffold or AppBar).
-class PantryScreen extends StatelessWidget {
+typedef PantryDiscardCallback = Future<void> Function(
+  PantryItem item, {
+  required bool buyAgain,
+});
+
+class PantryScreen extends StatefulWidget {
   const PantryScreen({
     super.key,
     this.items = const [],
-    this.onAddItem,
-    this.onUpdateItem,
-    this.onDeleteItem,
+    this.today,
+    this.suggestions = const [],
+    this.onOpenWaste,
+    this.onDiscardItem,
   });
+
   final List<PantryItem> items;
-  final ValueChanged<PantryItem>? onAddItem;
-  final ValueChanged<PantryItem>? onUpdateItem;
-  final ValueChanged<String>? onDeleteItem;
+  final DateTime? today;
+  final List<PantryRecipeSuggestion> suggestions;
+  final VoidCallback? onOpenWaste;
 
-  List<PantryItem> get _items => items;
+  final PantryDiscardCallback? onDiscardItem;
 
-  Widget _buildSummaryItem(
-    BuildContext context, {
-    required String label,
-    required String value,
-    required Color color,
-    required IconData icon,
-  }) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+  @override
+  State<PantryScreen> createState() => _PantryScreenState();
+}
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 4),
-            Text(
-              value,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
+class _PantryScreenState extends State<PantryScreen> {
+  final _search = TextEditingController();
+
+  String? _category;
+  bool _sortByName = false;
+  bool _isDiscarding = false;
+
+  PantryExpiryFilter _expiryFilter = PantryExpiryFilter.all;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
-  Widget _buildSummaryCard(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+  // ==========================================================
+  // DISCARD INGREDIENT
+  // ==========================================================
 
-    final totalItems = _items.length;
-    final lowStockCount = _items
-        .where((item) => item.quantity <= item.minQuantity)
-        .length;
-    final expiredCount = _items
-        .where(
-          (item) => getExpiryStatus(item.expiryDate) == ExpiryStatus.expired,
-        )
-        .length;
+  Future<void> _confirmDiscard(PantryItem item) async {
+    final handler = widget.onDiscardItem;
 
-    return Card(
-      margin: const EdgeInsets.fromLTRB(
-        AppConstants.spaceMd,
-        12,
-        AppConstants.spaceMd,
-        8,
-      ),
-      elevation: 0,
-      color: colorScheme.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: _buildSummaryItem(
-                context,
-                label: 'Total Bahan',
-                value: '$totalItems',
-                color: colorScheme.primary,
-                icon: Icons.inventory_2_outlined,
-              ),
+    if (handler == null || _isDiscarding) return;
+
+    final today = widget.today ?? DateTime.now();
+
+    if (!isPantryItemExpired(item, today)) return;
+
+    setState(() => _isDiscarding = true);
+
+    try {
+      final buyAgain = await DiscardItemSheet.show(context, item);
+
+      // Null means user cancelled.
+      if (buyAgain == null || !mounted) return;
+
+      await handler(item, buyAgain: buyAgain);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              buyAgain
+                  ? '${item.name} dibuang, dicatat, '
+                        'dan ditambahkan ke daftar belanja.'
+                  : '${item.name} berhasil dibuang '
+                        'dan dicatat.',
             ),
-            Container(
-              height: 36,
-              width: 1,
-              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-            ),
-            Expanded(
-              child: _buildSummaryItem(
-                context,
-                label: 'Stok Menipis',
-                value: '$lowStockCount',
-                color: AppColors.harvestAmber,
-                icon: Icons.warning_amber_rounded,
-              ),
-            ),
-            Container(
-              height: 36,
-              width: 1,
-              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-            ),
-            Expanded(
-              child: _buildSummaryItem(
-                context,
-                label: 'Kedaluwarsa',
-                value: '$expiredCount',
-                color: colorScheme.error,
-                icon: Icons.error_outline_rounded,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } on Exception catch (error, stackTrace) {
+      debugPrint('Failed to discard pantry item: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (!mounted) return;
+    }
   }
 
-  /// Critical Stock Alert banner modeled after lines 248-282 of
-  /// `smartbites_belanja_pantry/code.html` (FR-19).
-  Widget _buildCriticalStockBanner(
-    BuildContext context,
-    List<PantryItem> lowStockItems,
-  ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
+  // ==========================================================
+  // MAIN SCREEN
+  // ==========================================================
 
-    return Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spaceMd,
-        vertical: 6,
-      ),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colorScheme.errorContainer.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.warning_amber_rounded,
-                size: 18,
-                color: colorScheme.error,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Stok Menipis & Kritis',
-                  style: textTheme.labelMedium?.copyWith(
-                    color: colorScheme.error,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                '${lowStockItems.length} Bahan Wajib Isi',
-                style: textTheme.labelSmall?.copyWith(
-                  color: colorScheme.error,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          for (final item in lowStockItems.take(2))
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(
-                    AppConstants.radiusDefault,
-                  ),
-                ),
+  @override
+  Widget build(BuildContext context) {
+    final colors = EditorialTheme.of(context);
+    final theme = colors.theme;
+    final c = theme.colorScheme;
+
+    final today = widget.today ?? DateTime.now();
+
+    final stock = stockedPantryItems(widget.items);
+
+    final usableStock = usablePantryItems(stock, today);
+
+    final expiredStock = expiredPantryItems(stock, today);
+
+    final expiringSoonStock = expiringSoonPantryItems(stock, today);
+
+    final categories = stock.map((item) => item.category).toSet().toList();
+
+    final selectedCategory = categories.contains(_category) ? _category : null;
+
+    final query = _search.text.trim().toLowerCase();
+
+    final visible =
+        stock.where((item) {
+          final matchesCategory =
+              selectedCategory == null || item.category == selectedCategory;
+
+          final matchesSearch = item.name.toLowerCase().contains(query);
+
+          final matchesExpiry = matchesPantryExpiryFilter(
+            item,
+            today,
+            _expiryFilter,
+          );
+
+          return matchesCategory && matchesSearch && matchesExpiry;
+        }).toList()..sort(
+          (a, b) => _sortByName
+              ? a.name.compareTo(b.name)
+              : a.expiryDate.compareTo(b.expiryDate),
+        );
+
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns =
+            ((constraints.maxWidth - 32) / (145 * scale.clamp(1.0, 2.0)))
+                .floor()
+                .clamp(1, 4);
+
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              sliver: SliverToBoxAdapter(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Search and sort
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
-                          child: Text(
-                            '${item.name} (${item.category})',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.onSurface,
+                          child: TextField(
+                            controller: _search,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              hintText: 'Cari bahan pantry',
+                              hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                                color: c.onSurfaceVariant,
+                              ),
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              suffixIcon: query.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Hapus pencarian',
+                                      icon: const Icon(Icons.close_rounded),
+                                      onPressed: () {
+                                        setState(_search.clear);
+                                      },
+                                    ),
                             ),
                           ),
                         ),
+
                         const SizedBox(width: 8),
+
+                        PopupMenuButton<bool>(
+                          tooltip: 'Urutkan bahan',
+                          icon: const Icon(Icons.tune_rounded),
+                          color: colors.surface,
+                          onSelected: (value) {
+                            setState(() {
+                              _sortByName = value;
+                            });
+                          },
+                          itemBuilder: (_) => [
+                            CheckedPopupMenuItem(
+                              value: false,
+                              checked: !_sortByName,
+                              child: const Text('kadaluarsa terdekat'),
+                            ),
+                            CheckedPopupMenuItem(
+                              value: true,
+                              checked: _sortByName,
+                              child: const Text('Nama bahan'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    PantryPriorityCard(items: stock, today: today),
+                    if (expiredStock.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      _buildExpiredWarning(colors, expiredStock),
+                    ],
+                    const SizedBox(height: 16),
+                    _buildWasteReduction(colors, usableStock),
+
+                    const SizedBox(height: 24),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Bahan tersimpan',
+                            style: colors.heading(),
+                          ),
+                        ),
+
                         Text(
-                          'Sisa ${_formatQty(item.quantity)} / min ${_formatQty(item.minQuantity)} ${item.unit}',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colorScheme.error,
-                            fontWeight: FontWeight.w700,
+                          '${visible.length} dari '
+                          '${stock.length} bahan',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.muted,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(
-                        AppConstants.radiusFull,
-                      ),
-                      child: LinearProgressIndicator(
-                        value: item.minQuantity > 0
-                            ? (item.quantity / (item.minQuantity * 2)).clamp(
-                                0.08,
-                                1.0,
-                              )
-                            : 0.2,
-                        minHeight: 6,
-                        backgroundColor: colorScheme.surfaceContainerHighest,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          colorScheme.error,
+
+                    const SizedBox(height: 12),
+
+                    _buildExpiryFilters(
+                      colors,
+                      total: stock.length,
+                      fresh: usableStock.length - expiringSoonStock.length,
+                      expiringSoon: expiringSoonStock.length,
+                      expired: expiredStock.length,
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    if (categories.isNotEmpty)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final category in <String?>[
+                              null,
+                              ...categories,
+                            ]) ...[
+                              ChoiceChip(
+                                label: Text(
+                                  category ?? 'Semua kategori',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: selectedCategory == category
+                                        ? c.onPrimary
+                                        : colors.ink,
+                                  ),
+                                ),
+                                selected: selectedCategory == category,
+                                selectedColor: c.primary,
+                                showCheckmark: false,
+                                onSelected: (_) {
+                                  setState(() {
+                                    _category = category;
+                                  });
+                                },
+                              ),
+
+                              const SizedBox(width: 8),
+                            ],
+                          ],
                         ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+
+            if (visible.isEmpty)
+              SliverToBoxAdapter(
+                child: _buildEmptyState(colors, isStockEmpty: stock.isEmpty),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                sliver: SliverList.builder(
+                  itemCount: (visible.length + columns - 1) ~/ columns,
+                  itemBuilder: (context, row) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (var column = 0; column < columns; column++) ...[
+                            if (column != 0) const SizedBox(width: 16),
+
+                            Expanded(
+                              child: _buildGridItem(
+                                visible,
+                                row * columns + column,
+                                today,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  // ==========================================================
+  // INVENTORY GRID ITEM
+  // ==========================================================
+
+  Widget _buildGridItem(List<PantryItem> items, int index, DateTime today) {
+    if (index >= items.length) {
+      return const SizedBox.shrink();
+    }
+
+    final item = items[index];
+    final isExpired = isPantryItemExpired(item, today);
+
+    return PantryItemTile(
+      key: ValueKey(item.id),
+      item: item,
+      today: today,
+      onDiscard: isExpired && !_isDiscarding && widget.onDiscardItem != null
+          ? () => _confirmDiscard(item)
+          : null,
+    );
+  }
+
+  // ==========================================================
+  // EXPIRED INGREDIENT WARNING
+  // ==========================================================
+
+  Widget _buildExpiredWarning(
+    EditorialTheme colors,
+    List<PantryItem> expiredItems,
+  ) {
+    final theme = colors.theme;
+    final c = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final warningColor = isDark
+        ? const Color(0xFFDDBB72)
+        : const Color(0xFF967024);
+
+    final warningBackground = isDark
+        ? const Color(0xFF40351F)
+        : const Color(0xFFF1EAD5);
+
+    final knownLoss = expiredItems
+        .where((item) => item.unitPrice > 0)
+        .fold<int>(0, (total, item) => total + item.price);
+
+    final hasUnknownPrice = expiredItems.any((item) => item.unitPrice <= 0);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.soft,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: warningBackground,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  color: warningColor,
+                  size: 24,
+                ),
+              ),
+
+              const SizedBox(width: 12),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bahan kadaluarsa',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: colors.ink,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+
+                    const SizedBox(height: 4),
+
+                    Text(
+                      '${expiredItems.length} bahan perlu diperiksa',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: warningColor,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCategoryHeader(
-    BuildContext context,
-    String category,
-    int count,
-  ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppConstants.spaceMd,
-        14,
-        AppConstants.spaceMd,
-        4,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 4,
-            height: 18,
-            decoration: BoxDecoration(
-              color: colorScheme.primary,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            category,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-            ),
-            child: Text(
-              '$count item',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Center(
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.kitchen_outlined,
-                size: 72,
-                color: colorScheme.outline,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Pantry kosong',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Belum ada bahan makanan yang tersimpan di pantry Anda.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
             ],
           ),
-        ),
+
+          const SizedBox(height: 12),
+
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: colors.sage,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.account_balance_wallet_outlined,
+                    color: colors.green,
+                    size: 20,
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Potensi kerugian',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colors.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+
+                      const SizedBox(height: 4),
+
+                      Text(
+                        formatRupiah(knownLoss),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: colors.ink,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+
+                      if (hasUnknownPrice) ...[
+                        const SizedBox(height: 4),
+
+                        Text(
+                          'Belum mencakup bahan tanpa harga',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.muted,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          FilledButton(
+            onPressed: () {
+              setState(() {
+                _expiryFilter = PantryExpiryFilter.expired;
+                _category = null;
+                _search.clear();
+              });
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: c.primary,
+              foregroundColor: c.onPrimary,
+              minimumSize: const Size(double.infinity, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              textStyle: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.1,
+              ),
+            ),
+            child: const Row(
+              children: [
+                SizedBox(width: 18),
+                Expanded(
+                  child: Text('Kelola bahan', textAlign: TextAlign.center),
+                ),
+                Icon(Icons.arrow_forward_rounded, size: 18),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_items.isEmpty) {
-      return _buildEmptyState(context);
-    }
+  // ==========================================================
+  // EXPIRATION FILTERS
+  // ==========================================================
 
-    final lowStockItems = _items
-        .where((item) => item.quantity <= item.minQuantity)
-        .toList();
+  Widget _buildExpiryFilters(
+    EditorialTheme colors, {
+    required int total,
+    required int fresh,
+    required int expiringSoon,
+    required int expired,
+  }) {
+    final theme = colors.theme;
+    final c = theme.colorScheme;
 
-    // Group items by category (FR-18)
-    final groupedItems = <String, List<PantryItem>>{};
-    for (final item in _items) {
-      groupedItems.putIfAbsent(item.category, () => []).add(item);
-    }
-
-    // Sort categories alphabetically
-    final sortedCategories = groupedItems.keys.toList()..sort();
-
-    // Single flat ListView with mixed header + item children
-    final listChildren = <Widget>[
-      _buildSummaryCard(context),
-      if (lowStockItems.isNotEmpty)
-        _buildCriticalStockBanner(context, lowStockItems),
+    final filters = [
+      (value: PantryExpiryFilter.all, label: 'Semua', count: total),
+      (value: PantryExpiryFilter.fresh, label: 'Segar', count: fresh),
+      (value: PantryExpiryFilter.expired, label: 'kadaluarsa', count: expired),
     ];
 
-    for (final category in sortedCategories) {
-      final categoryItems = groupedItems[category]!;
-      listChildren.add(
-        _buildCategoryHeader(context, category, categoryItems.length),
-      );
-      for (final item in categoryItems) {
-        listChildren.add(
-          PantryItemTile(
-            key: ValueKey(item.id),
-            item: item,
-            onQuantityChanged: (newQuantity) {
-              onUpdateItem?.call(item.copyWith(quantity: newQuantity));
-            },
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final filter in filters) ...[
+            ChoiceChip(
+              selected: _expiryFilter == filter.value,
+              showCheckmark: false,
+              selectedColor: filter.value == PantryExpiryFilter.expired
+                  ? c.error
+                  : colors.green,
+              backgroundColor: colors.soft,
+              side: BorderSide(color: colors.border),
+              label: Text(
+                '${filter.label} (${filter.count})',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: _expiryFilter == filter.value
+                      ? filter.value == PantryExpiryFilter.expired
+                            ? c.onError
+                            : c.onPrimary
+                      : colors.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              onSelected: (_) {
+                setState(() {
+                  _expiryFilter = filter.value;
+                });
+              },
+            ),
+
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================
+  // EMPTY STATE
+  // ==========================================================
+
+  Widget _buildEmptyState(EditorialTheme colors, {required bool isStockEmpty}) {
+    final theme = colors.theme;
+
+    final isExpiredFilter = _expiryFilter == PantryExpiryFilter.expired;
+
+    return Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        children: [
+          Icon(
+            isExpiredFilter && !isStockEmpty
+                ? Icons.check_circle_outline_rounded
+                : Icons.kitchen_outlined,
+            size: 44,
+            color: colors.muted,
           ),
-        );
-      }
-    }
 
-    listChildren.add(const SizedBox(height: 88));
+          const SizedBox(height: 12),
 
-    return ListView(
-      padding: const EdgeInsets.only(top: 4, bottom: 16),
-      children: listChildren,
+          Text(
+            isStockEmpty
+                ? 'Pantry kosong'
+                : isExpiredFilter
+                ? 'Tidak ada bahan kadaluarsa ditemukan'
+                : 'Bahan tidak ditemukan',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
+
+          const SizedBox(height: 6),
+
+          Text(
+            isStockEmpty
+                ? 'Bahan dari belanja akan muncul di sini.'
+                : isExpiredFilter
+                ? 'Tidak ada bahan kadaluarsa '
+                      'yang cocok dengan filter'
+                : 'Coba kata kunci atau filter lain',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
+          ),
+
+          if (!isStockEmpty) ...[
+            const SizedBox(height: 12),
+
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _search.clear();
+                  _category = null;
+                  _expiryFilter = PantryExpiryFilter.all;
+                });
+              },
+              child: const Text('Reset filter'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================
+  // COOK FROM PANTRY
+  // ==========================================================
+
+  Widget _buildWasteReduction(
+    EditorialTheme colors,
+    List<PantryItem> usableStock,
+  ) {
+    final theme = colors.theme;
+
+    // Suggestions must be calculated from usable stock
+    // by the parent recipe recommendation logic.
+    final suggestions =
+        usableStock.isEmpty
+              ? <PantryRecipeSuggestion>[]
+              : widget.suggestions
+                    .where((suggestion) => suggestion.coverage > 0)
+                    .toList()
+          ..sort((a, b) => b.coverage.compareTo(a.coverage));
+
+    return Material(
+      color: colors.soft,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.border),
+      ),
+      child: ExpansionTile(
+        // Remove unwanted horizontal lines.
+        shape: const Border(),
+        collapsedShape: const Border(),
+
+        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+
+        leading: Icon(Icons.eco_outlined, color: colors.green),
+
+        iconColor: colors.green,
+        collapsedIconColor: colors.green,
+
+        title: Text(
+          'Masak dari stok',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: colors.green,
+          ),
+        ),
+
+        subtitle: Text(
+          suggestions.isEmpty
+              ? 'Belum ada rekomendasi resep'
+              : '${suggestions.length} saran resep '
+                    'untuk mengurangi sisa',
+          style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
+        ),
+
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+
+        children: [
+          if (suggestions.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.restaurant_menu_rounded,
+                    size: 32,
+                    color: colors.muted,
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Text(
+                    usableStock.isEmpty
+                        ? 'Tidak ada stok bahan yang '
+                              'belum kadaluarsa'
+                        : 'Belum ada resep yang cocok '
+                              'dengan stok saat ini',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  Text(
+                    'Periksa pantry atau tambahkan '
+                    'bahan baru melalui daftar belanja',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          for (final suggestion in suggestions)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+
+              leading: AssetImageWithFallback(
+                assetPath: suggestion.imageAsset,
+                width: 52,
+                height: 52,
+                fallbackIcon: Icons.restaurant_menu,
+                borderRadius: BorderRadius.circular(10),
+              ),
+
+              title: Text(
+                suggestion.name,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+
+              subtitle: Text(
+                '${(suggestion.coverage * 100).round()}% '
+                'perkiraan kecocokan bahan',
+              ),
+
+              trailing: const Icon(Icons.chevron_right_rounded),
+
+              onTap: suggestion.onOpen,
+            ),
+
+          if (widget.onOpenWaste != null) ...[
+            const SizedBox(height: 8),
+
+            TextButton.icon(
+              onPressed: widget.onOpenWaste,
+              icon: const Icon(Icons.delete_outline_rounded),
+              label: const Text('Catat sisa makanan'),
+              style: TextButton.styleFrom(foregroundColor: colors.green),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

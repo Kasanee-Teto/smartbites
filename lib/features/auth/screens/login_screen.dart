@@ -4,7 +4,6 @@
 import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/widgets/app_logo.dart';
 import 'package:budget_bites/core/widgets/responsive_layout.dart';
-import 'package:budget_bites/core/widgets/sdg_badge.dart';
 import 'package:budget_bites/features/auth/screens/register_screen.dart';
 import 'package:budget_bites/features/auth/services/local_auth_service.dart';
 import 'package:flutter/material.dart';
@@ -158,38 +157,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: AppConstants.spaceMd),
-            const Center(
-              child: Wrap(
-                spacing: AppConstants.spaceSm,
-                runSpacing: AppConstants.spaceXs,
-                alignment: WrapAlignment.center,
-                children: [SdgBadge.sdg3(), SdgBadge.sdg12()],
-              ),
-            ),
-            const SizedBox(height: AppConstants.spaceLg),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                border: Border.all(color: colors.outlineVariant.withAlpha(100)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline, size: 18, color: colors.primary),
-                  const SizedBox(width: AppConstants.spaceSm),
-                  Expanded(
-                    child: Text(
-                      'Mode demo lokal — data tersimpan di perangkat ini tanpa backend.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
             const SizedBox(height: AppConstants.spaceMd),
             if (_errorMessage != null) ...[
               Container(

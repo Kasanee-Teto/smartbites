@@ -307,7 +307,9 @@ void main() {
             .every((ring) => ring.value == 0),
         isTrue,
       );
-      expect(find.text('Data 0/1'), findsWidgets);
+      expect(find.text('Data belum lengkap'), findsOneWidget);
+      expect(find.text('Belum tersedia'), findsWidgets);
+      expect(find.text('0%'), findsNothing);
     },
   );
 
@@ -603,17 +605,29 @@ void main() {
     tester,
   ) async {
     final meal = mockBuyMeals.first;
-    await tester.pumpWidget(_app(MealDetailScreen(meal: meal)));
+    await tester.pumpWidget(
+      _app(
+        MealDetailScreen(
+          meal: meal,
+          onAddToGrocery: (_, _) =>
+              fail('Ready-to-eat meals cannot add recipe ingredients'),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Tambah bahan ke belanja'), findsNothing);
     expect(find.text('Cara memasak'), findsNothing);
     expect(find.text('Informasi alergen'), findsOneWidget);
     expect(find.text(meal.allergens.join(', ')), findsOneWidget);
-    expect(find.text('• ${meal.ingredients.first}'), findsOneWidget);
+    final nutrition = tester.widget<NutritionSummary>(
+      find.byType(NutritionSummary),
+    );
+    expect(nutrition.meals.single, same(meal));
+    expect(nutrition.entries.single.mealId, meal.id);
+    expect(find.text('Beli siap makan'), findsWidgets);
+    expect(find.text('• ${meal.ingredients.first}'), findsNothing);
     expect(
-      find.text(
-        'Perkiraan bahan per porsi. Komposisi dan alergen dapat berbeda menurut penjual.',
-      ),
+      find.text('Tidak ada daftar bahan dan resep pada makanan siap saji'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);

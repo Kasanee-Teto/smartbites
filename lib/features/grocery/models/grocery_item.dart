@@ -9,6 +9,7 @@ class GroceryItem {
     required this.price,
     this.isChecked = false,
     this.imageAsset = '',
+    this.packCount = 1,
   });
   final String id;
   final String name;
@@ -17,6 +18,13 @@ class GroceryItem {
   final int price;
   final bool isChecked;
   final String imageAsset;
+  final int packCount;
+
+  GroceryItem withPackCount(int count) => copyWith(
+    packCount: count,
+    quantity: quantity / packCount * count,
+    price: (price / packCount * count).round(),
+  );
 
   GroceryItem copyWith({
     String? id,
@@ -26,6 +34,7 @@ class GroceryItem {
     int? price,
     bool? isChecked,
     String? imageAsset,
+    int? packCount,
   }) {
     return GroceryItem(
       id: id ?? this.id,
@@ -35,6 +44,7 @@ class GroceryItem {
       price: price ?? this.price,
       isChecked: isChecked ?? this.isChecked,
       imageAsset: imageAsset ?? this.imageAsset,
+      packCount: packCount ?? this.packCount,
     );
   }
 }

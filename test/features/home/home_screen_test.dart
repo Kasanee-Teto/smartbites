@@ -187,7 +187,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Belum ada menu terjadwal hari ini'), findsOneWidget);
     expect(
-      find.text('Belum ada bahan yang perlu diprioritaskan'),
+      find.text('Belum ada bahan yang mendekati kedaluwarsa.'),
       findsOneWidget,
     );
     await _tap(tester, find.text('Rencanakan menu'));
