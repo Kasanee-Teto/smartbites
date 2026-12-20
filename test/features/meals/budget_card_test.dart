@@ -16,7 +16,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Budget makan minggu Ini'), findsOneWidget);
+      expect(find.text('Budget makan minggu ini'), findsOneWidget);
       expect(find.text('Rp 235.000'), findsOneWidget);
       expect(find.text('/ Rp 300.000'), findsOneWidget);
       expect(find.text('78%'), findsOneWidget);
@@ -52,6 +52,27 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Atur di Profil'), findsOneWidget);
+
+      // 4. External spend caption and remainingDays <= 0
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: BudgetCard(
+              spent: 250000,
+              budget: 300000,
+              remainingDays: 0,
+              externalSpend: 15000,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Hari terakhir minggu ini'), findsOneWidget);
+      expect(
+        find.textContaining('Termasuk jajan / makan di luar: Rp 15.000'),
+        findsOneWidget,
+      );
     },
   );
 }

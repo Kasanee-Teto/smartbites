@@ -1,48 +1,50 @@
-// Owner: Louis | FR: FR-30, FR-31, FR-35 (hooks: FR-32, FR-33, FR-34)
-// Design references:
-// - stitch_smartbites_meal_budget_planner/smartbites_modal_catat_cepat_1/code.html
-// - stitch_smartbites_meal_budget_planner/smartbites_modal_catat_cepat_2/code.html
+// Owner: Louis | FR: FR-30, FR-33, FR-34, FR-35 (PRD v1.2 — Option B Quick Log)
+// Modal bottom sheet khusus 2 aksi di luar layar utama (<= 2 ketukan):
+// 1. Catat Jajan / Makan di Luar (juga dipakai untuk "Ganti" menu terjadwal)
+// 2. Catat Sisa Makanan (atau konfirmasi tanpa sisa makanan hari ini)
 
 import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
-import 'package:budget_bites/core/widgets/asset_image.dart';
-import 'package:budget_bites/features/meals/models/meal.dart';
-import 'package:budget_bites/features/meals/models/planned_meal.dart';
 import 'package:budget_bites/features/pantry/models/pantry_item.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-/// Modal Bottom Sheet interaktif "Catat Cepat" untuk mencatat asupan air minum,
-/// menandai menu makanan yang selesai disantap, serta mencatat makanan terbuang
-/// secara kilat dalam maksimal 2 ketukan (PRD T5, T6, FR-30..35).
+typedef ExternalMealLogCallback = void Function(
+  String name,
+  int cost, {
+  String? replacedPlannedMealId,
+});
+
+const List<({String name, int cost, IconData icon})> _quickExternalPresets = [
+  (name: 'Warteg / Nasi Rames', cost: 15000, icon: Icons.rice_bowl_outlined),
+  (name: 'Bakso / Mie Ayam', cost: 15000, icon: Icons.ramen_dining_outlined),
+  (name: 'Gorengan / Camilan', cost: 8000, icon: Icons.bakery_dining_outlined),
+  (name: 'Kopi / Es Teh', cost: 10000, icon: Icons.local_cafe_outlined),
+];
+
+/// Bottom sheet "Catat Cepat" yang difokuskan pada dua aksi di luar Beranda:
+/// **Jajan / Makan di Luar** dan **Sisa Makanan**.
 class QuickLogSheet extends StatefulWidget {
   const QuickLogSheet({
-    required this.dailyWaterTargetMl,
-    required this.currentWaterMl,
-    required this.todayPlannedMeals,
-    required this.mealCatalog,
-    required this.onLogWater,
-    required this.onMarkMealEaten,
+    required this.onLogExternalMeal,
     required this.onLogWaste,
     required this.onNoWaste,
     super.key,
     this.initialTab = 0,
-    this.lastWaterMl = 250,
     this.pantryItems = const [],
-    this.onOpenWasteForm,
     this.pantryEntries = const [],
+    this.replacingPlannedMealId,
+    this.replacingMealName,
+    this.onOpenWasteForm,
     this.onClose,
   });
 
-  final int dailyWaterTargetMl;
-  final int currentWaterMl;
   final int initialTab;
-  final int lastWaterMl;
-  final List<PlannedMeal> todayPlannedMeals;
-  final List<Meal> mealCatalog;
   final List<PantryItem> pantryItems;
   final List<({String name, int basePrice})> pantryEntries;
-  final ValueChanged<int> onLogWater;
-  final ValueChanged<PlannedMeal> onMarkMealEaten;
+  final String? replacingPlannedMealId;
+  final String? replacingMealName;
+  final ExternalMealLogCallback onLogExternalMeal;
   final void Function(String itemName, String portion, int estimatedLoss)
   onLogWaste;
   final VoidCallback onNoWaste;
@@ -55,17 +57,48 @@ class QuickLogSheet extends StatefulWidget {
 
 class _QuickLogSheetState extends State<QuickLogSheet> {
   late int _selectedTab;
+  final _nameController = TextEditingController();
+  final _costController = TextEditingController();
+  String? _nameError;
+  String? _costError;
 
   @override
   void initState() {
     super.initState();
-    _selectedTab = widget.initialTab.clamp(0, 2);
+    _selectedTab = widget.initialTab.clamp(0, 1);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _costController.dispose();
+    super.dispose();
+  }
+
+  void _submitCustomExternalMeal() {
+    final name = _nameController.text.trim();
+    final rawCost = _costController.text.replaceAll(RegExp('[^0-9]'), '');
+    final cost = int.tryParse(rawCost) ?? 0;
+
+    setState(() {
+      _nameError = name.isEmpty ? 'Nama makanan wajib diisi' : null;
+      _costError = cost <= 0 ? 'Masukkan nominal lebih dari Rp 0' : null;
+    });
+
+    if (_nameError != null || _costError != null) return;
+
+    widget.onLogExternalMeal(
+      name,
+      cost,
+      replacedPlannedMealId: widget.replacingPlannedMealId,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colors = theme.colorScheme;
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -76,41 +109,45 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
           width: double.infinity,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerLowest,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+            color: colors.surfaceContainerLowest,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              padding: EdgeInsets.fromLTRB(
+                AppConstants.spaceMd,
+                0,
+                AppConstants.spaceMd,
+                AppConstants.spaceMd + viewInsetsBottom,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(
                     child: Container(
-                      margin: const EdgeInsets.only(top: 10, bottom: 20),
+                      margin: const EdgeInsets.only(top: 10, bottom: 16),
                       width: 36,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(100),
+                        color: colors.outlineVariant,
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusFull,
+                        ),
                       ),
                     ),
                   ),
-                  _buildHeader(context, theme, colorScheme),
-                  const SizedBox(height: 20),
-                  _buildTabSwitcher(context, theme, colorScheme),
-                  const SizedBox(height: 20),
+                  _buildHeader(context, theme, colors),
+                  const SizedBox(height: AppConstants.spaceMd),
+                  _buildTabSwitcher(theme, colors),
+                  const SizedBox(height: AppConstants.spaceMd),
                   Flexible(
                     child: SingleChildScrollView(
-                      padding: EdgeInsets.zero,
                       physics: const ClampingScrollPhysics(),
-                      child: switch (_selectedTab) {
-                        0 => _buildWaterPane(context, theme, colorScheme),
-                        1 => _buildMealPane(context, theme, colorScheme),
-                        _ => _buildWastePane(context, theme, colorScheme),
-                      },
+                      child: _selectedTab == 0
+                          ? _buildExternalMealPane(theme, colors)
+                          : _buildWastePane(theme, colors),
                     ),
                   ),
                 ],
@@ -122,25 +159,21 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // HEADER & TAB CONTROLS
-  // ---------------------------------------------------------------------------
-
   Widget _buildHeader(
     BuildContext context,
     ThemeData theme,
-    ColorScheme colorScheme,
+    ColorScheme colors,
   ) {
     return Row(
       children: [
         Container(
-          width: 46,
-          height: 46,
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(16),
+            color: colors.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(Icons.bolt_rounded, color: colorScheme.primary),
+          child: Icon(Icons.add_circle_outline_rounded, color: colors.primary),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -151,14 +184,13 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                 'Catat Cepat',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: colorScheme.onSurface,
+                  color: colors.onSurface,
                 ),
               ),
-              const SizedBox(height: 4),
               Text(
-                'Catat aktivitas harian dalam 2 ketukan',
+                'Catat jajan di luar atau sisa makanan dalam 2 ketukan',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                  color: colors.onSurfaceVariant,
                 ),
               ),
             ],
@@ -173,15 +205,11 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
     );
   }
 
-  Widget _buildTabSwitcher(
-    BuildContext context,
-    ThemeData theme,
-    ColorScheme colorScheme,
-  ) {
+  Widget _buildTabSwitcher(ThemeData theme, ColorScheme colors) {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainer,
+        color: colors.surfaceContainer,
         borderRadius: BorderRadius.circular(AppConstants.radiusFull),
       ),
       child: Row(
@@ -189,30 +217,20 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
           Expanded(
             child: _buildTabButton(
               index: 0,
-              icon: Icons.water_drop_outlined,
-              label: 'Minum',
+              icon: Icons.storefront_outlined,
+              label: 'Jajan / Makan di Luar',
               theme: theme,
-              colorScheme: colorScheme,
+              colors: colors,
             ),
           ),
           const SizedBox(width: 4),
           Expanded(
             child: _buildTabButton(
               index: 1,
-              icon: Icons.restaurant_rounded,
-              label: 'Makan',
-              theme: theme,
-              colorScheme: colorScheme,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: _buildTabButton(
-              index: 2,
               icon: Icons.delete_outline_rounded,
-              label: 'Food Waste',
+              label: 'Sisa Makanan',
               theme: theme,
-              colorScheme: colorScheme,
+              colors: colors,
             ),
           ),
         ],
@@ -225,510 +243,238 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
     required IconData icon,
     required String label,
     required ThemeData theme,
-    required ColorScheme colorScheme,
+    required ColorScheme colors,
   }) {
     final isSelected = _selectedTab == index;
-
-    return InkWell(
-      onTap: () => setState(() => _selectedTab = index),
-      borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-        decoration: BoxDecoration(
-          color: isSelected ? colorScheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected
-                  ? colorScheme.onPrimary
-                  : colorScheme.onSurfaceVariant,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: InkWell(
+        onTap: () => setState(() => _selectedTab = index),
+        borderRadius: BorderRadius.circular(AppConstants.radiusFull),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppConstants.minTouchTarget,
+          ),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            decoration: BoxDecoration(
+              color: isSelected ? colors.primary : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppConstants.radiusFull),
             ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
                   color: isSelected
-                      ? colorScheme.onPrimary
-                      : colorScheme.onSurfaceVariant,
+                      ? colors.onPrimary
+                      : colors.onSurfaceVariant,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      color: isSelected
+                          ? colors.onPrimary
+                          : colors.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // TAB 1: MINUM (WATER LOGGING)
-  // ---------------------------------------------------------------------------
+  Widget _buildExternalMealPane(ThemeData theme, ColorScheme colors) {
+    final replacingName = widget.replacingMealName;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (replacingName != null && replacingName.isNotEmpty) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: colors.secondaryFixed.withAlpha(140),
+              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.swap_horiz_rounded,
+                  size: 20,
+                  color: colors.onSecondaryFixed,
+                ),
+                const SizedBox(width: AppConstants.spaceSm),
+                Expanded(
+                  child: Text(
+                    'Mengganti menu: $replacingName',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.onSecondaryFixed,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppConstants.spaceMd),
+        ],
+        Text(
+          'Pilih cepat (1 ketukan)',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: AppConstants.spaceSm),
+        for (final preset in _quickExternalPresets)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => widget.onLogExternalMeal(
+                  preset.name,
+                  preset.cost,
+                  replacedPlannedMealId: widget.replacingPlannedMealId,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppConstants.minTouchTarget,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            preset.icon,
+                            size: 20,
+                            color: colors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            preset.name,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colors.onSurface,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          formatRupiah(preset.cost),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: AppConstants.spaceSm),
+        Text(
+          'Atau catat nominal sendiri',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: AppConstants.spaceSm),
+        TextField(
+          controller: _nameController,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.next,
+          onChanged: (_) {
+            if (_nameError != null) setState(() => _nameError = null);
+          },
+          decoration: InputDecoration(
+            labelText: 'Nama jajan / makan di luar',
+            hintText: 'Contoh: Nasi padang sederhana',
+            errorText: _nameError,
+            prefixIcon: const Icon(Icons.fastfood_outlined),
+          ),
+        ),
+        const SizedBox(height: AppConstants.spaceSm),
+        TextField(
+          controller: _costController,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          onChanged: (_) {
+            if (_costError != null) setState(() => _costError = null);
+          },
+          onSubmitted: (_) => _submitCustomExternalMeal(),
+          decoration: InputDecoration(
+            labelText: 'Biaya',
+            prefixText: 'Rp ',
+            hintText: '15000',
+            errorText: _costError,
+            prefixIcon: const Icon(Icons.payments_outlined),
+          ),
+        ),
+        const SizedBox(height: AppConstants.spaceMd),
+        FilledButton.icon(
+          onPressed: _submitCustomExternalMeal,
+          icon: const Icon(Icons.check_rounded),
+          label: const Text('Catat Pengeluaran'),
+        ),
+      ],
+    );
+  }
 
-  Widget _buildWaterPane(
-    BuildContext context,
-    ThemeData theme,
-    ColorScheme colorScheme,
-  ) {
-    final target = widget.dailyWaterTargetMl > 0
-        ? widget.dailyWaterTargetMl
-        : 2000;
-    final progress = (widget.currentWaterMl / target).clamp(0.0, 1.0);
-    final percent = (widget.currentWaterMl / target * 100).round();
+  Widget _buildWastePane(ThemeData theme, ColorScheme colors) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(24),
+            color: colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(AppConstants.radiusLg),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Hidrasi hari ini',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 6),
-                        Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: '${widget.currentWaterMl}',
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                              TextSpan(
-                                text: ' / $target ml',
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.water_drop_rounded,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 6,
-                  color: colorScheme.primary,
-                  backgroundColor: colorScheme.surfaceContainerHighest,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '$percent% dari target harian',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          'Pilih jumlah minum',
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        _buildWaterOptionCard(
-          context,
-          theme,
-          colorScheme,
-          amount: 150,
-          label: '+150 ml',
-          subtitle: 'Cangkir / Kopi pagi',
-          icon: Icons.coffee_rounded,
-          isLastUsed: widget.lastWaterMl == 150,
-        ),
-        _buildWaterOptionCard(
-          context,
-          theme,
-          colorScheme,
-          amount: 250,
-          label: '+250 ml',
-          subtitle: 'Gelas minum',
-          icon: Icons.local_drink_outlined,
-          isLastUsed: widget.lastWaterMl == 250,
-        ),
-        _buildWaterOptionCard(
-          context,
-          theme,
-          colorScheme,
-          amount: 500,
-          label: '+500 ml',
-          subtitle: 'Botol / Tumbler',
-          icon: Icons.water_drop_outlined,
-          isLastUsed: widget.lastWaterMl == 500,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildWaterOptionCard(
-    BuildContext context,
-    ThemeData theme,
-    ColorScheme colorScheme, {
-    required int amount,
-    required String label,
-    required String subtitle,
-    required IconData icon,
-    required bool isLastUsed,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => widget.onLogWater(amount),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(icon, color: colorScheme.primary, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          label,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (isLastUsed)
-                          Text(
-                            'Terakhir',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
               Container(
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: colorScheme.primary,
-                  shape: BoxShape.circle,
+                  color: colors.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(
-                  Icons.add_rounded,
-                  color: colorScheme.onPrimary,
-                  size: 20,
-                ),
+                child: Icon(Icons.eco_outlined, color: colors.primary),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // TAB 2: MAKAN (MEAL LOGGING - FR-32)
-  // ---------------------------------------------------------------------------
-
-  Widget _summaryCard(
-    ThemeData theme,
-    ColorScheme colors, {
-    required String title,
-    required String value,
-    required String detail,
-    required IconData icon,
-    String suffix = '',
-    double? progress,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.textTheme.bodySmall),
-                    const SizedBox(height: 6),
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: value,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: colors.primary,
-                            ),
-                          ),
-                          TextSpan(
-                            text: suffix,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerHighest,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: colors.primary),
-              ),
-            ],
-          ),
-          if (progress != null) ...[
-            const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
-                color: colors.primary,
-                backgroundColor: colors.surfaceContainerHighest,
-              ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          Text(
-            detail,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _activityIcon(ColorScheme colors, IconData icon) => Container(
-    width: 52,
-    height: 52,
-    decoration: BoxDecoration(
-      color: colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Icon(icon, color: colors.primary, size: 24),
-  );
-
-  Widget _sectionTitle(ThemeData theme, String title) => Text(
-    title,
-    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-  );
-
-  Widget _buildMealPane(
-    BuildContext context,
-    ThemeData theme,
-    ColorScheme colors,
-  ) {
-    final entries = <({PlannedMeal plan, Meal? meal, int index})>[
-      for (var i = 0; i < widget.todayPlannedMeals.length; i++)
-        (
-          plan: widget.todayPlannedMeals[i],
-          meal: widget.mealCatalog
-              .where((m) => m.id == widget.todayPlannedMeals[i].mealId)
-              .firstOrNull,
-          index: i,
-        ),
-    ];
-    final total = entries.length;
-    final completed = entries.where((e) => e.plan.isEaten).length;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _summaryCard(
-          theme,
-          colors,
-          title: 'Makan hari ini',
-          value: '$completed',
-          suffix: ' / $total menu',
-          icon: Icons.restaurant_rounded,
-          progress: total == 0 ? 0.0 : completed / total,
-          detail: total == 0
-              ? 'Belum ada jadwal makan'
-              : '${(completed / total * 100).round()}% menu selesai',
-        ),
-        const SizedBox(height: 20),
-        _sectionTitle(theme, 'Jadwal makan hari ini'),
-        const SizedBox(height: 8),
-        if (entries.isEmpty)
-          Text(
-            'Rencanakan menu harian di tab Menu & Gizi',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        for (final entry in entries)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                ExcludeSemantics(
-                  child: AssetImageWithFallback(
-                    assetPath: entry.meal!.imageAsset,
-                    width: 72,
-                    height: 72,
-                    borderRadius: BorderRadius.circular(12),
-                    fallbackIcon: Icons.restaurant,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        switch (entry.index) {
-                          0 => 'Sarapan',
-                          1 => 'Makan Siang',
-                          2 => 'Makan Malam',
-                          _ => 'Menu ${entry.index + 1}',
-                        },
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: colors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        entry.meal?.name ?? 'Menu tidak tersedia',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (entry.meal != null)
-                        Text(
-                          '${formatRupiah(entry.meal!.price)} • ${entry.meal!.calories} kkal',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      if (entry.plan.isEaten)
-                        Text(
-                          'Tercatat',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: colors.primary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 15),
-                if (!entry.plan.isEaten)
-                  IconButton.filled(
-                    tooltip: 'Tandai selesai',
-                    onPressed: () => widget.onMarkMealEaten(entry.plan),
-                    style: IconButton.styleFrom(
-                      backgroundColor: colors.primary,
-                      foregroundColor: colors.onPrimary,
-                      minimumSize: const Size(44, 44),
-                    ),
-                    icon: const Icon(Icons.done_rounded, size: 20),
-                  ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildWastePane(
-    BuildContext context,
-    ThemeData theme,
-    ColorScheme colors,
-  ) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _summaryCard(
-          theme,
-          colors,
-          title: 'Food waste hari ini',
-          value: '${widget.pantryEntries.length}',
-          suffix: ' bahan siap dicatat',
-          detail: 'Catat sisa makanan atau hari tanpa sisa',
-          icon: Icons.eco_outlined,
-        ),
-        const SizedBox(height: 20),
-        _sectionTitle(theme, 'Catat aktivitas'),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              _activityIcon(colors, Icons.eco_outlined),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -736,12 +482,12 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                   children: [
                     Text(
                       'Tanpa sisa makanan',
-                      style: theme.textTheme.titleMedium?.copyWith(
+                      style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
-                      'Catat hari ini tanpa makanan terbuang',
+                      'Tandai hari ini bebas sisa & jaga streak.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -756,23 +502,34 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                 style: IconButton.styleFrom(
                   backgroundColor: colors.primary,
                   foregroundColor: colors.onPrimary,
-                  minimumSize: const Size(44, 44),
+                  minimumSize: const Size(
+                    AppConstants.minTouchTarget,
+                    AppConstants.minTouchTarget,
+                  ),
                 ),
-                icon: const Icon(Icons.done_rounded, size: 20),
+                icon: const Icon(Icons.done_rounded),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        _sectionTitle(theme, 'Catat sisa bahan pantry'),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppConstants.spaceMd),
+        Text(
+          'Catat cepat sisa bahan pantry',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: AppConstants.spaceSm),
         if (widget.pantryEntries.isEmpty)
-          Text(
-            widget.pantryItems.isEmpty
-                ? 'Belum ada bahan di pantry.'
-                : 'Data bahan belum tersedia untuk catat cepat',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              widget.pantryItems.isEmpty
+                  ? 'Belum ada bahan di pantry.'
+                  : 'Data bahan belum tersedia untuk catat cepat.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
           ),
         for (final item in widget.pantryEntries)
@@ -783,7 +540,19 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
               children: [
                 Row(
                   children: [
-                    _activityIcon(colors, Icons.inventory_2_outlined),
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.inventory_2_outlined,
+                        color: colors.primary,
+                        size: 20,
+                      ),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -791,7 +560,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                         children: [
                           Text(
                             item.name,
-                            style: theme.textTheme.titleMedium?.copyWith(
+                            style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -801,6 +570,9 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                                 : 'Harga belum tersedia',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colors.onSurfaceVariant,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],
@@ -811,7 +583,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
-                  runSpacing: 4,
+                  runSpacing: 6,
                   children: [
                     for (final portion in [
                       (label: 'Sedikit', fraction: .25),
@@ -827,8 +599,11 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                         style: FilledButton.styleFrom(
                           backgroundColor: colors.surfaceContainerHighest,
                           foregroundColor: colors.onSurface,
-                          minimumSize: const Size(44, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          minimumSize: const Size(
+                            AppConstants.minTouchTarget,
+                            AppConstants.minTouchTarget,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                         ),
                         child: Text(portion.label),
                       ),
@@ -837,14 +612,14 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
               ],
             ),
           ),
-        if (widget.onOpenWasteForm != null)
-          Align(
-            child: TextButton.icon(
-              onPressed: widget.onOpenWasteForm,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-              label: const Text('Catat lainnya'),
-            ),
+        if (widget.onOpenWasteForm != null) ...[
+          const SizedBox(height: AppConstants.spaceSm),
+          OutlinedButton.icon(
+            onPressed: widget.onOpenWasteForm,
+            icon: const Icon(Icons.open_in_new_rounded, size: 18),
+            label: const Text('Buka Halaman Sisa Makanan'),
           ),
+        ],
       ],
     );
   }
@@ -852,19 +627,15 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
 
 Future<void> showQuickLogSheet(
   BuildContext context, {
-  required int dailyWaterTargetMl,
-  required int currentWaterMl,
-  required List<PlannedMeal> todayPlannedMeals,
-  required List<Meal> mealCatalog,
-  required ValueChanged<int> onLogWater,
-  required ValueChanged<PlannedMeal> onMarkMealEaten,
+  required ExternalMealLogCallback onLogExternalMeal,
   required void Function(String itemName, String portion, int estimatedLoss)
   onLogWaste,
   required VoidCallback onNoWaste,
   int initialTab = 0,
-  int lastWaterMl = 250,
   List<PantryItem> pantryItems = const [],
   List<({String name, int basePrice})> pantryEntries = const [],
+  String? replacingPlannedMealId,
+  String? replacingMealName,
   VoidCallback? onOpenWasteForm,
 }) {
   return showModalBottomSheet<void>(
@@ -874,21 +645,18 @@ Future<void> showQuickLogSheet(
     backgroundColor: Colors.transparent,
     showDragHandle: false,
     builder: (modalContext) => QuickLogSheet(
-      dailyWaterTargetMl: dailyWaterTargetMl,
-      currentWaterMl: currentWaterMl,
       initialTab: initialTab,
-      lastWaterMl: lastWaterMl,
-      todayPlannedMeals: todayPlannedMeals,
-      mealCatalog: mealCatalog,
       pantryItems: pantryItems,
       pantryEntries: pantryEntries,
-      onLogWater: (amount) {
+      replacingPlannedMealId: replacingPlannedMealId,
+      replacingMealName: replacingMealName,
+      onLogExternalMeal: (name, cost, {replacedPlannedMealId}) {
         Navigator.of(modalContext).pop();
-        onLogWater(amount);
-      },
-      onMarkMealEaten: (meal) {
-        Navigator.of(modalContext).pop();
-        onMarkMealEaten(meal);
+        onLogExternalMeal(
+          name,
+          cost,
+          replacedPlannedMealId: replacedPlannedMealId,
+        );
       },
       onLogWaste: (item, portion, loss) {
         Navigator.of(modalContext).pop();

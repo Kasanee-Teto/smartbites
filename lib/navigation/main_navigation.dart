@@ -1,15 +1,13 @@
-// Owner: Louis | FR: FR-02, FR-29, FR-30
+// Owner: Louis | FR: FR-02, FR-29, FR-30, FR-35, FR-36, FR-40
 
 import 'dart:async';
 
 import 'package:budget_bites/core/constants/app_routes.dart';
-import 'package:budget_bites/core/theme/app_colors.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/utils/responsive_breakpoints.dart';
 import 'package:budget_bites/core/widgets/app_bar.dart';
 import 'package:budget_bites/features/achievements/logic/badge_rules.dart';
-import 'package:budget_bites/features/achievements/models/achievement.dart';
 import 'package:budget_bites/features/achievements/screens/achievements_screen.dart';
 import 'package:budget_bites/features/food_waste/models/waste_record.dart';
 import 'package:budget_bites/features/food_waste/screens/food_waste_screen.dart';
@@ -30,7 +28,6 @@ import 'package:budget_bites/features/meals/logic/budget_status.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
-import 'package:budget_bites/features/meals/screens/meal_collection_screen.dart';
 import 'package:budget_bites/features/meals/screens/meal_detail_screen.dart';
 import 'package:budget_bites/features/meals/screens/meal_plan_screen.dart';
 import 'package:budget_bites/features/meals/widgets/meal_editor_sheet.dart';
@@ -40,27 +37,72 @@ import 'package:budget_bites/features/profile/models/user_profile.dart';
 import 'package:budget_bites/features/profile/screens/profile_screen.dart';
 import 'package:budget_bites/features/profile/widgets/nutrition_goals_sheet.dart';
 import 'package:budget_bites/navigation/data/mock_data.dart';
+import 'package:budget_bites/navigation/services/local_storage_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// Single source of truth for all shared application data (FR-02).
+/// Periode input anggaran numerik (harian atau mingguan) untuk kontrak Profil.
+enum BudgetPeriod { daily, weekly }
+
+/// Callback validasi input anggaran numerik. Mengembalikan `true` jika valid.
+typedef UpdateBudgetCallback = bool Function(
+  int amountRupiah, {
+  BudgetPeriod period,
+});
+
+/// Input transfer item dari Belanja ke Pantry dengan tanggal kedaluwarsa.
+class GroceryTransferInput {
+  const GroceryTransferInput({
+    required this.item,
+    required this.expiryDate,
+    this.category = 'Lainnya',
+  });
+
+  final GroceryItem item;
+  final DateTime expiryDate;
+  final String category;
+}
+
+typedef MoveGroceriesToPantryCallback = void Function(
+  List<GroceryTransferInput> transfers,
+);
+
+typedef RestockSuggestionCallback = void Function(
+  List<PantryItem> depletedItems,
+);
+
+/// Single source of truth for all shared application data (FR-02, FR-29).
 class MainNavigation extends StatefulWidget {
   const MainNavigation({
     super.key,
     this.initialIndex = 0,
     this.onThemeModeChanged,
+    this.userName = 'Rani',
+    this.userEmail = '',
+    this.onLogout,
+    this.storageService = const LocalStorageService(),
+    this.clock,
   });
+
+  static const int maxWeeklyBudget = 10000000;
 
   final int initialIndex;
   final ValueChanged<ThemeMode>? onThemeModeChanged;
+  final String userName;
+  final String userEmail;
+  final VoidCallback? onLogout;
+  final LocalStorageService storageService;
+  final DateTime Function()? clock;
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
 }
 
-class _MainNavigationState extends State<MainNavigation> {
+class _MainNavigationState extends State<MainNavigation>
+    with WidgetsBindingObserver {
   late int _selectedIndex;
-  int _airWasteTab = 0;
+  late String _lastObservedDateKey;
+  final ValueNotifier<int> _stateRevision = ValueNotifier<int>(0);
 
   // Single source of truth parent state variables
   late UserProfile _profile;
@@ -75,6 +117,7 @@ class _MainNavigationState extends State<MainNavigation> {
   final Map<String, Map<String, double>> _mealStockDeductions = {};
   late List<WaterRecord> _waterRecords;
   int _drinkSequence = 0;
+  int _lastWaterMl = 250;
   HydrationReminder _drinkReminder = const HydrationReminder();
   Timer? _drinkTimer;
   late DateTime _reminderAnchor;
@@ -84,15 +127,13 @@ class _MainNavigationState extends State<MainNavigation> {
   _drinkBanner;
   late List<WasteRecord> _wasteRecords;
   late List<DailyLog> _dailyLogs;
-  late List<Achievement> _achievements;
+  List<ExternalMealLog> _externalMeals = [];
+  List<PantryItem> _restockSuggestions = [];
+  bool _hasUserMutatedBeforeHydrate = false;
 
-  static const List<String> _titles = [
-    'Beranda',
-    'Menu',
-    'Belanja',
-    'Air & Sisa',
-    'Profil',
-  ];
+  DateTime _now() => widget.clock?.call() ?? DateTime.now();
+
+  static const List<String> _titles = ['Beranda', 'Menu', 'Belanja', 'Profil'];
 
   static const List<NavigationDestination> _destinations = [
     NavigationDestination(
@@ -109,11 +150,6 @@ class _MainNavigationState extends State<MainNavigation> {
       icon: Icon(Icons.shopping_bag_outlined),
       selectedIcon: Icon(Icons.shopping_bag),
       label: 'Belanja',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.water_drop_outlined),
-      selectedIcon: Icon(Icons.water_drop),
-      label: 'Air & Sisa',
     ),
     NavigationDestination(
       icon: Icon(Icons.person_outline),
@@ -139,11 +175,6 @@ class _MainNavigationState extends State<MainNavigation> {
       label: Text('Belanja'),
     ),
     NavigationRailDestination(
-      icon: Icon(Icons.water_drop_outlined),
-      selectedIcon: Icon(Icons.water_drop),
-      label: Text('Air & Sisa'),
-    ),
-    NavigationRailDestination(
       icon: Icon(Icons.person_outline),
       selectedIcon: Icon(Icons.person),
       label: Text('Profil'),
@@ -153,34 +184,129 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   void initState() {
     super.initState();
-    _selectedIndex = widget.initialIndex;
+    WidgetsBinding.instance.addObserver(this);
+    _selectedIndex = widget.initialIndex.clamp(0, _destinations.length - 1);
+    _lastObservedDateKey = dateOnly(_now());
+    _seedInitialState();
+    _reminderAnchor = _now();
+    _stopDrinkSnoozeListener = listenForDrinkSnooze(_snoozeDrinkReminder);
+    unawaited(_hydrateFromStorage());
+  }
+
+  void _seedInitialState() {
+    final now = _now();
     _profile = mockUserProfile;
+    _nutritionFocus = NutritionFocus.general;
+    _nutritionGoals = {};
     _meals = List<Meal>.from(mockMeals);
     _pantry = List<PantryItem>.from(mockPantryItems);
     _plan = adaptPlanToProfile(
-      seedMealPlan(DateTime.now(), mockWeekPlan, mockEaten),
+      seedMealPlan(now, mockWeekPlan, mockEaten),
       _meals,
       _profile.allergies,
       _profile.planningPreferences,
       pantry: _pantry,
-      pantryAsOf: DateTime.now(),
+      pantryAsOf: now,
       focus: _nutritionFocus,
     );
     _plan = _completeCurrentWeek(_plan, _profile);
+    _mealStockDeductions.clear();
+    _restockSuggestions = [];
     _grocery = List<GroceryItem>.from(mockGroceryItems);
     _waterRecords = List<WaterRecord>.from(mockWaterRecords);
     _wasteRecords = List<WasteRecord>.from(mockWasteRecords);
-    _dailyLogs = List<DailyLog>.from(mockDailyLogs);
-    _achievements = List<Achievement>.from(mockAchievements);
-    _stopDrinkSnoozeListener = listenForDrinkSnooze(_snoozeDrinkReminder);
+    _externalMeals = [];
+    _dailyLogs = buildMockDailyLogs(now);
+    _lastWaterMl = 250;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final currentKey = dateOnly(_now());
+      if (currentKey != _lastObservedDateKey) {
+        setState(() {
+          _lastObservedDateKey = currentKey;
+          _recompute();
+        });
+        _notifyStateChanged();
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _drinkTimer?.cancel();
     _stopDrinkSnoozeListener();
+    _stateRevision.dispose();
     if (_drinkReminder.enabled) clearDrinkNotification();
     super.dispose();
+  }
+
+  AppStateSnapshot _snapshot() => AppStateSnapshot(
+    profile: _profile,
+    plan: _plan,
+    grocery: _grocery,
+    pantry: _pantry,
+    waterRecords: _waterRecords,
+    wasteRecords: _wasteRecords,
+    dailyLogs: _dailyLogs,
+    externalMeals: _externalMeals,
+    lastWaterMl: _lastWaterMl,
+    nutritionFocus: _nutritionFocus,
+    nutritionGoals: _nutritionGoals,
+  );
+
+  void _notifyStateChanged({bool persist = true}) {
+    _stateRevision.value++;
+    if (persist) {
+      _hasUserMutatedBeforeHydrate = true;
+      unawaited(widget.storageService.saveState(_snapshot()));
+    }
+  }
+
+  Future<void> _hydrateFromStorage() async {
+    final result = await widget.storageService.loadState();
+    if (!mounted) return;
+
+    if (result.recoveredFromCorruption) {
+      unawaited(widget.storageService.saveState(_snapshot()));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Data tersimpan tidak terbaca dan dipulihkan ke data demo.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final snapshot = result.snapshot;
+    if (snapshot == null || _hasUserMutatedBeforeHydrate) return;
+
+    final previousDarkMode = _profile.darkMode;
+    setState(() {
+      _profile = snapshot.profile;
+      _plan = List<PlannedMeal>.from(snapshot.plan);
+      _grocery = List<GroceryItem>.from(snapshot.grocery);
+      _pantry = List<PantryItem>.from(snapshot.pantry);
+      _waterRecords = List<WaterRecord>.from(snapshot.waterRecords);
+      _wasteRecords = List<WasteRecord>.from(snapshot.wasteRecords);
+      _dailyLogs = List<DailyLog>.from(snapshot.dailyLogs);
+      _externalMeals = List<ExternalMealLog>.from(snapshot.externalMeals);
+      _lastWaterMl = snapshot.lastWaterMl;
+      _nutritionFocus = snapshot.nutritionFocus;
+      _nutritionGoals = Map<Nutrient, double>.from(snapshot.nutritionGoals);
+      _recompute();
+    });
+    _stateRevision.value++;
+
+    if (snapshot.profile.darkMode != previousDarkMode) {
+      widget.onThemeModeChanged?.call(
+        snapshot.profile.darkMode ? ThemeMode.dark : ThemeMode.light,
+      );
+    }
   }
 
   void _syncMealLog(DateTime date) {
@@ -189,9 +315,12 @@ class _MainNavigationState extends State<MainNavigation> {
       _plan,
       day,
     ).where((e) => e.isEaten).map((e) => e.mealId).toList();
+    final dayExternal = _externalMeals
+        .where((e) => sameDay(e.date, day))
+        .toList();
     final index = _dailyLogs.indexWhere((log) => sameDay(log.date, day));
     if (index < 0) {
-      if (eatenIds.isNotEmpty) {
+      if (eatenIds.isNotEmpty || dayExternal.isNotEmpty) {
         _dailyLogs.add(
           DailyLog(
             date: day,
@@ -199,33 +328,39 @@ class _MainNavigationState extends State<MainNavigation> {
             mealsEaten: eatenIds,
             wasteLogged: false,
             noWasteMarked: false,
+            externalMealsCount: dayExternal.length,
+            externalSpend: dayExternal.fold<int>(0, (s, e) => s + e.cost),
           ),
         );
       }
       return;
     }
-    final previous = _dailyLogs[index];
-    if (eatenIds.isEmpty &&
-        previous.waterMl == 0 &&
-        !previous.wasteLogged &&
-        !previous.noWasteMarked) {
+    final updated = _dailyLogs[index].copyWith(
+      mealsEaten: eatenIds,
+      externalMealsCount: dayExternal.length,
+      externalSpend: dayExternal.fold<int>(0, (s, e) => s + e.cost),
+    );
+    if (!hasActivity(updated)) {
       _dailyLogs.removeAt(index);
     } else {
-      _dailyLogs[index] = previous.copyWith(mealsEaten: eatenIds);
+      _dailyLogs[index] = updated;
     }
   }
 
-  /// Memperbarui catatan [DailyLog] untuk hari ini berdasarkan data
-  /// air minum (_waterRecords), makanan selesai (_plan), dan sisa makanan
-  /// (_wasteRecords).
+  /// Memperbarui catatan [DailyLog] hari ini dari sumber data utama.
   void _recompute() {
-    final today = calendarDay(DateTime.now());
+    final today = calendarDay(_now());
     final todayWater = plainWaterMl(drinksOn(_waterRecords, today));
     final todayEatenIds = mealsOnDay(
       _plan,
       today,
     ).where((m) => m.isEaten).map((m) => m.mealId).toList();
     final todayWaste = _wasteRecords.any((w) => sameDay(w.date, today));
+    final todayExternal = _externalMeals
+        .where((e) => sameDay(e.date, today))
+        .toList();
+    final externalCount = todayExternal.length;
+    final externalSpend = todayExternal.fold<int>(0, (s, e) => s + e.cost);
 
     final idx = _dailyLogs.indexWhere((log) => sameDay(log.date, today));
     final noWaste = idx >= 0 && _dailyLogs[idx].noWasteMarked;
@@ -236,6 +371,8 @@ class _MainNavigationState extends State<MainNavigation> {
       mealsEaten: todayEatenIds,
       wasteLogged: todayWaste,
       noWasteMarked: noWaste,
+      externalMealsCount: externalCount,
+      externalSpend: externalSpend,
     );
 
     if (hasActivity(updatedLog)) {
@@ -244,10 +381,8 @@ class _MainNavigationState extends State<MainNavigation> {
       } else {
         _dailyLogs.add(updatedLog);
       }
-    } else {
-      if (idx >= 0) {
-        _dailyLogs.removeAt(idx);
-      }
+    } else if (idx >= 0) {
+      _dailyLogs.removeAt(idx);
     }
   }
 
@@ -257,8 +392,7 @@ class _MainNavigationState extends State<MainNavigation> {
         entry.servings < 0.25 ||
         entry.servings > 10 ||
         (entry.isEaten &&
-            calendarDay(entry.scheduledAt)
-                .isAfter(calendarDay(DateTime.now())))) {
+            calendarDay(entry.scheduledAt).isAfter(calendarDay(_now())))) {
       return;
     }
     final index = _plan.indexWhere((item) => item.id == entry.id);
@@ -281,7 +415,7 @@ class _MainNavigationState extends State<MainNavigation> {
           _profile.allergies,
           _profile.planningPreferences,
           pantry: _pantry,
-          pantryAsOf: DateTime.now(),
+          pantryAsOf: _now(),
           focus: _nutritionFocus,
         );
         _changeMealEntry(
@@ -307,6 +441,7 @@ class _MainNavigationState extends State<MainNavigation> {
     final id = (next ?? previous!).id;
     final previousPlan = List<PlannedMeal>.of(_plan);
     final previousPantry = List<PantryItem>.of(_pantry);
+    final previousSuggestions = List<PantryItem>.of(_restockSuggestions);
     final previousReceipt = _mealStockDeductions[id];
     final changed =
         previous?.isEaten != next?.isEaten ||
@@ -314,13 +449,12 @@ class _MainNavigationState extends State<MainNavigation> {
         previous?.servings != next?.servings;
     var updatedPantry = previousPantry;
     var updatedReceipt = previousReceipt;
+    var newlyDepleted = const <PantryItem>[];
     if (changed) {
       if (previousReceipt != null) {
         updatedPantry = restoreMealStock(updatedPantry, previousReceipt);
       }
       updatedReceipt = null;
-      // Mock history predates inventory logging. Only newly logged or tracked
-      // eaten entries create deductions.
       if (next?.isEaten == true &&
           (previous?.isEaten != true || previousReceipt != null)) {
         final meal = _meals.firstWhere((meal) => meal.id == next!.mealId);
@@ -328,10 +462,22 @@ class _MainNavigationState extends State<MainNavigation> {
           meal,
           next!.servings,
           updatedPantry,
-          DateTime.now(),
+          _now(),
         );
         updatedPantry = consumed.pantry;
         updatedReceipt = consumed.deductions;
+        if (updatedReceipt.isNotEmpty) {
+          final previousById = {for (final p in previousPantry) p.id: p};
+          newlyDepleted = [
+            for (final item in updatedPantry)
+              if (updatedReceipt.containsKey(item.id) &&
+                  (previousById[item.id]?.quantity ?? 0) >
+                      (item.minQuantity > 0 ? item.minQuantity : 0) &&
+                  item.quantity <=
+                      (item.minQuantity > 0 ? item.minQuantity : 0))
+                item,
+          ];
+        }
       }
     }
     final stockChanged =
@@ -358,22 +504,147 @@ class _MainNavigationState extends State<MainNavigation> {
 
     _applyWithUndo(
       message,
-      () => setState(() {
-        _plan.removeWhere((item) => item.id == id);
-        if (next != null) _plan.add(next);
-        _pantry = updatedPantry;
-        setReceipt(updatedReceipt);
-        if (stockChanged) {
-          _refreshPlanFromPantry(fillMissing: false, preserveEntryId: id);
-        }
-        syncLogs();
-      }),
-      () => setState(() {
-        _plan = previousPlan;
-        _pantry = previousPantry;
-        setReceipt(previousReceipt);
-        syncLogs();
-      }),
+      () {
+        setState(() {
+          _plan.removeWhere((item) => item.id == id);
+          if (next != null) _plan.add(next);
+          _pantry = updatedPantry;
+          if (newlyDepleted.isNotEmpty) {
+            final existingIds = _restockSuggestions.map((e) => e.id).toSet();
+            _restockSuggestions = [
+              ..._restockSuggestions,
+              for (final item in newlyDepleted)
+                if (!existingIds.contains(item.id)) item,
+            ];
+          }
+          setReceipt(updatedReceipt);
+          if (stockChanged) {
+            _refreshPlanFromPantry(fillMissing: false, preserveEntryId: id);
+          }
+          syncLogs();
+        });
+        _notifyStateChanged();
+      },
+      () {
+        setState(() {
+          _plan = previousPlan;
+          _pantry = previousPantry;
+          _restockSuggestions = previousSuggestions;
+          setReceipt(previousReceipt);
+          syncLogs();
+        });
+        _notifyStateChanged();
+      },
+    );
+  }
+
+  /// Menambahkan bahan pantry yang menipis/habis ke daftar belanja (Undo-safe).
+  void _addRestockItemsToGrocery(List<PantryItem> depletedItems) {
+    if (depletedItems.isEmpty) return;
+    final existingUncheckedNames = _grocery
+        .where((g) => !g.isChecked)
+        .map((g) => g.name.trim().toLowerCase())
+        .toSet();
+    final now = _now();
+    final newItems = <GroceryItem>[];
+    for (var i = 0; i < depletedItems.length; i++) {
+      final item = depletedItems[i];
+      if (existingUncheckedNames.contains(item.name.trim().toLowerCase())) {
+        continue;
+      }
+      newItems.add(
+        GroceryItem(
+          id: 'restock_${item.id}_${now.microsecondsSinceEpoch}_$i',
+          name: item.name,
+          quantity: item.minQuantity > 0 ? item.minQuantity : 1,
+          unit: item.unit,
+          price: _estimatedPantryCost(item),
+          imageAsset: item.imageAsset,
+        ),
+      );
+    }
+    final clearedIds = depletedItems.map((e) => e.id).toSet();
+    final prevSuggestions = List<PantryItem>.from(_restockSuggestions);
+    final addedIds = newItems.map((g) => g.id).toSet();
+
+    if (newItems.isEmpty) {
+      setState(() {
+        _restockSuggestions = _restockSuggestions
+            .where((e) => !clearedIds.contains(e.id))
+            .toList();
+      });
+      return;
+    }
+
+    _applyWithUndo(
+      '${newItems.length} bahan menipis ditambahkan ke belanja',
+      () {
+        setState(() {
+          _grocery.addAll(newItems);
+          _restockSuggestions = _restockSuggestions
+              .where((e) => !clearedIds.contains(e.id))
+              .toList();
+        });
+        _notifyStateChanged();
+      },
+      () {
+        setState(() {
+          _grocery.removeWhere((g) => addedIds.contains(g.id));
+          _restockSuggestions = prevSuggestions;
+        });
+        _notifyStateChanged();
+      },
+    );
+  }
+
+  void _dismissRestockSuggestions() {
+    if (_restockSuggestions.isEmpty) return;
+    setState(() => _restockSuggestions = []);
+  }
+
+  /// Kontrak upgrade Belanja -> Pantry dengan `expiryDate` dan `category`.
+  void _moveGroceriesToPantry(List<GroceryTransferInput> transfers) {
+    if (transfers.isEmpty) return;
+    final prevGrocery = List<GroceryItem>.from(_grocery);
+    final prevPantry = List<PantryItem>.from(_pantry);
+    final prevPlan = List<PlannedMeal>.from(_plan);
+    final transferIds = transfers.map((t) => t.item.id).toSet();
+    final now = _now();
+    _applyWithUndo(
+      '${transfers.length} item dipindahkan ke Pantry',
+      () {
+        setState(() {
+          _grocery.removeWhere((g) => transferIds.contains(g.id));
+          _pantry.addAll(
+            transfers.map(
+              (t) => PantryItem(
+                id: 'p_${t.item.id}_${now.millisecondsSinceEpoch}',
+                name: t.item.name,
+                imageAsset: t.item.imageAsset,
+                category: t.category,
+                quantity: t.item.quantity,
+                minQuantity: 0,
+                unit: t.item.unit,
+                expiryDate: t.expiryDate,
+              ),
+            ),
+          );
+          _refreshPlanFromPantry();
+        });
+        _notifyStateChanged();
+      },
+      () {
+        setState(() {
+          _grocery
+            ..clear()
+            ..addAll(prevGrocery);
+          _pantry
+            ..clear()
+            ..addAll(prevPantry);
+          _plan = prevPlan;
+        });
+        _notifyStateChanged();
+      },
     );
   }
 
@@ -385,15 +656,20 @@ class _MainNavigationState extends State<MainNavigation> {
   }
 
   void _addRecipeGroceries(Meal meal, double servings) {
-    final prefix = 'recipe_${DateTime.now().microsecondsSinceEpoch}';
+    final prefix = 'recipe_${_now().microsecondsSinceEpoch}';
     final items = recipeGroceries(meal, servings, prefix);
     if (items.isEmpty) return;
     final ids = items.map((item) => item.id).toSet();
     _applyWithUndo(
       'Bahan ditambahkan ke belanja',
-      () => setState(() => _grocery.addAll(items)),
-      () =>
-          setState(() => _grocery.removeWhere((item) => ids.contains(item.id))),
+      () {
+        setState(() => _grocery.addAll(items));
+        _notifyStateChanged();
+      },
+      () {
+        setState(() => _grocery.removeWhere((item) => ids.contains(item.id)));
+        _notifyStateChanged();
+      },
     );
   }
 
@@ -413,41 +689,64 @@ class _MainNavigationState extends State<MainNavigation> {
     _meals,
     profile.allergies,
     profile.planningPreferences,
-    DateTime.now(),
+    _now(),
     pantry: _pantry,
     fromDate: fromDate,
     focus: _nutritionFocus,
   );
 
+  /// Kontrak validasi input anggaran numerik (harian atau mingguan).
+  // ignore: unused_element
+  bool _updateBudget(
+    int amountRupiah, {
+    BudgetPeriod period = BudgetPeriod.weekly,
+  }) {
+    if (amountRupiah <= 0) return false;
+    final weekly = period == BudgetPeriod.daily
+        ? amountRupiah * 7
+        : amountRupiah;
+    if (weekly <= 0 || weekly > MainNavigation.maxWeeklyBudget) return false;
+    _updateProfile(_profile.copyWith(weeklyBudget: weekly));
+    return true;
+  }
+
   void _updateProfile(UserProfile profile) {
+    final sanitizedBudget = profile.weeklyBudget.clamp(
+      0,
+      MainNavigation.maxWeeklyBudget,
+    );
+    final sanitizedProfile = sanitizedBudget == profile.weeklyBudget
+        ? profile
+        : profile.copyWith(weeklyBudget: sanitizedBudget);
     final previous = _profile;
     final previousPlan = List<PlannedMeal>.of(_plan);
-    final foodChanged = !_sameFoodProfile(previous, profile);
+    final foodChanged = !_sameFoodProfile(previous, sanitizedProfile);
     final updatedPlan = foodChanged
         ? _completeCurrentWeek(
             adaptPlanToProfile(
               _plan,
               _meals,
-              profile.allergies,
-              profile.planningPreferences,
+              sanitizedProfile.allergies,
+              sanitizedProfile.planningPreferences,
               pantry: _pantry,
-              pantryAsOf: DateTime.now(),
+              pantryAsOf: _now(),
               focus: _nutritionFocus,
             ),
-            profile,
+            sanitizedProfile,
           )
         : _plan;
     _applyWithUndo(
       'Preferensi profil disimpan',
       () {
         setState(() {
-          _profile = profile;
+          _profile = sanitizedProfile;
           if (foodChanged) _plan = updatedPlan;
           _recompute();
         });
-        if (profile.darkMode != previous.darkMode) {
+        _notifyStateChanged();
+        if (sanitizedProfile.darkMode != previous.darkMode) {
           widget.onThemeModeChanged?.call(
-            profile.darkMode ? ThemeMode.dark : ThemeMode.light,
+            sanitizedProfile.darkMode ? ThemeMode.dark : ThemeMode.light,
           );
         }
       },
@@ -457,7 +756,8 @@ class _MainNavigationState extends State<MainNavigation> {
           if (foodChanged) _plan = previousPlan;
           _recompute();
         });
-        if (profile.darkMode != previous.darkMode) {
+        _notifyStateChanged();
+        if (sanitizedProfile.darkMode != previous.darkMode) {
           widget.onThemeModeChanged?.call(
             previous.darkMode ? ThemeMode.dark : ThemeMode.light,
           );
@@ -466,38 +766,119 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
+  void _handleLogExternalMeal(
+    String name,
+    int cost, {
+    String? replacedPlannedMealId,
+  }) {
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty || cost <= 0) return;
+
+    final today = calendarDay(_now());
+    final previousExternal = List<ExternalMealLog>.from(_externalMeals);
+    final previousLogs = List<DailyLog>.from(_dailyLogs);
+    final entry = ExternalMealLog(
+      id: 'ext_${_now().microsecondsSinceEpoch}',
+      name: trimmedName,
+      cost: cost,
+      date: today,
+      replacedPlannedMealId: replacedPlannedMealId,
+    );
+
+    final message = replacedPlannedMealId != null
+        ? 'Menu diganti dengan $trimmedName (${formatRupiah(cost)})'
+        : 'Jajan $trimmedName (${formatRupiah(cost)}) dicatat';
+
+    _applyWithUndo(
+      message,
+      () {
+        setState(() {
+          if (replacedPlannedMealId != null) {
+            _externalMeals.removeWhere(
+              (item) =>
+                  sameDay(item.date, today) &&
+                  item.replacedPlannedMealId == replacedPlannedMealId,
+            );
+          }
+          _externalMeals.add(entry);
+          _recompute();
+        });
+        _notifyStateChanged();
+      },
+      () {
+        setState(() {
+          _externalMeals = previousExternal;
+          _dailyLogs = previousLogs;
+        });
+        _notifyStateChanged();
+      },
+    );
+  }
+
+  void _deleteExternalMeal(String id) {
+    final index = _externalMeals.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    final removed = _externalMeals[index];
+    final previousLogs = List<DailyLog>.from(_dailyLogs);
+    _applyWithUndo(
+      'Catatan ${removed.name} dihapus',
+      () {
+        setState(() {
+          _externalMeals.removeAt(index);
+          _recompute();
+        });
+        _notifyStateChanged();
+      },
+      () {
+        setState(() {
+          _externalMeals.insert(index.clamp(0, _externalMeals.length), removed);
+          _dailyLogs = previousLogs;
+        });
+        _notifyStateChanged();
+      },
+    );
+  }
+
   void _addWasteRecord(WasteRecord record) {
     final previousRecords = List<WasteRecord>.from(_wasteRecords);
     final previousLogs = List<DailyLog>.from(_dailyLogs);
-    final today = calendarDay(DateTime.now());
+    final today = calendarDay(_now());
     _applyWithUndo(
-      'Food waste dicatat',
-      () => setState(() {
-        _wasteRecords.add(record);
-        final index = _dailyLogs.indexWhere((log) => sameDay(log.date, today));
-        if (index >= 0) {
-          _dailyLogs[index] = _dailyLogs[index].copyWith(wasteLogged: true);
-        } else {
-          _dailyLogs.add(
-            DailyLog(
-              date: today,
-              waterMl: 0,
-              mealsEaten: const [],
-              wasteLogged: true,
-              noWasteMarked: false,
-            ),
+      'Sisa makanan dicatat',
+      () {
+        setState(() {
+          _wasteRecords.add(record);
+          final index = _dailyLogs.indexWhere(
+            (log) => sameDay(log.date, today),
           );
-        }
-        _recompute();
-      }),
-      () => setState(() {
-        _wasteRecords
-          ..clear()
-          ..addAll(previousRecords);
-        _dailyLogs
-          ..clear()
-          ..addAll(previousLogs);
-      }),
+          if (index >= 0) {
+            _dailyLogs[index] = _dailyLogs[index].copyWith(wasteLogged: true);
+          } else {
+            _dailyLogs.add(
+              DailyLog(
+                date: today,
+                waterMl: 0,
+                mealsEaten: const [],
+                wasteLogged: true,
+                noWasteMarked: false,
+              ),
+            );
+          }
+          _recompute();
+        });
+        _notifyStateChanged();
+      },
+      () {
+        setState(() {
+          _wasteRecords
+            ..clear()
+            ..addAll(previousRecords);
+          _dailyLogs
+            ..clear()
+            ..addAll(previousLogs);
+        });
+        _notifyStateChanged();
+      },
     );
   }
 
@@ -506,48 +887,67 @@ class _MainNavigationState extends State<MainNavigation> {
     if (index < 0) return;
     final removed = _wasteRecords[index];
     _applyWithUndo(
-      'Catatan food waste dihapus',
-      () => setState(() {
-        _wasteRecords.removeAt(index);
-        _recompute();
-      }),
-      () => setState(() {
-        _wasteRecords.insert(index.clamp(0, _wasteRecords.length), removed);
-        _recompute();
-      }),
+      'Catatan sisa makanan dihapus',
+      () {
+        setState(() {
+          _wasteRecords.removeAt(index);
+          _recompute();
+        });
+        _notifyStateChanged();
+      },
+      () {
+        setState(() {
+          _wasteRecords.insert(index.clamp(0, _wasteRecords.length), removed);
+          _recompute();
+        });
+        _notifyStateChanged();
+      },
     );
   }
 
+  /// Reset data demo: mengembalikan data mock awal tanpa menghapus sesi login.
   void _resetData() {
     final previousDarkMode = _profile.darkMode;
     _setDrinkReminder(const HydrationReminder());
-    setState(() {
-      _profile = mockUserProfile;
-      _nutritionFocus = NutritionFocus.general;
-      _meals = List<Meal>.from(mockMeals);
-      _pantry = List<PantryItem>.from(mockPantryItems);
-      _plan = adaptPlanToProfile(
-        seedMealPlan(DateTime.now(), mockWeekPlan, mockEaten),
-        _meals,
-        _profile.allergies,
-        _profile.planningPreferences,
-        pantry: _pantry,
-        pantryAsOf: DateTime.now(),
-        focus: _nutritionFocus,
-      );
-      _plan = _completeCurrentWeek(_plan, _profile);
-      _mealStockDeductions.clear();
-      _nutritionGoals = {};
-      _grocery = List<GroceryItem>.from(mockGroceryItems);
-      _waterRecords = List<WaterRecord>.from(mockWaterRecords);
-      _wasteRecords = List<WasteRecord>.from(mockWasteRecords);
-      _dailyLogs = List<DailyLog>.from(mockDailyLogs);
-      _achievements = List<Achievement>.from(mockAchievements);
-    });
+    setState(_seedInitialState);
+    _notifyStateChanged();
     if (previousDarkMode != mockUserProfile.darkMode) {
       widget.onThemeModeChanged?.call(
         mockUserProfile.darkMode ? ThemeMode.dark : ThemeMode.light,
       );
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Data demo berhasil dikembalikan.')),
+      );
+    }
+  }
+
+  Future<void> _confirmLogout() async {
+    final onLogout = widget.onLogout;
+    if (onLogout == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text(
+          'Sesi akan diakhiri. Data menu, budget, dan catatanmu tetap tersimpan '
+          'di perangkat ini.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) {
+      onLogout();
     }
   }
 
@@ -563,53 +963,92 @@ class _MainNavigationState extends State<MainNavigation> {
   }
 
   void _openAchievements() {
-    final today = calendarDay(DateTime.now());
-    final achievements = BadgeRules.evaluate(
-      logs: _dailyLogs,
-      waterTargetMl: _profile.waterTargetMl,
-      weekPlan: _currentWeekPlan(today),
-      meals: _meals,
-      weeklyBudget: _profile.weeklyBudget,
-      grocery: _grocery,
-    );
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (navContext) => AchievementsScreen(
-          achievements: achievements,
-          currentStreak: calculateStreak(_dailyLogs, today),
-          onBack: () => Navigator.of(navContext).pop(),
+        builder: (navContext) => ValueListenableBuilder<int>(
+          valueListenable: _stateRevision,
+          builder: (_, _, _) {
+            final today = calendarDay(_now());
+            final achievements = BadgeRules.evaluate(
+              logs: _dailyLogs,
+              waterTargetMl: _profile.waterTargetMl,
+              weekPlan: _currentWeekPlan(today),
+              meals: _meals,
+              weeklyBudget: _profile.weeklyBudget,
+              grocery: _grocery,
+            );
+            return AchievementsScreen(
+              achievements: achievements,
+              currentStreak: evaluateStreak(_dailyLogs, today).streak,
+              onBack: () => Navigator.of(navContext).pop(),
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildAirWaste({required Widget water, required Widget waste}) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: SegmentedButton<int>(
-            segments: const [
-              ButtonSegment<int>(
-                value: 0,
-                icon: Icon(Icons.water_drop_outlined),
-                label: Text('Air'),
+  void _openWaterTracker() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: AppRoutes.waterTracker),
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Air Minum')),
+          body: SafeArea(
+            top: false,
+            child: ValueListenableBuilder<int>(
+              valueListenable: _stateRevision,
+              builder: (_, _, _) => WaterTrackerScreen(
+                dailyTargetMl: _profile.waterTargetMl,
+                records: _waterRecords,
+                onAddDrink: _addDrink,
+                onEditDrink: _editDrink,
+                onDeleteRecord: _deleteDrink,
+                reminder: _drinkReminder,
+                onReminderChanged: _setDrinkReminder,
+                onGoalChanged: (goal) =>
+                    _updateProfile(_profile.copyWith(waterTargetMl: goal)),
               ),
-              ButtonSegment<int>(
-                value: 1,
-                icon: Icon(Icons.delete_outline),
-                label: Text('Food Waste'),
-              ),
-            ],
-            selected: {_airWasteTab},
-            onSelectionChanged: (selection) =>
-                setState(() => _airWasteTab = selection.first),
+            ),
           ),
         ),
-        Expanded(
-          child: IndexedStack(index: _airWasteTab, children: [water, waste]),
+      ),
+    );
+  }
+
+  void _openFoodWaste() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: AppRoutes.foodWaste),
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Sisa Makanan')),
+          body: SafeArea(
+            top: false,
+            child: ValueListenableBuilder<int>(
+              valueListenable: _stateRevision,
+              builder: (_, _, _) {
+                final today = calendarDay(_now());
+                final mealMap = {for (final meal in _meals) meal.id: meal};
+                final todayMeals = mealsOnDay(_plan, today)
+                    .where((entry) => mealMap.containsKey(entry.mealId))
+                    .map((entry) => mealMap[entry.mealId]!)
+                    .toList();
+                return FoodWasteScreen(
+                  records: _wasteRecords,
+                  onAddRecord: _addWasteRecord,
+                  onDeleteRecord: _deleteWasteRecord,
+                  pantryItems: _pantry,
+                  recentMeals: todayMeals,
+                  noWasteMarked: _dailyLogs.any(
+                    (log) => sameDay(log.date, today) && log.noWasteMarked,
+                  ),
+                  onMarkNoWaste: _handleQuickNoWaste,
+                );
+              },
+            ),
+          ),
         ),
-      ],
+      ),
     );
   }
 
@@ -641,24 +1080,10 @@ class _MainNavigationState extends State<MainNavigation> {
       );
   }
 
-  int _lastWaterMl = 250;
-
-  void _handleLogWater(int amount) {
-    if (amount <= 0) return;
-    _lastWaterMl = amount;
-    final label = amount == 150
-        ? 'Cangkir'
-        : (amount == 250 ? 'Gelas' : 'Botol');
-    _addDrink(
-      DrinkCategory.water,
-      amount,
-      message: '✓ Minum $amount ml ($label) berhasil dicatat!',
-    );
-  }
-
   void _addDrink(DrinkCategory category, int amount, {String? message}) {
     if (amount <= 0) return;
-    final now = DateTime.now();
+    if (category == DrinkCategory.water) _lastWaterMl = amount;
+    final now = _now();
     final drink = WaterRecord(
       id: 'drink_${now.microsecondsSinceEpoch}_${_drinkSequence++}',
       amountMl: amount,
@@ -699,6 +1124,7 @@ class _MainNavigationState extends State<MainNavigation> {
         if (record != null) _waterRecords.add(record);
         if (changesWater) _syncPlainWaterLog(drink.time);
       });
+      _notifyStateChanged();
       if (previous == null && record != null) {
         _snoozedUntil = null;
         _clearDrinkReminder();
@@ -734,7 +1160,7 @@ class _MainNavigationState extends State<MainNavigation> {
   void _setDrinkReminder(HydrationReminder settings) {
     setState(() => _drinkReminder = settings);
     _drinkTimer?.cancel();
-    final now = DateTime.now();
+    final now = _now();
     _reminderAnchor =
         drinksOn(_waterRecords, now)
             .where((record) => !record.time.isAfter(now))
@@ -754,7 +1180,7 @@ class _MainNavigationState extends State<MainNavigation> {
   }
 
   void _checkDrinkReminder() {
-    final now = DateTime.now();
+    final now = _now();
     final settings = _drinkReminder;
     final score = hydrationScore(drinksOn(_waterRecords, now));
     final goal = _profile.waterTargetMl;
@@ -803,7 +1229,7 @@ class _MainNavigationState extends State<MainNavigation> {
 
   void _snoozeDrinkReminder(int minutes) {
     if (!_drinkReminder.enabled) return;
-    _snoozedUntil = DateTime.now().add(Duration(minutes: minutes));
+    _snoozedUntil = _now().add(Duration(minutes: minutes));
     _clearDrinkReminder();
   }
 
@@ -813,16 +1239,12 @@ class _MainNavigationState extends State<MainNavigation> {
     clearDrinkNotification();
   }
 
-  void _handleQuickMarkMealEaten(PlannedMeal plannedMeal) {
-    _savePlannedMeal(plannedMeal.copyWith(isEaten: true));
-  }
-
   void _handleQuickLogWaste(
     String itemName,
     String portion,
     int estimatedLoss,
   ) {
-    final now = DateTime.now();
+    final now = _now();
     final wasteRecord = WasteRecord(
       id: 'waste_${now.millisecondsSinceEpoch}',
       itemName: itemName,
@@ -833,30 +1255,32 @@ class _MainNavigationState extends State<MainNavigation> {
     );
 
     _applyWithUndo(
-      '✓ Catatan sisa $itemName ($portion) tersimpan! '
-      '(-${formatRupiah(estimatedLoss)})',
+      'Catatan sisa $itemName ($portion) tersimpan '
+      '(${formatRupiah(estimatedLoss)})',
       () {
         setState(() {
           _wasteRecords.add(wasteRecord);
           _recompute();
         });
+        _notifyStateChanged();
       },
       () {
         setState(() {
           _wasteRecords.removeWhere((w) => w.id == wasteRecord.id);
           _recompute();
         });
+        _notifyStateChanged();
       },
     );
   }
 
   void _handleQuickNoWaste() {
-    final today = calendarDay(DateTime.now());
+    final today = calendarDay(_now());
     final index = _dailyLogs.indexWhere((log) => sameDay(log.date, today));
     final prevLog = index >= 0 ? _dailyLogs[index] : null;
 
     _applyWithUndo(
-      '🌟 Hebat! Tidak ada sisa makanan hari ini (+1 Streak SDG 12.3)',
+      'Hari ini dicatat tanpa sisa makanan. Streak tetap terjaga.',
       () {
         setState(() {
           final idx = _dailyLogs.indexWhere((log) => sameDay(log.date, today));
@@ -875,6 +1299,7 @@ class _MainNavigationState extends State<MainNavigation> {
           }
           _recompute();
         });
+        _notifyStateChanged();
       },
       () {
         setState(() {
@@ -885,47 +1310,39 @@ class _MainNavigationState extends State<MainNavigation> {
             if (currentIdx >= 0) {
               _dailyLogs[currentIdx] = prevLog;
             }
-          } else {
-            if (currentIdx >= 0) {
-              _dailyLogs[currentIdx] = _dailyLogs[currentIdx].copyWith(
-                noWasteMarked: false,
-              );
-            }
+          } else if (currentIdx >= 0) {
+            _dailyLogs[currentIdx] = _dailyLogs[currentIdx].copyWith(
+              noWasteMarked: false,
+            );
           }
           _recompute();
         });
+        _notifyStateChanged();
       },
     );
   }
 
-  void _openQuickLog() {
-    final now = DateTime.now();
-    final today = calendarDay(now);
-    final todayEntries = mealsOnDay(_plan, today);
-    final todayWater = plainWaterMl(drinksOn(_waterRecords, today));
+  void _openQuickLog({int initialTab = 0, PlannedMeal? swapEntry}) {
+    final mealName = swapEntry == null
+        ? null
+        : _meals.where((m) => m.id == swapEntry.mealId).firstOrNull?.name;
 
     unawaited(
       showQuickLogSheet(
         context,
-        dailyWaterTargetMl: _profile.waterTargetMl,
-        currentWaterMl: todayWater,
-        todayPlannedMeals: todayEntries,
-        mealCatalog: _meals,
-        onLogWater: _handleLogWater,
-        onMarkMealEaten: _handleQuickMarkMealEaten,
+        initialTab: initialTab,
+        replacingPlannedMealId: swapEntry?.id,
+        replacingMealName: mealName,
+        onLogExternalMeal: _handleLogExternalMeal,
         onLogWaste: _handleQuickLogWaste,
         onNoWaste: _handleQuickNoWaste,
-        lastWaterMl: _lastWaterMl,
         pantryItems: _pantry,
         pantryEntries: [
           for (final item in _pantry)
             if (item.quantity.isFinite && item.quantity > 0)
               (name: item.name, basePrice: _estimatedPantryCost(item)),
         ],
-        onOpenWasteForm: () => setState(() {
-          _selectedIndex = 3;
-          _airWasteTab = 1;
-        }),
+        onOpenWasteForm: _openFoodWaste,
       ),
     );
   }
@@ -944,18 +1361,22 @@ class _MainNavigationState extends State<MainNavigation> {
   }
 
   void _openTab(String route) {
-    final index = switch (route) {
-      AppRoutes.home => 0,
-      AppRoutes.mealPlan => 1,
-      AppRoutes.grocery => 2,
-      AppRoutes.waterTracker => 3,
-      AppRoutes.profile => 4,
-      _ => throw ArgumentError.value(route, 'route'),
-    };
-    setState(() {
-      _selectedIndex = index;
-      if (route == AppRoutes.waterTracker) _airWasteTab = 0;
-    });
+    switch (route) {
+      case AppRoutes.home:
+        setState(() => _selectedIndex = 0);
+      case AppRoutes.mealPlan:
+        setState(() => _selectedIndex = 1);
+      case AppRoutes.grocery:
+        setState(() => _selectedIndex = 2);
+      case AppRoutes.profile:
+        setState(() => _selectedIndex = 3);
+      case AppRoutes.waterTracker:
+        _openWaterTracker();
+      case AppRoutes.foodWaste:
+        _openFoodWaste();
+      default:
+        throw ArgumentError.value(route, 'route');
+    }
   }
 
   Future<void> _openHydrationSettings() async {
@@ -993,7 +1414,7 @@ class _MainNavigationState extends State<MainNavigation> {
               ),
               _profile.planningPreferences,
               pantry: _pantry,
-              date: DateTime.now(),
+              date: _now(),
               servings: servings,
               focus: _nutritionFocus,
             );
@@ -1012,7 +1433,7 @@ class _MainNavigationState extends State<MainNavigation> {
               useSafeArea: true,
               builder: (_) => MealEditorSheet(
                 meals: choices,
-                date: calendarDay(DateTime.now()),
+                date: calendarDay(_now()),
                 initialMeal: choices.contains(selected) ? selected : null,
                 initialServings: servings,
                 allergies: _profile.allergies,
@@ -1025,29 +1446,11 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
-  void _openCollection() {
-    final entries = mealsOnDay(_plan, DateTime.now());
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: AppRoutes.mealCollection),
-        builder: (collectionContext) => MealCollectionScreen(
-          entries: entries,
-          meals: _meals,
-          onOpenMealDetail: _openMealDetail,
-          onOpenMealPlan: () {
-            Navigator.of(collectionContext).pop();
-            _openTab(AppRoutes.mealPlan);
-          },
-        ),
-      ),
-    );
-  }
-
   void _refreshPlanFromPantry({
     bool fillMissing = true,
     String? preserveEntryId,
   }) {
-    final today = calendarDay(DateTime.now());
+    final today = calendarDay(_now());
     final upcoming = _plan
         .where(
           (entry) =>
@@ -1093,6 +1496,7 @@ class _MainNavigationState extends State<MainNavigation> {
       _pantry[index] = updated;
       _refreshPlanFromPantry();
     });
+    _notifyStateChanged();
     onChanged?.call();
   }
 
@@ -1102,14 +1506,20 @@ class _MainNavigationState extends State<MainNavigation> {
     final previousPlan = List<PlannedMeal>.of(_plan);
     _applyWithUndo(
       'Fokus rencana diperbarui',
-      () => setState(() {
-        _nutritionFocus = focus;
-        _refreshPlanFromPantry();
-      }),
-      () => setState(() {
-        _nutritionFocus = previousFocus;
-        _plan = previousPlan;
-      }),
+      () {
+        setState(() {
+          _nutritionFocus = focus;
+          _refreshPlanFromPantry();
+        });
+        _notifyStateChanged();
+      },
+      () {
+        setState(() {
+          _nutritionFocus = previousFocus;
+          _plan = previousPlan;
+        });
+        _notifyStateChanged();
+      },
     );
   }
 
@@ -1117,20 +1527,15 @@ class _MainNavigationState extends State<MainNavigation> {
     final previous = _nutritionGoals;
     _applyWithUndo(
       'Target gizi disimpan',
-      () => setState(() => _nutritionGoals = Map.of(goals)),
-      () => setState(() => _nutritionGoals = previous),
+      () {
+        setState(() => _nutritionGoals = Map.of(goals));
+        _notifyStateChanged();
+      },
+      () {
+        setState(() => _nutritionGoals = previous);
+        _notifyStateChanged();
+      },
     );
-  }
-
-  Future<void> _openNutritionGoals() async {
-    final goals = await showModalBottomSheet<Map<Nutrient, double>>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => NutritionGoalsSheet(goals: _nutritionGoals),
-    );
-    if (mounted && goals != null) _saveNutritionGoals(goals);
   }
 
   void _openPantry() {
@@ -1139,18 +1544,10 @@ class _MainNavigationState extends State<MainNavigation> {
         settings: const RouteSettings(name: AppRoutes.pantry),
         builder: (_) => Scaffold(
           appBar: AppBar(title: const Text('Pantry')),
-          body: StatefulBuilder(
-            builder: (context, refresh) => PantryScreen(
-              items: _pantry,
-              onUpdateItem: (updated) {
-                _updatePantryItem(
-                  updated,
-                  onChanged: () {
-                    if (context.mounted) refresh(() {});
-                  },
-                );
-              },
-            ),
+          body: ValueListenableBuilder<int>(
+            valueListenable: _stateRevision,
+            builder: (_, _, _) =>
+                PantryScreen(items: _pantry, onUpdateItem: _updatePantryItem),
           ),
         ),
       ),
@@ -1158,20 +1555,13 @@ class _MainNavigationState extends State<MainNavigation> {
   }
 
   Widget _buildFab() {
-    final colors = EditorialTheme.of(context);
-    final home = _selectedIndex == 0;
+    final colorScheme = Theme.of(context).colorScheme;
     return FloatingActionButton.extended(
-      backgroundColor: home
-          ? (colors.dark ? colors.sage : AppColors.quickAction)
-          : colors.green,
-      foregroundColor: home ? colors.green : colors.background,
-      elevation: home ? 0 : 2,
-      shape: StadiumBorder(
-        side: home
-            ? BorderSide(color: colors.green.withAlpha(170))
-            : BorderSide.none,
-      ),
-      icon: Icon(home ? Icons.add : Icons.bolt),
+      backgroundColor: colorScheme.primary,
+      foregroundColor: colorScheme.onPrimary,
+      elevation: 2,
+      shape: const StadiumBorder(),
+      icon: const Icon(Icons.add_rounded),
       label: const Text(
         'Catat Cepat',
         style: TextStyle(fontWeight: FontWeight.w700),
@@ -1180,19 +1570,32 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
-  List<Widget> _buildScreens() {
-    final today = calendarDay(DateTime.now());
-    // Current water total for today
+  List<Widget> _buildScreens(StreakSummary streak) {
+    final today = calendarDay(_now());
     final todayWater = plainWaterMl(drinksOn(_waterRecords, today));
-
-    // Derive weekly plan cost dynamically from single source of truth (_plan & _meals) (FR-04, FR-13)
     final monday = mondayOf(today);
+    final nextMonday = calendarDay(monday, 7);
     final weekEntries = _plan.where(
       (e) =>
-          !e.scheduledAt.isBefore(monday) &&
-          e.scheduledAt.isBefore(calendarDay(monday, 7)),
+          !e.scheduledAt.isBefore(monday) && e.scheduledAt.isBefore(nextMonday),
     );
-    final weeklyPlanCost = weeklyTotal(weekEntries, _meals);
+    final weekExternalMeals = _externalMeals.where(
+      (e) => !e.date.isBefore(monday) && e.date.isBefore(nextMonday),
+    );
+    final replacedIds = weekExternalMeals
+        .map((e) => e.replacedPlannedMealId)
+        .whereType<String>()
+        .toSet();
+    final effectivePlanEntries = weekEntries.where(
+      (e) => !replacedIds.contains(e.id),
+    );
+    final weeklyExternalSpend = weekExternalMeals.fold<int>(
+      0,
+      (sum, e) => sum + e.cost,
+    );
+    final totalWeeklySpent =
+        weeklyTotal(effectivePlanEntries, _meals) + weeklyExternalSpend;
+    final remainingDays = 7 - today.weekday;
 
     final mealMap = {for (final meal in _meals) meal.id: meal};
     final todayEntries = mealsOnDay(
@@ -1202,41 +1605,70 @@ class _MainNavigationState extends State<MainNavigation> {
     final todayMeals = todayEntries
         .map((entry) => mealMap[entry.mealId]!)
         .toList();
+    final todayExternalMeals = _externalMeals
+        .where((e) => sameDay(e.date, today))
+        .toList();
 
-    // Reference pantry, waste records, and achievements for child screen
-    // integration
-    debugPrint(
-      'State audit: ${_pantry.length} pantry items, '
-      '${_wasteRecords.length} waste records, '
-      '${_achievements.length} achievements loaded.',
+    final todayWasteCount = _wasteRecords
+        .where((record) => sameDay(record.date, today))
+        .length;
+    final monthlyWasteLoss = _wasteRecords
+        .where(
+          (record) =>
+              record.date.year == today.year &&
+              record.date.month == today.month,
+        )
+        .fold<int>(0, (sum, record) => sum + record.estimatedLoss);
+    final noWasteMarkedToday = _dailyLogs.any(
+      (log) => sameDay(log.date, today) && log.noWasteMarked,
     );
 
     return [
       HomeScreen(
         key: _homeKey,
         profile: _profile,
+        userName: widget.userName,
         todayMeals: todayMeals,
         todayEntries: todayEntries,
+        todayExternalMeals: todayExternalMeals,
         pantryItems: _pantry,
+        restockSuggestions: _restockSuggestions,
+        onAddRestockToGrocery: _addRestockItemsToGrocery,
+        onDismissRestockSuggestions: _dismissRestockSuggestions,
         today: today,
         totalWeeklyBudget: _profile.weeklyBudget,
-        currentSpent: weeklyPlanCost,
+        currentSpent: totalWeeklySpent,
+        weeklyExternalSpend: weeklyExternalSpend,
+        remainingDays: remainingDays,
         todayWaterMl: todayWater,
-        streakDays: calculateStreak(_dailyLogs, today),
-        onOpenCollection: _openCollection,
-        onOpenNutritionGoals: _openNutritionGoals,
+        todayWasteCount: todayWasteCount,
+        monthlyWasteLoss: monthlyWasteLoss,
+        noWasteMarkedToday: noWasteMarkedToday,
+        streakDays: streak.streak,
+        streakLevel: streak.level,
+        streakNextTarget: streak.nextTarget,
+        streakProgress: streak.progress,
+        isLoggedToday: streak.isLoggedToday,
+        isStreakBroken: streak.isBroken,
+        streakFreezeActive: streak.freezeActive,
+        streakFreezeAvailable: streak.freezeAvailable,
         onOpenAchievements: _openAchievements,
         onOpenMealPlan: () => _openTab(AppRoutes.mealPlan),
         onOpenMealDetail: _openMealDetail,
-        onOpenWater: () => _openTab(AppRoutes.waterTracker),
+        onToggleMealEaten: (entry, {required eaten}) =>
+            _savePlannedMeal(entry.copyWith(isEaten: eaten)),
+        onSwapMeal: (entry) => _openQuickLog(swapEntry: entry),
+        onDeleteExternalMeal: _deleteExternalMeal,
+        onOpenWater: _openWaterTracker,
+        onOpenFoodWaste: _openFoodWaste,
         onOpenPantry: _openPantry,
-        onOpenGrocery: () => _openTab(AppRoutes.grocery),
+        onOpenNotifications: _openHydrationSettings,
         onOpenProfile: () => _openTab(AppRoutes.profile),
         onOpenInsight: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             settings: const RouteSettings(name: AppRoutes.insight),
             builder: (navContext) => InsightScreen(
-              currentSpent: weeklyPlanCost,
+              currentSpent: totalWeeklySpent,
               weeklyBudget: _profile.weeklyBudget,
               onBack: () => Navigator.of(navContext).pop(),
             ),
@@ -1274,11 +1706,13 @@ class _MainNavigationState extends State<MainNavigation> {
                 setState(() {
                   _grocery[index] = _grocery[index].copyWith(isChecked: !prev);
                 });
+                _notifyStateChanged();
               },
               () {
                 setState(() {
                   _grocery[index] = _grocery[index].copyWith(isChecked: prev);
                 });
+                _notifyStateChanged();
               },
             );
           }
@@ -1286,8 +1720,14 @@ class _MainNavigationState extends State<MainNavigation> {
         onAddItem: (item) {
           _applyWithUndo(
             '${item.name} ditambahkan ke daftar belanja',
-            () => setState(() => _grocery.add(item)),
-            () => setState(() => _grocery.removeWhere((g) => g.id == item.id)),
+            () {
+              setState(() => _grocery.add(item));
+              _notifyStateChanged();
+            },
+            () {
+              setState(() => _grocery.removeWhere((g) => g.id == item.id));
+              _notifyStateChanged();
+            },
           );
         },
         onDeleteItem: (id) {
@@ -1296,78 +1736,30 @@ class _MainNavigationState extends State<MainNavigation> {
           final removed = _grocery[index];
           _applyWithUndo(
             '${removed.name} dihapus',
-            () => setState(() => _grocery.removeAt(index)),
-            () => setState(
-              () => _grocery.insert(index.clamp(0, _grocery.length), removed),
-            ),
+            () {
+              setState(() => _grocery.removeAt(index));
+              _notifyStateChanged();
+            },
+            () {
+              setState(
+                () => _grocery.insert(index.clamp(0, _grocery.length), removed),
+              );
+              _notifyStateChanged();
+            },
           );
         },
-        // FR-17: move checked grocery items into the pantry.
         onClearChecked: () {
-          final prevGrocery = List<GroceryItem>.from(_grocery);
-          final prevPantry = List<PantryItem>.from(_pantry);
-          final prevPlan = List<PlannedMeal>.from(_plan);
           final checked = _grocery.where((g) => g.isChecked).toList();
           if (checked.isEmpty) return;
-          final now = DateTime.now();
-          _applyWithUndo(
-            '${checked.length} item dipindahkan ke Pantry',
-            () => setState(() {
-              _grocery.removeWhere((g) => g.isChecked);
-              _pantry.addAll(
-                checked.map(
-                  (g) => PantryItem(
-                    id: 'p_${g.id}_${now.millisecondsSinceEpoch}',
-                    name: g.name,
-                    imageAsset: g.imageAsset,
-                    category: 'Lainnya',
-                    quantity: g.quantity,
-                    minQuantity: 0,
-                    unit: g.unit,
-                    expiryDate: now.add(const Duration(days: 7)),
-                  ),
-                ),
-              );
-              _refreshPlanFromPantry();
-            }),
-            () => setState(() {
-              _grocery
-                ..clear()
-                ..addAll(prevGrocery);
-              _pantry
-                ..clear()
-                ..addAll(prevPantry);
-              _plan = prevPlan;
-            }),
-          );
+          final defaultExpiry = _now().add(const Duration(days: 7));
+          _moveGroceriesToPantry([
+            for (final g in checked)
+              GroceryTransferInput(item: g, expiryDate: defaultExpiry),
+          ]);
         },
         pantryView: PantryScreen(
           items: _pantry,
           onUpdateItem: _updatePantryItem,
-        ),
-      ),
-      _buildAirWaste(
-        water: WaterTrackerScreen(
-          dailyTargetMl: _profile.waterTargetMl,
-          records: _waterRecords,
-          onAddDrink: _addDrink,
-          onEditDrink: _editDrink,
-          onDeleteRecord: _deleteDrink,
-          reminder: _drinkReminder,
-          onReminderChanged: _setDrinkReminder,
-          onGoalChanged: (goal) =>
-              _updateProfile(_profile.copyWith(waterTargetMl: goal)),
-        ),
-        waste: FoodWasteScreen(
-          records: _wasteRecords,
-          onAddRecord: _addWasteRecord,
-          onDeleteRecord: _deleteWasteRecord,
-          pantryItems: _pantry,
-          recentMeals: todayMeals,
-          noWasteMarked: _dailyLogs.any(
-            (log) => sameDay(log.date, DateTime.now()) && log.noWasteMarked,
-          ),
-          onMarkNoWaste: _handleQuickNoWaste,
         ),
       ),
       ProfileScreen(
@@ -1381,14 +1773,17 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
-    final today = calendarDay(DateTime.now());
-    final currentStreak = calculateStreak(_dailyLogs, today);
-    final screens = _buildScreens();
+    final today = calendarDay(_now());
+    final streak = evaluateStreak(_dailyLogs, today);
+    final screens = _buildScreens(streak);
     final extraTextHeight = MediaQuery.textScalerOf(context).scale(28) - 28;
     final appBarHeight = 64 + (extraTextHeight > 0 ? extraTextHeight : 0.0);
 
     final colors = EditorialTheme.of(context);
     final isHome = _selectedIndex == 0;
+    final isProfile = _selectedIndex == 3;
+    final hideFab = _selectedIndex == 1 || _selectedIndex == 2;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final isCompact =
@@ -1403,11 +1798,16 @@ class _MainNavigationState extends State<MainNavigation> {
               : SmartBitesAppBar(
                   height: appBarHeight,
                   subtitle: _titles[_selectedIndex],
-                  streakDays: currentStreak,
+                  streakDays: streak.streak,
                   avatarAsset: _profile.avatarAsset,
-                  onProfileTap: () => _openTab(AppRoutes.profile),
+                  onProfileTap: isProfile
+                      ? null
+                      : () => _openTab(AppRoutes.profile),
                   onStreakTap: _openAchievements,
                   onNotificationTap: _openHydrationSettings,
+                  onLogout: isProfile && widget.onLogout != null
+                      ? _confirmLogout
+                      : null,
                 ),
           body: SafeArea(
             top: !isHome,
@@ -1466,12 +1866,8 @@ class _MainNavigationState extends State<MainNavigation> {
                   ),
                 )
               : null,
-          floatingActionButtonLocation: isHome
-              ? FloatingActionButtonLocation.centerFloat
-              : FloatingActionButtonLocation.endFloat,
-          floatingActionButton: (_selectedIndex == 1 || _selectedIndex == 2)
-              ? null
-              : _buildFab(),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          floatingActionButton: hideFab ? null : _buildFab(),
         );
       },
     );

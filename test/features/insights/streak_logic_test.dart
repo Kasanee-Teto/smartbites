@@ -240,4 +240,78 @@ void main() {
       expect(nextBadgeProgress(10), (target: 7, progress: 7));
     });
   });
+
+  group('low-commitment streak & freeze (PRD v1.2 / FR-40)', () {
+    final today = DateTime(2026, 12, 20, 12);
+
+    test('externalMealsCount alone counts as daily activity', () {
+      final log = DailyLog(
+        date: today,
+        waterMl: 0,
+        mealsEaten: const [],
+        wasteLogged: false,
+        noWasteMarked: false,
+        externalMealsCount: 1,
+        externalSpend: 15000,
+      );
+      expect(hasActivity(log), isTrue);
+      expect(calculateStreak([log], today), 1);
+    });
+
+    test('evaluateStreak bridges one missed day without inflating count', () {
+      final logs = [
+        // 2 days ago and 3 days ago active; yesterday (Dec 19) missed; today active
+        DailyLog(
+          date: DateTime(2026, 12, 17),
+          waterMl: 500,
+          mealsEaten: const [],
+          wasteLogged: false,
+          noWasteMarked: false,
+        ),
+        DailyLog(
+          date: DateTime(2026, 12, 18),
+          waterMl: 0,
+          mealsEaten: const [],
+          wasteLogged: false,
+          noWasteMarked: false,
+          externalMealsCount: 1,
+          externalSpend: 12000,
+        ),
+        DailyLog(
+          date: DateTime(2026, 12, 20),
+          waterMl: 0,
+          mealsEaten: const [],
+          wasteLogged: false,
+          noWasteMarked: true,
+        ),
+      ];
+
+      final strict = calculateStreak(logs, today);
+      expect(strict, 1);
+
+      final summary = evaluateStreak(logs, today);
+      expect(summary.streak, 3);
+      expect(summary.freezeActive, isTrue);
+      expect(summary.freezeAvailable, isFalse);
+      expect(summary.isLoggedToday, isTrue);
+      expect(summary.frozenDate, DateTime(2026, 12, 19));
+      expect(calculateStreak(logs, today, allowFreeze: true), 3);
+    });
+
+    test('two consecutive missed days reset streak with isBroken=true', () {
+      final logs = [
+        DailyLog(
+          date: DateTime(2026, 12, 17),
+          waterMl: 1000,
+          mealsEaten: const [],
+          wasteLogged: false,
+          noWasteMarked: false,
+        ),
+      ];
+      final summary = evaluateStreak(logs, today);
+      expect(summary.streak, 0);
+      expect(summary.isBroken, isTrue);
+      expect(summary.freezeActive, isFalse);
+    });
+  });
 }

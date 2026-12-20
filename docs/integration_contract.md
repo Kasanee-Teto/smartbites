@@ -19,20 +19,20 @@ Following the PRD principles and the project's technical constraints:
 
 | Screen | Owner | Design File (HTML Reference) | Parameters Passed In | Callbacks Passed In | State Fields Read |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **HomeScreen** | Louis | Updated Beranda reference; [component specification](home_design.md) | `UserProfile profile`, `List<Meal> todayMeals`, aligned `List<PlannedMeal> todayEntries`, `List<PantryItem> pantryItems`, `int totalWeeklyBudget`, `int currentSpent` (weekly planned cost), `int todayWaterMl`, optional `int streakDays`, `DateTime today`, `DateTime now` | `VoidCallback? onOpenCollection`, `onOpenMealPlan`, `onOpenInsight`, `onOpenWater`, `onOpenPantry`, `onOpenGrocery`, `onOpenProfile`, `onOpenNutritionGoals`, `onOpenAchievements`; `ValueChanged<Meal>? onOpenMealDetail` | `_profile`, `_plan` (today), `_meals`, `_waterRecords`, `_pantry` |
+| **HomeScreen** | Louis | PRD v1.2 Beranda IA | `UserProfile profile`, `String userName`, `List<Meal> todayMeals`, `List<PlannedMeal> todayEntries`, `List<ExternalMealLog> todayExternalMeals`, `List<PantryItem> pantryItems`, `int totalWeeklyBudget`, `int currentSpent` (weekly planned + external spend minus replaced slots), `int weeklyExternalSpend`, `int remainingDays`, `int todayWaterMl`, `int todayWasteCount`, `int monthlyWasteLoss`, `bool noWasteMarkedToday`, `int streakDays`, `int streakLevel`, `int streakNextTarget`, `int streakProgress`, `bool isLoggedToday`, `bool isStreakBroken`, `bool streakFreezeActive`, `bool streakFreezeAvailable`, `DateTime? today`, `DateTime? now` | `VoidCallback? onOpenAchievements`, `onOpenMealPlan`, `onOpenInsight`, `onOpenWater`, `onOpenFoodWaste`, `onOpenPantry`, `onOpenProfile`; `ValueChanged<Meal>? onOpenMealDetail`; `void Function(PlannedMeal entry, {required bool eaten})? onToggleMealEaten`; `ValueChanged<PlannedMeal>? onSwapMeal`; `ValueChanged<String>? onDeleteExternalMeal` | `_profile`, `_plan`, `_meals`, `_externalMeals`, `_waterRecords`, `_wasteRecords`, `_pantry`, `_dailyLogs` |
 | **MealCollectionScreen** | Jessica / Louis integration | Updated Menu Pilihan reference | `List<PlannedMeal> entries`, `List<Meal> meals` | `VoidCallback onOpenMealPlan`, `ValueChanged<Meal> onOpenMealDetail` | Same day's plan and catalog |
 | **MealPlanScreen** | Jessica | User-supplied planner/calendar/nutrition references and `design.md` | `List<PlannedMeal> entries`, `List<Meal> meals`, `List<String> allergies`, `MealPreferences preferences`, optional `List<PantryItem> pantry`, `Map<Nutrient, double> goals`, `Widget Function(Map<Nutrient, double>) nutritionGoalsBuilder`, `NutritionFocus focus`, `int weeklyBudget`, optional `DateTime initialDate` | `ValueChanged<PlannedMeal> onSave`, `ValueChanged<String> onDelete`, `ValueChanged<Map<Nutrient, double>> onGoalsChanged`, `ValueChanged<NutritionFocus> onFocusChanged`, `void Function(Meal, double) onAddToGrocery`, `VoidCallback? onOpenPantry` | `_plan`, `_meals`, `_nutritionGoals`, `_nutritionFocus`, `_profile`, `_pantry` |
 | **MealDetailScreen** | Jessica | User-supplied recipe/nutrition references and `design.md` | `Meal meal`, `List<String> userAllergies` | optional `void Function(Meal, double) onAddToGrocery`, `void Function(Meal, double) onPlan`, `VoidCallback onBack`; optional `double initialServings` and `List<Widget> actions` for an existing planned entry | Read-only meal; portion selection stays local |
 | **GroceryScreen** | Gilbert | `smartbites_belanja_pantry/code.html` | `List<GroceryItem> items`, `int weeklyBudget`, optional `Widget? pantryView` | `ValueChanged<String>? onToggleItem`, `ValueChanged<GroceryItem>? onAddItem`, `ValueChanged<String>? onDeleteItem`, `VoidCallback? onClearChecked` | `_grocery`, `_profile.weeklyBudget` |
 | **PantryScreen** | Gilbert | `smartbites_belanja_pantry/code.html` | `List<PantryItem> items` | `ValueChanged<PantryItem>? onAddItem`, `ValueChanged<PantryItem>? onUpdateItem`, `ValueChanged<String>? onDeleteItem` | `_pantry` |
-| **WaterTrackerScreen** | Edbert | Supplied hydration gauge and history reference | `int dailyTargetMl`, `List<WaterRecord> records`, `HydrationReminder reminder` | `void Function(DrinkCategory, int)? onAddDrink`, `ValueChanged<WaterRecord>? onEditDrink`, `ValueChanged<String>? onDeleteRecord`, `ValueChanged<HydrationReminder>? onReminderChanged`, `ValueChanged<int>? onGoalChanged` | `_waterRecords`, `_profile.waterTargetMl`, `_drinkReminder` |
-| **FoodWasteScreen** | Edbert | `smartbites_air_food_waste/code.html` | `List<WasteRecord> records`, optional `List<PantryItem> pantryItems`, `List<Meal> recentMeals`, `bool noWasteMarked` | `ValueChanged<WasteRecord>? onAddRecord`, `ValueChanged<String>? onDeleteRecord`, optional `VoidCallback? onMarkNoWaste` | `_wasteRecords`, `_pantry`, `_dailyLogs` |
+| **WaterTrackerScreen** | Edbert | Dedicated pushed route `/water-tracker` from Home | `int dailyTargetMl`, `List<WaterRecord> records`, `HydrationReminder reminder` | `void Function(DrinkCategory, int)? onAddDrink`, `ValueChanged<WaterRecord>? onEditDrink`, `ValueChanged<String>? onDeleteRecord`, `ValueChanged<HydrationReminder>? onReminderChanged`, `ValueChanged<int>? onGoalChanged` | `_waterRecords`, `_profile.waterTargetMl`, `_drinkReminder` |
+| **FoodWasteScreen** | Edbert | Dedicated pushed route `/food-waste` from Home & QuickLog | `List<WasteRecord> records`, optional `List<PantryItem> pantryItems`, `List<Meal> recentMeals`, `bool noWasteMarked` | `ValueChanged<WasteRecord>? onAddRecord`, `ValueChanged<String>? onDeleteRecord`, optional `VoidCallback? onMarkNoWaste` | `_wasteRecords`, `_pantry`, `_dailyLogs` |
 | **ProfileScreen** | Edbert | `smartbites_profil_pencapaian/code.html` | `UserProfile profile` | `ValueChanged<UserProfile>? onUpdateProfile`, `VoidCallback? onResetData`, `VoidCallback? onOpenAchievements` | `_profile` |
 | **AchievementsScreen** | Edbert | `smartbites_profil_pencapaian/code.html` | `List<Achievement> achievements`, `int currentStreak` | `VoidCallback? onBack` | `_achievements`, `_dailyLogs` |
-| **InsightScreen** | Gilbert | `smartbites_beranda/code.html` | `int currentSpent`, `int weeklyBudget` | `VoidCallback? onBack` | `_grocery`, `_profile.weeklyBudget` |
-| **QuickLogSheet** | Louis | `smartbites_modal_catat_cepat_1/code.html` & `smartbites_modal_catat_cepat_2/code.html` | `int dailyWaterTargetMl`, `int currentWaterMl`, `int lastWaterMl`, `List<PlannedMeal> todayPlannedMeals`, `List<Meal> mealCatalog`, `List<PantryItem> pantryItems` | `ValueChanged<int> onLogWater`, `ValueChanged<PlannedMeal> onMarkMealEaten`, `void Function(String itemName, String portion, int estimatedLoss) onLogWaste`, `VoidCallback onNoWaste`, `VoidCallback? onOpenWasteForm` | `_waterRecords`, `_plan`, `_meals`, `_pantry`, `_dailyLogs` |
-| **WelcomeScreen** | Louis | `smartbites_welcome_onboarding/code.html` | — | `VoidCallback? onGetStarted` | — |
-| **OnboardingScreen** | Louis | `smartbites_welcome_onboarding/code.html` | — | `ValueChanged<UserProfile>? onFinish` | — |
+| **InsightScreen** | Gilbert | `smartbites_beranda/code.html` | `int currentSpent`, `int weeklyBudget` | `VoidCallback? onBack` | `_plan`, `_meals`, `_externalMeals`, `_profile.weeklyBudget` |
+| **QuickLogSheet** | Louis | PRD v1.2 Option B (2 off-screen actions) | `int initialTab`, `List<PantryItem> pantryItems`, `List<({String name, int basePrice})> pantryEntries`, `String? replacingPlannedMealId`, `String? replacingMealName` | `ExternalMealLogCallback onLogExternalMeal` (`(name, cost, {replacedPlannedMealId})`), `void Function(String itemName, String portion, int estimatedLoss) onLogWaste`, `VoidCallback onNoWaste`, `VoidCallback? onOpenWasteForm`, `VoidCallback? onClose` | `_externalMeals`, `_wasteRecords`, `_pantry`, `_dailyLogs` |
+| **LoginScreen** | Louis | PRD v1.2 Option B Local Demo Auth | `LocalAuthService authService` | `ValueChanged<LocalAuthSession> onAuthenticated` | Local auth session (UI-only, no backend) |
+| **RegisterScreen** | Louis | PRD v1.2 Option B Local Demo Auth | `LocalAuthService authService` | Pops `LocalAuthSession` on success | Local auth accounts (salted hash, no plaintext) |
 
 ---
 
@@ -442,3 +442,40 @@ metadata/values. Cards use 16 dp radius, 12 dp padding and 72 dp square images.
 The phone has 16 dp horizontal margins; wider layout has 24 dp and an 840 dp
 maximum width. The app shell switches at 600 dp. Date tiles have 48 dp minimum
 width and scroll horizontally when seven targets cannot fit.
+
+## 10. PRD v1.2 Contract Delta (Louis's Scope)
+
+### Navigation Restructure (4 Tabs + Dedicated Pushed Routes)
+- `MainNavigation` renders **4 tabs**: `Beranda` (0), `Menu` (1), `Belanja` (2), `Profil` (3) via `NavigationBar` (`< 600 dp`) and `NavigationRail` (`>= 600 dp`).
+- `WaterTrackerScreen` (`/water-tracker`) and `FoodWasteScreen` (`/food-waste`) are launched as dedicated pushed routes from Home's 1-tap `Air Minum` and `Sisa Makanan` summary cards (and `QuickLogSheet` for Sisa Makanan). Both wrap Edbert's unmodified screen widgets in `ValueListenableBuilder<int>` driven by `_stateRevision` so live updates and Undo reflect immediately.
+
+### Option B Local Demo Auth (`lib/features/auth/`)
+- Replaces the 3-slide `WelcomeScreen` + `OnboardingScreen`.
+- `LocalAuthService` provides UI-only local demo auth with **no backend**:
+  - Pre-seeded demo account: `rani@smartbites.id` / `smartbites123` (`Rani`).
+  - Passwords are stored as a salted local digest in `shared_preferences` (`smartbites_auth_accounts_v1`), never plaintext.
+  - Session key (`smartbites_auth_session_v1`) is cleared on Logout only; app state (`smartbites_app_state_v1`) stays intact.
+  - Reset Data Demo restores pre-filled mock data in `smartbites_app_state_v1` without logging the user out.
+
+### Persistence (`LocalStorageService`) & `DailyLog` / `ExternalMealLog`
+- `LocalStorageService` persists `AppStateSnapshot` under `smartbites_app_state_v1` with `schemaVersion = 1`.
+- Corrupted JSON, invalid field types, or mismatched schema versions clear the entry and fall back cleanly to seeded demo data with a non-blocking Indonesian `SnackBar`.
+- `DailyLog` normalizes UTC timestamps to local calendar days (`YYYY-MM-DD`, `dateKey`) and adds optional `externalMealsCount` and `externalSpend` fields.
+- `ExternalMealLog` tracks off-plan snacks/dining out and optional `replacedPlannedMealId` slot swaps; replaced slots are excluded from `weeklyTotal(...)` so swaps do not double-count budget spend.
+- `evaluateStreak(...)` implements the low-commitment streak rule (any 1 log: planned meal eaten, external/swapped meal, water, waste, or zero-waste) and the optional 1-day grace period (streak freeze, FR-40).
+- `_MainNavigationState` observes `WidgetsBindingObserver.didChangeAppLifecycleState(resumed)` to roll over UI/streaks when the local calendar date changes overnight.
+
+### Repurposed Quick Log (`QuickLogSheet`)
+- Removed duplicate water and planned-meal tabs.
+- Strictly 2 off-screen actions (<= 2 taps):
+  1. `Jajan / Makan di Luar` (`onLogExternalMeal(name, cost, {replacedPlannedMealId})`)
+  2. `Sisa Makanan` (`onNoWaste`, `onLogWaste(itemName, portion, estimatedLoss)`, `onOpenWasteForm`)
+
+### Cross-Feature Hardening Contracts (Louis -> Jessica, Gilbert, Edbert)
+- `enum BudgetPeriod { daily, weekly }` & `typedef UpdateBudgetCallback = bool Function(int amountRupiah, {BudgetPeriod period})`:
+  - Parent guards `weeklyBudget` inside `[0, MainNavigation.maxWeeklyBudget]` (`10_000_000` Rp). Daily input multiplies by 7. Rejects `<= 0` or out-of-range values with `false`.
+- `class GroceryTransferInput({GroceryItem item, DateTime expiryDate, String category = 'Lainnya'})` & `typedef MoveGroceriesToPantryCallback = void Function(List<GroceryTransferInput> transfers)`:
+  - Existing `GroceryScreen.onClearChecked` delegates to `_moveGroceriesToPantry(...)` with default `+7 days` / `'Lainnya'` so Gilbert's screen keeps compiling unchanged.
+- `typedef RestockSuggestionCallback = void Function(List<PantryItem> depletedItems)`:
+  - After cooking/marking a meal eaten (`consumeMealStock`), any Pantry item crossing from `> threshold` to `<= threshold` is queued in `_restockSuggestions` and surfaced on `HomeScreen` (`'Stok menipis setelah memasak: ...'`) with Undo-safe `'Tambah ke Belanja'` and `'Abaikan'` actions without clobbering the meal Undo SnackBar.
+- `MainNavigation.clock` (`DateTime Function()?`): optional test seam for deterministic midnight/lifecycle rollover verification.

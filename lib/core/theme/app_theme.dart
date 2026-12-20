@@ -42,6 +42,9 @@ class AppTheme {
       secondaryContainer: isDark
           ? const Color(0xFF5E2C00)
           : const Color(0xFFFC820C),
+      onSecondaryContainer: isDark
+          ? const Color(0xFFFFDCC6)
+          : const Color(0xFF311300),
       tertiary: isDark ? const Color(0xFF96CCFF) : AppColors.hydrationBlue,
       onTertiary: isDark ? const Color(0xFF003353) : Colors.white,
       error: isDark ? AppColors.errorLight : AppColors.errorRed,
@@ -81,7 +84,7 @@ class AppTheme {
         ),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       ),
-      // 3. FilledButton: full pill geometry, 48dp touch target
+      // 3. Buttons: accessible 48dp minimum touch targets
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(
@@ -92,6 +95,36 @@ class AppTheme {
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(
+            AppConstants.minTouchTarget,
+            AppConstants.minTouchTarget,
+          ),
+          shape: const StadiumBorder(),
+          foregroundColor: colorScheme.primary,
+          side: BorderSide(color: colorScheme.outline),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(
+            AppConstants.minTouchTarget,
+            AppConstants.minTouchTarget,
+          ),
+          foregroundColor: colorScheme.primary,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(
+            AppConstants.minTouchTarget,
+            AppConstants.minTouchTarget,
+          ),
         ),
       ),
       // 4. NavigationBar: 72dp operational clearance, primaryContainer pill
@@ -146,6 +179,14 @@ class AppTheme {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
           borderSide: BorderSide(color: colorScheme.primary, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+          borderSide: BorderSide(color: colorScheme.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+          borderSide: BorderSide(color: colorScheme.error, width: 2),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppConstants.spaceMd,

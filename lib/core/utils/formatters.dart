@@ -45,3 +45,51 @@ String shortIndonesianDate(DateTime date) {
   ];
   return '${date.day} ${months[date.month - 1]} ${date.year}';
 }
+
+/// Memformat tanggal lokal menjadi label ringkas bahasa Indonesia
+/// seperti 'Kamis, 20 Des'.
+String indonesianDayDate(DateTime date) {
+  final local = date.isUtc ? date.toLocal() : date;
+  const weekdays = [
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu',
+  ];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+  return '${weekdays[local.weekday - 1]}, ${local.day} ${months[local.month - 1]}';
+}
+
+/// Mengurai string 'YYYY-MM-DD' menjadi [DateTime] lokal pada awal hari.
+/// Mengembalikan `null` jika format atau tanggal kalender tidak valid.
+DateTime? tryParseDateOnly(String? raw) {
+  if (raw == null) return null;
+  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(raw.trim());
+  if (match == null) return null;
+  final year = int.tryParse(match.group(1)!);
+  final month = int.tryParse(match.group(2)!);
+  final day = int.tryParse(match.group(3)!);
+  if (year == null || month == null || day == null) return null;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  final parsed = DateTime(year, month, day);
+  if (parsed.year != year || parsed.month != month || parsed.day != day) {
+    return null;
+  }
+  return parsed;
+}

@@ -18,6 +18,7 @@ class BudgetCard extends StatelessWidget {
     this.title,
     this.subtitle,
     this.remainingDays = 3,
+    this.externalSpend = 0,
     this.onTap,
     super.key,
   });
@@ -40,6 +41,9 @@ class BudgetCard extends StatelessWidget {
 
   /// Jumlah hari tersisa dalam siklus minggu berjalan (default 3 hari).
   final int remainingDays;
+
+  /// Pengeluaran jajan / makan di luar yang termasuk di dalam [spent].
+  final int externalSpend;
 
   /// Callback opsional saat kartu ditekan (misal navigasi ke Insight atau Profil).
   final VoidCallback? onTap;
@@ -183,6 +187,7 @@ class BudgetCard extends StatelessWidget {
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: colorScheme.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -281,7 +286,7 @@ class BudgetCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          title ?? 'Budget makan minggu Ini',
+                          title ?? 'Budget makan minggu ini',
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
@@ -334,47 +339,40 @@ class BudgetCard extends StatelessWidget {
             ),
           ),
         ] else ...[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppConstants.spaceSm,
+            runSpacing: 4,
             children: [
-              Expanded(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        formatRupiah(safeSpent),
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: colorScheme.onSurface,
-                          letterSpacing: -0.5,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [
+                  Text(
+                    formatRupiah(safeSpent),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: colorScheme.onSurface,
+                      letterSpacing: -0.5,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        '/ ${formatRupiah(budget)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  ),
+                  Text(
+                    '/ ${formatRupiah(budget)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: AppConstants.spaceSm),
               Text(
                 '$percentInt%',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                   color: progressColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -435,13 +433,38 @@ class BudgetCard extends StatelessWidget {
                 ),
               ),
               Text(
-                'Tersisa $remainingDays hari',
+                remainingDays <= 0
+                    ? 'Hari terakhir minggu ini'
+                    : 'Tersisa $remainingDays hari',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
           ),
+          if (externalSpend > 0) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(
+                  Icons.storefront_outlined,
+                  size: 14,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    'Termasuk jajan / makan di luar: '
+                    '${formatRupiah(externalSpend)}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ],
     );
