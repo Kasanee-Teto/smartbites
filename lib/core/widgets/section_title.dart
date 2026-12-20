@@ -12,22 +12,21 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppConstants.spaceSm),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppConstants.spaceSm,
+        runSpacing: 4,
         children: [
-          Expanded(
+          Semantics(
+            header: true,
             child: Text(
               title,
               style: Theme.of(context).textTheme.titleLarge
                   ?.copyWith(fontWeight: FontWeight.bold),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: AppConstants.spaceSm),
-            trailing!,
-          ],
+          ?trailing,
         ],
       ),
     );

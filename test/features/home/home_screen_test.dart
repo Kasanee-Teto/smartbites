@@ -1,13 +1,17 @@
 import 'package:budget_bites/core/theme/app_theme.dart';
+import 'package:budget_bites/core/widgets/profile_avatar.dart';
 import 'package:budget_bites/features/home/screens/home_screen.dart';
-import 'package:budget_bites/features/hydration/widgets/water_overview_card.dart';
+import 'package:budget_bites/features/home/widgets/health_tip_card.dart';
+import 'package:budget_bites/features/insights/models/daily_log.dart';
+import 'package:budget_bites/features/insights/widgets/streak_card.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
-import 'package:budget_bites/features/meals/widgets/next_meal_card.dart';
+import 'package:budget_bites/features/meals/widgets/budget_card.dart';
 import 'package:budget_bites/navigation/data/mock_data.dart';
 import 'package:budget_bites/navigation/main_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final List<Meal> _meals = [
   for (final id in ['m9', 'm12', 'm15'])
@@ -18,7 +22,7 @@ final List<PlannedMeal> _entries = [
     PlannedMeal(
       id: 'today_$i',
       mealId: _meals[i].id,
-      scheduledAt: DateTime(2026, 12, 18, [7, 12, 19][i], 30),
+      scheduledAt: DateTime(2026, 12, 17, [7, 12, 19][i], 30),
     ),
 ];
 
@@ -30,13 +34,18 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets(
-    'reference sections use current meals, portions, budget and pantry',
+    'HomeScreen follows locked-in top-down IA with date header, streak, budget, route cards, and Menu Hari Ini',
     (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
+      tester.view.physicalSize = const Size(390, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+
       final actions = <String>[];
       await tester.pumpWidget(
         MaterialApp(
@@ -46,105 +55,118 @@ void main() {
               profile: mockUserProfile,
               todayMeals: _meals,
               todayEntries: _entries,
+              todayExternalMeals: [
+                ExternalMealLog(
+                  id: 'swap1',
+                  name: 'Warteg Pak Budi',
+                  cost: 15000,
+                  date: DateTime(2026, 12, 17),
+                  replacedPlannedMealId: 'today_1',
+                ),
+                ExternalMealLog(
+                  id: 'snack1',
+                  name: 'Kopi Susu',
+                  cost: 10000,
+                  date: DateTime(2026, 12, 17),
+                ),
+              ],
               pantryItems: mockPantryItems,
-              today: DateTime(2026, 12, 18),
-              now: DateTime(2026, 12, 18, 10),
+              today: DateTime(2026, 12, 17),
+              now: DateTime(2026, 12, 17, 10),
               currentSpent: 239500,
-              onOpenCollection: () => actions.add('collection'),
+              weeklyExternalSpend: 25000,
+              todayWaterMl: 500,
+              monthlyWasteLoss: 5500,
+              streakDays: 5,
+              streakLevel: 2,
+              streakNextTarget: 7,
+              streakProgress: 5,
+              streakFreezeAvailable: true,
+              onOpenAchievements: () => actions.add('achievements'),
               onOpenMealPlan: () => actions.add('plan'),
-              onOpenMealDetail: (meal) => actions.add(meal.id),
+              onOpenMealDetail: (meal) => actions.add('detail:${meal.id}'),
+              onToggleMealEaten: (entry, {required eaten}) =>
+                  actions.add('eaten:${entry.id}:$eaten'),
+              onSwapMeal: (entry) => actions.add('swap:${entry.id}'),
+              onDeleteExternalMeal: (id) => actions.add('del:$id'),
               onOpenInsight: () => actions.add('insight'),
               onOpenWater: () => actions.add('water'),
+              onOpenFoodWaste: () => actions.add('waste'),
               onOpenPantry: () => actions.add('pantry'),
-              onOpenGrocery: () => actions.add('grocery'),
+              onOpenNotifications: () => actions.add('notifications'),
               onOpenProfile: () => actions.add('profile'),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      for (final heading in [
-        'Halo, Rani!',
-        'Menu Pilihan',
-        'Ringkasan',
-        'Menu berikutnya',
-        'Pakai dulu',
-        'Pilihan Bijak',
-      ]) {
-        expect(find.text(heading), findsOneWidget);
-      }
-      expect(find.text('Rp 60.500'), findsOneWidget);
-      expect(find.text('80% terpakai'), findsOneWidget);
-      expect(find.text('0 / 2.000 ml'), findsOneWidget);
-      expect(find.byType(NextMealCard), findsOneWidget);
-      expect(find.text('12:30 · Makan Siang'), findsOneWidget);
-      expect(find.text('${_meals[1].calories} kkal · 1 porsi'), findsOneWidget);
-      expect(find.text(_meals[0].name), findsNothing);
-      expect(find.text(_meals[2].name), findsNothing);
-      expect(find.byType(ChoiceChip), findsNothing);
-      expect(find.text('Bayam Segar'), findsOneWidget);
-      expect(find.text('12 Okt 2026'), findsOneWidget);
-      await _tap(tester, find.byTooltip('Buka insight'));
-      await _tap(tester, find.text('Lihat koleksi'));
+
+      // Header has Indonesian date + greeting, no redundant "SmartBites" / "Beranda"
+      expect(find.text('Kamis, 17 Des'), findsOneWidget);
+      expect(find.text('Halo, Rani!'), findsOneWidget);
+      expect(find.text('SmartBites'), findsNothing);
+      expect(find.text('Beranda'), findsNothing);
+      expect(find.byTooltip('Buka insight'), findsNothing);
+
+      // ProfileAvatar sits to the right of the greeting, matching other tabs
+      expect(
+        tester.getTopLeft(find.byType(ProfileAvatar)).dx,
+        greaterThan(tester.getTopLeft(find.text('Halo, Rani!')).dx),
+      );
+
+      // Top-down vertical ordering check
+      final streakY = tester.getTopLeft(find.byType(StreakCard)).dy;
+      final budgetY = tester.getTopLeft(find.byType(BudgetCard)).dy;
+      final waterY = tester.getTopLeft(find.text('Air Minum')).dy;
+      final menuY = tester.getTopLeft(find.text('Menu Hari Ini')).dy;
+      expect(streakY, lessThan(budgetY));
+      expect(budgetY, lessThan(waterY));
+      expect(waterY, lessThan(menuY));
+
+      // No flame emojis anywhere in StreakCard
+      expect(find.textContaining('🔥'), findsNothing);
+      expect(find.byIcon(Icons.local_fire_department_rounded), findsOneWidget);
+
+      // Swap pill & standalone external meal rendered
+      expect(find.text('Diganti: Warteg Pak Budi (Rp 15.000)'), findsOneWidget);
+      expect(find.text('Jajan / Makan di Luar Hari Ini'), findsOneWidget);
+      expect(find.text('Kopi Susu'), findsOneWidget);
+
+      // Summary route cards
+      expect(find.text('500 / 2.000 ml'), findsOneWidget);
+      expect(find.text('Bulan ini: Rp 5.500'), findsOneWidget);
+      expect(find.byType(HealthTipCard), findsOneWidget);
+
+      // Callbacks
+      await _tap(tester, find.byType(StreakCard));
+      await _tap(tester, find.byType(BudgetCard));
+      await _tap(tester, find.byTooltip('Pengingat hidrasi'));
+      await _tap(tester, find.byTooltip('Buka profil'));
+      await _tap(tester, find.text('Air Minum'));
+      await _tap(tester, find.text('Sisa Makanan'));
       await _tap(tester, find.text('Lihat rencana'));
-      await _tap(tester, find.byType(NextMealCard).first);
-      await _tap(tester, find.byType(WaterOverviewCard));
+      await _tap(tester, find.text(_meals[0].name));
+      await _tap(tester, find.byType(Checkbox).first);
+      await _tap(tester, find.text('Ganti').first);
+      await _tap(tester, find.byTooltip('Hapus catatan Kopi Susu'));
       await _tap(tester, find.text('Buka pantry'));
-      await _tap(tester, find.text('Masak sesuai porsi'));
-      await _tap(tester, find.text('Belanja sesuai daftar'));
+
       expect(actions, [
+        'achievements',
         'insight',
-        'collection',
-        'plan',
-        'm12',
+        'notifications',
+        'profile',
         'water',
-        'pantry',
+        'waste',
         'plan',
-        'grocery',
+        'detail:m9',
+        'eaten:today_0:true',
+        'swap:today_0',
+        'del:snack1',
+        'pantry',
       ]);
     },
   );
-
-  testWidgets('next meal advances past eaten and elapsed entries', (
-    tester,
-  ) async {
-    Future<void> show(DateTime now, {bool lunchEaten = false}) =>
-        tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: Scaffold(
-              body: HomeScreen(
-                profile: mockUserProfile,
-                todayMeals: _meals,
-                now: now,
-                todayEntries: [
-                  for (var i = 0; i < _entries.length; i++)
-                    if (i == 1)
-                      _entries[i].copyWith(isEaten: lunchEaten)
-                    else
-                      _entries[i],
-                ],
-              ),
-            ),
-          ),
-        );
-    await show(DateTime(2026, 12, 18, 10));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<NextMealCard>(find.byType(NextMealCard)).meal.id,
-      'm12',
-    );
-    await show(DateTime(2026, 12, 18, 10), lunchEaten: true);
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<NextMealCard>(find.byType(NextMealCard)).meal.id,
-      'm15',
-    );
-    await show(DateTime(2026, 12, 18, 20));
-    await tester.pumpAndSettle();
-    expect(find.byType(NextMealCard), findsNothing);
-    expect(find.text('Tidak ada menu berikutnya hari ini'), findsOneWidget);
-  });
 
   testWidgets('empty plan keeps planning and pantry actions available', (
     tester,
@@ -156,13 +178,14 @@ void main() {
         home: Scaffold(
           body: HomeScreen(
             profile: mockUserProfile,
+            today: DateTime(2026, 12, 20),
             onOpenMealPlan: () => opened = true,
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Tidak ada menu berikutnya hari ini'), findsOneWidget);
+    expect(find.text('Belum ada menu terjadwal hari ini'), findsOneWidget);
     expect(
       find.text('Belum ada bahan yang perlu diprioritaskan'),
       findsOneWidget,
@@ -172,19 +195,18 @@ void main() {
   });
 
   testWidgets(
-    'phone, tablet, desktop and large text retain a scrollable layout',
+    'no overflow at 360/600/840/1024 and text scales 1.0/1.3/2.0 (light & dark)',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
-      for (final size in [
-        const Size(320, 640),
-        const Size(390, 844),
-        const Size(600, 960),
-        const Size(840, 1024),
-        const Size(1280, 900),
+      for (final size in const [
+        Size(360, 640),
+        Size(600, 960),
+        Size(840, 1024),
+        Size(1024, 768),
       ]) {
-        for (final scale in [1.0, 1.3, 2.0]) {
+        for (final scale in const [1.0, 1.3, 2.0]) {
           for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
             tester.view.physicalSize = size;
             await tester.pumpWidget(const SizedBox.shrink());
@@ -201,9 +223,25 @@ void main() {
                     profile: mockUserProfile,
                     todayMeals: _meals,
                     todayEntries: _entries,
-                    now: DateTime(2026, 12, 18, 10),
+                    today: DateTime(2026, 12, 17),
+                    now: DateTime(2026, 12, 17, 10),
                     pantryItems: mockPantryItems,
-                    onOpenCollection: () {},
+                    currentSpent: 215000,
+                    weeklyExternalSpend: 15000,
+                    streakDays: 5,
+                    streakLevel: 2,
+                    streakNextTarget: 7,
+                    streakProgress: 5,
+                    streakFreezeAvailable: true,
+                    onOpenAchievements: () {},
+                    onOpenInsight: () {},
+                    onOpenNotifications: () {},
+                    onOpenProfile: () {},
+                    onOpenWater: () {},
+                    onOpenFoodWaste: () {},
+                    onOpenMealPlan: () {},
+                    onToggleMealEaten: (_, {required eaten}) {},
+                    onSwapMeal: (_) {},
                   ),
                 ),
               ),
@@ -214,15 +252,15 @@ void main() {
               isNull,
               reason: '$size, scale $scale, ${theme.brightness}',
             );
-            await tester.ensureVisible(find.text('Belanja sesuai daftar'));
-            await tester.pumpAndSettle();
-            expect(tester.takeException(), isNull);
           }
         }
       }
     },
   );
-  testWidgets('mobile actions keep accessible tap targets', (tester) async {
+
+  testWidgets('mobile Home actions keep accessible tap targets', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -232,9 +270,6 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(theme: AppTheme.lightTheme, home: const MainNavigation()),
       );
-      await tester.pumpAndSettle();
-      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-      await tester.ensureVisible(find.text('Belanja sesuai daftar'));
       await tester.pumpAndSettle();
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     } finally {

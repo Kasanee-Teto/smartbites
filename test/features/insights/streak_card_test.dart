@@ -5,11 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
-    'StreakCard renders correctly across active, zero, broken, and not-logged states',
+    'StreakCard uses one Material flame icon, zero emojis, and renders all states',
     (tester) async {
       var tapped = false;
 
-      // 1. Active streak with today logged (HTML standard)
+      // 1. Active streak with today logged
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
@@ -19,6 +19,7 @@ void main() {
               level: 2,
               nextTarget: 7,
               progress: 5,
+              freezeAvailable: true,
               onTap: () => tapped = true,
             ),
           ),
@@ -26,8 +27,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('5 Hari Beruntun 🔥'), findsOneWidget);
+      expect(find.text('5 Hari Beruntun'), findsOneWidget);
+      expect(find.textContaining('🔥'), findsNothing);
+      expect(find.byIcon(Icons.local_fire_department_rounded), findsOneWidget);
       expect(find.text('Level 2'), findsOneWidget);
+      expect(find.text('1x Jeda aman'), findsOneWidget);
       expect(
         find.text('Pertahankan kebiasaan sehat dan hematmu!'),
         findsOneWidget,
@@ -35,7 +39,7 @@ void main() {
       await tester.tap(find.byType(StreakCard));
       expect(tapped, isTrue);
 
-      // 2. Active streak but not logged today
+      // 2. Freeze active & not logged today
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
@@ -46,13 +50,15 @@ void main() {
               nextTarget: 7,
               progress: 5,
               isLoggedToday: false,
+              freezeActive: true,
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Jeda aman aktif'), findsOneWidget);
       expect(
-        find.text('Catat satu hal hari ini untuk menjaga streak'),
+        find.text('Jeda aman aktif. Catat 1 aktivitas hari ini agar lanjut!'),
         findsOneWidget,
       );
 
@@ -66,7 +72,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Mulai Beruntun Pertamamu! 🔥'), findsOneWidget);
+      expect(find.text('Mulai Beruntun Pertamamu!'), findsOneWidget);
       expect(find.text('Mulai streak pertamamu hari ini!'), findsOneWidget);
 
       // 4. Broken streak

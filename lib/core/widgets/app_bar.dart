@@ -2,18 +2,18 @@
 
 import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
-import 'package:budget_bites/core/widgets/app_logo.dart';
 import 'package:budget_bites/core/widgets/profile_avatar.dart';
 import 'package:flutter/material.dart';
 
 class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
   const SmartBitesAppBar({
     super.key,
-    this.subtitle = 'Beranda',
-    this.streakDays = 7,
+    this.subtitle = '',
+    this.streakDays = 0,
     this.onNotificationTap,
     this.onProfileTap,
     this.onStreakTap,
+    this.onLogout,
     this.height = 64,
     this.avatarAsset = '',
   });
@@ -22,6 +22,7 @@ class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onNotificationTap;
   final VoidCallback? onProfileTap;
   final VoidCallback? onStreakTap;
+  final VoidCallback? onLogout;
   final double height;
   final String avatarAsset;
 
@@ -51,38 +52,16 @@ class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
           child: Row(
             children: [
-              // Bagian Kiri: Logo + Nama Aplikasi + Subtitle
+              // Bagian Kiri: Judul tab aktif (tanpa duplikasi "SmartBites" & logo menumpuk)
               Expanded(
-                child: Row(
-                  children: [
-                    const AppLogo(size: 32),
-                    const SizedBox(width: AppConstants.spaceSm),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            AppConstants.appName,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: colors.green,
-                              fontWeight: FontWeight.w800,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            subtitle,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsets.only(left: AppConstants.spaceSm),
+                  child: Text(
+                    subtitle.trim().isEmpty ? AppConstants.appName : subtitle,
+                    style: colors.heading().copyWith(color: colors.green),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
 
@@ -148,25 +127,35 @@ class SmartBitesAppBar extends StatelessWidget implements PreferredSizeWidget {
                       onPressed: onNotificationTap,
                     ),
 
+                  // Tombol Keluar (opsional, ditampilkan di tab Profil)
+                  if (onLogout != null)
+                    IconButton(
+                      tooltip: 'Keluar',
+                      icon: const Icon(Icons.logout_rounded),
+                      color: colorScheme.onSurfaceVariant,
+                      onPressed: onLogout,
+                    ),
+
                   // Avatar Profil (Touch target >= 48dp)
-                  Tooltip(
-                    message: 'Buka profil',
-                    child: InkWell(
-                      onTap: onProfileTap,
-                      borderRadius: BorderRadius.circular(
-                        AppConstants.radiusFull,
-                      ),
-                      child: SizedBox.square(
-                        dimension: 48,
-                        child: Center(
-                          child: ProfileAvatar(
-                            assetPath: avatarAsset,
-                            diameter: 28,
+                  if (onProfileTap != null)
+                    Tooltip(
+                      message: 'Buka profil',
+                      child: InkWell(
+                        onTap: onProfileTap,
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusFull,
+                        ),
+                        child: SizedBox.square(
+                          dimension: 48,
+                          child: Center(
+                            child: ProfileAvatar(
+                              assetPath: avatarAsset,
+                              diameter: 28,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ],

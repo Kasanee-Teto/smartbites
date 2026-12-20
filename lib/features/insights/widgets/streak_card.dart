@@ -1,13 +1,14 @@
 // Owner: Louis | FR: FR-36, FR-38, FR-40
-// Design reference: stitch_smartbites_meal_budget_planner/smartbites_beranda/code.html (Lines 81-97)
+// Design reference: stitch_smartbites_meal_budget_planner/smartbites_beranda/code.html
 
 import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:flutter/material.dart';
 
-/// Kartu gamifikasi konsistensi harian (StreakCard) sesuai desain Beranda.
+/// Kartu ringkasan konsistensi harian (StreakCard).
 ///
-/// Menampilkan jumlah hari beruntun, badge milestone level, serta status
-/// motivasi tanpa kata-kata menyalahkan (PRD 6.2 & Task T7).
+/// Menampilkan tepat satu ikon api Material di dalam avatar, jumlah hari
+/// beruntun, level milestone, dan status jeda aman (streak freeze FR-40)
+/// tanpa emoji dekoratif atau bahasa menyalahkan.
 class StreakCard extends StatelessWidget {
   const StreakCard({
     required this.streak,
@@ -17,29 +18,22 @@ class StreakCard extends StatelessWidget {
     this.onTap,
     this.isLoggedToday = true,
     this.isBroken = false,
+    this.freezeActive = false,
+    this.freezeAvailable = false,
+    this.compact = false,
     super.key,
   });
 
-  /// Jumlah hari aktif beruntun saat ini.
   final int streak;
-
-  /// Tingkat kebiasaan (Level 1: 0-2 hari, Level 2: 3-6 hari, Level 3: 7+ hari).
   final int level;
-
-  /// Target lencana berikutnya (mis. 3 atau 7 hari).
   final int nextTarget;
-
-  /// Kemajuan saat ini menuju [nextTarget].
   final int progress;
-
-  /// Callback navigasi saat kartu diketuk (membuka layar Profil / Pencapaian).
   final VoidCallback? onTap;
-
-  /// Apakah pengguna sudah mencatat setidaknya satu aktivitas hari ini.
   final bool isLoggedToday;
-
-  /// Menandai apakah streak baru saja terputus setelah sebelumnya aktif.
   final bool isBroken;
+  final bool freezeActive;
+  final bool freezeAvailable;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -47,12 +41,13 @@ class StreakCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final hasStreak = streak > 0;
 
-    // Menentukan teks motivasi ramah pengguna berdasarkan status streak
     final String subtitle;
     if (!hasStreak) {
       subtitle = isBroken
           ? 'Streak-mu istirahat dulu. Yuk mulai lagi!'
           : 'Mulai streak pertamamu hari ini!';
+    } else if (freezeActive && !isLoggedToday) {
+      subtitle = 'Jeda aman aktif. Catat 1 aktivitas hari ini agar lanjut!';
     } else if (!isLoggedToday) {
       subtitle = 'Catat satu hal hari ini untuk menjaga streak';
     } else {
@@ -60,114 +55,172 @@ class StreakCard extends StatelessWidget {
     }
 
     final titleText = hasStreak
-        ? '$streak Hari Beruntun 🔥'
-        : 'Mulai Beruntun Pertamamu! 🔥';
+        ? '$streak Hari Beruntun'
+        : 'Mulai Beruntun Pertamamu!';
 
-    return Card(
-      elevation: 0,
-      color: colorScheme.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        side: BorderSide(color: colorScheme.outlineVariant.withAlpha(60)),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.spaceMd),
-          child: Row(
-            children: [
-              // 1. Lingkaran Ikon Api (Flame Icon)
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: hasStreak
-                      ? colorScheme.secondaryFixed
-                      : colorScheme.surfaceContainerHigh,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.local_fire_department,
-                  color: hasStreak
-                      ? colorScheme.secondary
-                      : colorScheme.onSurfaceVariant,
-                  size: 26,
-                ),
-              ),
-              const SizedBox(width: AppConstants.spaceSm + 4),
+    final padding = compact ? 12.0 : AppConstants.spaceMd;
 
-              // 2. Info Streak & Level
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 6,
-                      runSpacing: 2,
+    return Semantics(
+      label:
+          '$titleText, Level $level. $subtitle'
+          '${freezeActive ? ' Jeda aman aktif.' : ''}',
+      button: onTap != null,
+      excludeSemantics: true,
+      child: Card(
+        elevation: 0,
+        color: colorScheme.surfaceContainerLowest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+          side: BorderSide(color: colorScheme.outlineVariant.withAlpha(80)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppConstants.minTouchTarget,
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(padding),
+              child: Row(
+                children: [
+                  Container(
+                    width: compact ? 44 : 48,
+                    height: compact ? 44 : 48,
+                    decoration: BoxDecoration(
+                      color: hasStreak
+                          ? colorScheme.secondaryFixed
+                          : colorScheme.surfaceContainerHigh,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.local_fire_department_rounded,
+                      color: hasStreak
+                          ? colorScheme.secondary
+                          : colorScheme.onSurfaceVariant,
+                      size: compact ? 24 : 26,
+                    ),
+                  ),
+                  const SizedBox(width: AppConstants.spaceSm + 4),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          titleText,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
-                            letterSpacing: -0.2,
-                          ),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              titleText,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onSurface,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                            _InfoPill(
+                              label: 'Level $level',
+                              background: colorScheme.secondaryFixed,
+                              foreground: colorScheme.onSecondaryFixed,
+                            ),
+                            if (freezeActive)
+                              _InfoPill(
+                                label: 'Jeda aman aktif',
+                                icon: Icons.ac_unit_rounded,
+                                background: colorScheme.tertiaryFixed,
+                                foreground: colorScheme.onTertiaryFixed,
+                              )
+                            else if (hasStreak && freezeAvailable)
+                              _InfoPill(
+                                label: '1x Jeda aman',
+                                icon: Icons.shield_outlined,
+                                background: colorScheme.surfaceContainerHigh,
+                                foreground: colorScheme.onSurfaceVariant,
+                              ),
+                          ],
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
                           ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.radiusSm,
-                            ),
-                          ),
-                          child: Text(
-                            'Level $level',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.onSecondaryFixed,
-                            ),
-                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
+                  ),
+                  if (onTap != null) ...[
+                    const SizedBox(width: AppConstants.spaceSm),
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerLow,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
                         color: colorScheme.onSurfaceVariant,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(width: AppConstants.spaceSm),
-
-              // 3. Tombol Panah Navigasi ke Pencapaian
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerLow,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _InfoPill extends StatelessWidget {
+  const _InfoPill({
+    required this.label,
+    required this.background,
+    required this.foreground,
+    this.icon,
+  });
+
+  final String label;
+  final Color background;
+  final Color foreground;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppConstants.radiusFull),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 11, color: foreground),
+            const SizedBox(width: 3),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: foreground,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
       ),
     );
   }
