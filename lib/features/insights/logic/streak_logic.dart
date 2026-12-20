@@ -5,11 +5,26 @@ import 'package:budget_bites/features/insights/models/daily_log.dart';
 /// Representasi kemajuan menuju badge pencapaian streak berikutnya.
 typedef StreakProgress = ({int target, int progress});
 
+/// Ringkasan lengkap status streak harian termasuk masa jeda aman (FR-40).
+typedef StreakSummary = ({
+  int streak,
+  int level,
+  int nextTarget,
+  int progress,
+  bool isLoggedToday,
+  bool isBroken,
+  bool freezeActive,
+  bool freezeAvailable,
+  DateTime? frozenDate,
+});
+
 /// Menentukan apakah [DailyLog] memiliki setidaknya satu aktivitas yang tercatat
-/// (asupan air minum > 0, menu makan selesai disantap, makanan terbuang, atau nihil sampah).
+/// (aturan streak komitmen rendah: air minum, makan terjadwal, tukar/jajan di
+/// luar, sisa makanan, atau konfirmasi tanpa sisa makanan).
 bool hasActivity(DailyLog log) {
   return log.waterMl > 0 ||
       log.mealsEaten.isNotEmpty ||
+      log.externalMealsCount > 0 ||
       log.wasteLogged ||
       log.noWasteMarked;
 }
@@ -17,58 +32,144 @@ bool hasActivity(DailyLog log) {
 /// Menghitung jumlah hari beruntun (streak) aktivitas pengguna.
 ///
 /// Aturan perhitungan:
-/// - Menggunakan perbandingan tanggal saja (tahun, bulan, tanggal).
-/// - Mengabaikan tanggal di masa depan (isAfter(today)).
+/// - Menggunakan tanggal lokal saja (tahun, bulan, tanggal; UTC dinormalisasi).
+/// - Mengabaikan tanggal di masa depan (`isAfter(today)`).
 /// - Streak berakhir pada [today] jika hari ini terdapat aktivitas.
-/// - Jika hari ini belum ada aktivitas, streak tetap hidup berakhir pada kemarin.
-/// - Celah 1 hari tanpa aktivitas (gap) mereset hitungan streak.
-int calculateStreak(List<DailyLog> logs, DateTime today) {
-  final normalizedToday = DateTime(today.year, today.month, today.day);
-
-  // Kumpulkan tanggal-tanggal unik yang memiliki aktivitas dan tidak di masa depan.
-  final activeDays = <DateTime>{};
-  for (final log in logs) {
-    final logDate = DateTime(log.date.year, log.date.month, log.date.day);
-    if (logDate.isAfter(normalizedToday)) {
-      continue;
-    }
-    if (hasActivity(log)) {
-      activeDays.add(logDate);
-    }
+/// - Jika [allowFreeze] `false` (bawaan untuk kompatibilitas lencana), celah
+///   1 hari selain hari ini mereset hitungan streak.
+/// - Jika [allowFreeze] `true` (FR-40), 1 hari terlewat dijembatani tanpa
+///   menambah angka streak; 2 hari berturut-turut terlewat mereset ke 0.
+int calculateStreak(
+  List<DailyLog> logs,
+  DateTime today, {
+  bool allowFreeze = false,
+}) {
+  if (allowFreeze) {
+    return evaluateStreak(logs, today).streak;
   }
 
-  if (activeDays.isEmpty) {
+  final normalizedToday = _day(today);
+  final days = _validActiveDays(logs, normalizedToday);
+  if (days.isEmpty) {
     return 0;
   }
 
-  final todayHasActivity = activeDays.contains(normalizedToday);
-  final yesterday = DateTime(
-    normalizedToday.year,
-    normalizedToday.month,
-    normalizedToday.day - 1,
-  );
-  final yesterdayHasActivity = activeDays.contains(yesterday);
-
+  final yesterday = _prevDay(normalizedToday);
   DateTime currentCheck;
-  if (todayHasActivity) {
+  if (days.contains(normalizedToday)) {
     currentCheck = normalizedToday;
-  } else if (yesterdayHasActivity) {
+  } else if (days.contains(yesterday)) {
     currentCheck = yesterday;
   } else {
     return 0;
   }
 
   var streak = 0;
-  while (activeDays.contains(currentCheck)) {
+  while (days.contains(currentCheck)) {
     streak++;
-    currentCheck = DateTime(
-      currentCheck.year,
-      currentCheck.month,
-      currentCheck.day - 1,
-    );
+    currentCheck = _prevDay(currentCheck);
   }
 
   return streak;
+}
+
+/// Mengevaluasi ringkasan streak harian termasuk dukungan 1-hari jeda aman
+/// (streak freeze / FR-40). Hari yang dibekukan tidak menaikkan jumlah streak.
+StreakSummary evaluateStreak(
+  List<DailyLog> logs,
+  DateTime today, {
+  bool freezeEnabled = true,
+}) {
+  final normalizedToday = _day(today);
+  final days = _validActiveDays(logs, normalizedToday);
+  final hasAnyHistory = logs.any(
+    (log) => !_day(log.date).isAfter(normalizedToday) && hasActivity(log),
+  );
+
+  if (days.isEmpty) {
+    final badge = nextBadgeProgress(0);
+    return (
+      streak: 0,
+      level: streakLevel(0),
+      nextTarget: badge.target,
+      progress: badge.progress,
+      isLoggedToday: false,
+      isBroken: false,
+      freezeActive: false,
+      freezeAvailable: freezeEnabled,
+      frozenDate: null,
+    );
+  }
+
+  final isLoggedToday = days.contains(normalizedToday);
+  final yesterday = _prevDay(normalizedToday);
+  final twoDaysAgo = _prevDay(yesterday);
+  final yesterdayActive = days.contains(yesterday);
+  final twoDaysAgoActive = days.contains(twoDaysAgo);
+
+  DateTime? cursor;
+  DateTime? frozenDate;
+  var freezeUsed = false;
+
+  if (isLoggedToday) {
+    cursor = normalizedToday;
+  } else if (yesterdayActive) {
+    cursor = yesterday;
+  } else if (freezeEnabled && twoDaysAgoActive) {
+    // Kemarin terlewat tetapi 2 hari lalu aktif -> 1-hari jeda aman aktif.
+    freezeUsed = true;
+    frozenDate = yesterday;
+    cursor = twoDaysAgo;
+  }
+
+  if (cursor == null) {
+    final badge = nextBadgeProgress(0);
+    return (
+      streak: 0,
+      level: streakLevel(0),
+      nextTarget: badge.target,
+      progress: badge.progress,
+      isLoggedToday: false,
+      isBroken: hasAnyHistory,
+      freezeActive: false,
+      freezeAvailable: freezeEnabled,
+      frozenDate: null,
+    );
+  }
+
+  var streak = 0;
+  var current = cursor;
+  while (true) {
+    if (days.contains(current)) {
+      streak++;
+      current = _prevDay(current);
+      continue;
+    }
+
+    final previous = _prevDay(current);
+    if (freezeEnabled && !freezeUsed && days.contains(previous)) {
+      // Jembatani satu hari kosong di dalam rangkaian aktif.
+      freezeUsed = true;
+      frozenDate = current;
+      current = previous;
+      continue;
+    }
+
+    break;
+  }
+
+  final badge = nextBadgeProgress(streak);
+  return (
+    streak: streak,
+    level: streakLevel(streak),
+    nextTarget: badge.target,
+    progress: badge.progress,
+    isLoggedToday: isLoggedToday,
+    isBroken: false,
+    freezeActive: freezeUsed,
+    freezeAvailable: freezeEnabled && !freezeUsed,
+    frozenDate: frozenDate,
+  );
 }
 
 /// Menghitung level gamifikasi streak berdasarkan ambang batas lencana PRD:
@@ -92,9 +193,26 @@ StreakProgress nextBadgeProgress(int streak) {
   return (target: 7, progress: safeStreak.clamp(0, 7));
 }
 
-DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+DateTime _day(DateTime d) {
+  final local = d.isUtc ? d.toLocal() : d;
+  return DateTime(local.year, local.month, local.day);
+}
 
 DateTime _prevDay(DateTime d) => DateTime(d.year, d.month, d.day - 1);
+
+Set<DateTime> _validActiveDays(List<DailyLog> logs, DateTime normalizedToday) {
+  final active = <DateTime>{};
+  for (final log in logs) {
+    final logDate = _day(log.date);
+    if (logDate.isAfter(normalizedToday)) {
+      continue;
+    }
+    if (hasActivity(log)) {
+      active.add(logDate);
+    }
+  }
+  return active;
+}
 
 /// All recorded active dates, used by achievements without a current-day cutoff.
 Set<DateTime> activeDays(List<DailyLog> logs) {
