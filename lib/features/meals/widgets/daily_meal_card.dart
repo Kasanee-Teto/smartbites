@@ -1,3 +1,4 @@
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
@@ -31,7 +32,7 @@ class DailyMealCard extends StatelessWidget {
       child: Material(
         color: colors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppConstants.radiusLg),
           side: BorderSide(color: colors.border),
         ),
         clipBehavior: Clip.antiAlias,
@@ -61,12 +62,12 @@ class DailyMealCard extends StatelessWidget {
                         color: colors.ink,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.spaceSm),
                     Text(
                       '$time · $calories kkal',
                       style: TextStyle(fontSize: 11, color: colors.muted),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.spaceSm),
                     Align(
                       alignment: Alignment.centerRight,
                       child: Text(

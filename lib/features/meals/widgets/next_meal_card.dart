@@ -1,3 +1,4 @@
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
@@ -48,7 +49,7 @@ class NextMealCard extends StatelessWidget {
                   height: 108,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: AppConstants.spaceMd),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -69,7 +70,7 @@ class NextMealCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppConstants.spaceSm),
                       Text(
                         meal.name,
                         style: TextStyle(
@@ -79,7 +80,7 @@ class NextMealCard extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppConstants.spaceSm),
                       Row(
                         children: [
                           Expanded(
@@ -91,13 +92,15 @@ class NextMealCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppConstants.spaceSm),
                           Container(
                             width: 48,
                             height: 48,
                             decoration: BoxDecoration(
                               color: colors.sage,
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(
+                                AppConstants.radiusLg,
+                              ),
                             ),
                             child: Icon(
                               Icons.arrow_forward,

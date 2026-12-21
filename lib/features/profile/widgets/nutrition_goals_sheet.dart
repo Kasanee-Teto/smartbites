@@ -1,5 +1,6 @@
 // Owner: Jessica | Personal goals, no automatically prescribed limits.
 
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:flutter/material.dart';
 
@@ -170,7 +171,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
                           nutrients: _micronutrients,
                         ),
 
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppConstants.spaceMd),
                       ],
                     ),
                   ),
@@ -239,7 +240,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
           ),
         ),
 
-        const SizedBox(width: 8),
+        const SizedBox(width: AppConstants.spaceSm),
 
         IconButton(
           tooltip: 'Tutup',
@@ -308,7 +309,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
         ),
 
         children: [
-          const SizedBox(height: 8),
+          const SizedBox(height: AppConstants.spaceSm),
 
           for (var i = 0; i < nutrients.length; i++) ...[
             _buildNutrientRow(theme, colors, nutrients[i]),
@@ -348,7 +349,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
           ),
         ),
 
-        const SizedBox(height: 4),
+        const SizedBox(height: AppConstants.spaceXs),
 
         Text(
           nutrient.unit,
@@ -372,7 +373,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
               children: [
                 information,
 
-                const SizedBox(height: 8),
+                const SizedBox(height: AppConstants.spaceSm),
 
                 Align(alignment: Alignment.centerRight, child: control),
               ],
@@ -407,7 +408,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
     final canIncrease = value < _maxValue;
 
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(AppConstants.spaceXs),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(100),

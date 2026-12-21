@@ -1,5 +1,6 @@
 // Owner: Jessica, Edbert | Draft preferences applied only on Save.
 
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/meal_preferences.dart';
 import 'package:flutter/material.dart';
@@ -103,7 +104,7 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                   'Alergi & bahan yang dihindari',
                   style: theme.textTheme.titleMedium,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppConstants.spaceXs),
                 Text(
                   'Pilih semua bahan yang ingin kamu hindari',
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -147,9 +148,9 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                     );
                   },
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppConstants.spaceLg),
                 Text('Pilihan makanan', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppConstants.spaceXs),
                 Text(
                   'Pilih satu pola makan yang paling sesuai',
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -192,7 +193,8 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                     errorMaxLines: 3,
                     helperMaxLines: 2,
                   ),
-                  validator: (text) => _validate(text, 10000000),
+                  validator: (text) =>
+                      _validate(text, AppConstants.maxWeeklyBudget),
                 ),
                 const SizedBox(height: 14),
                 TextFormField(

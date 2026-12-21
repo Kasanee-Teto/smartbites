@@ -1,5 +1,6 @@
 // Owner: Jessica | Per-serving nutrition totals and user-defined goals.
 
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/widgets/option_icon.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
@@ -58,11 +59,11 @@ class NutritionSummary extends StatelessWidget {
       color: colors.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
         side: BorderSide(color: colors.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppConstants.spaceMd),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -71,7 +72,7 @@ class NutritionSummary extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             if (isDetail) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: AppConstants.spaceXs),
               Text(
                 'Informasi gizi berdasarkan jumlah porsi',
                 style: Theme.of(context).textTheme.bodySmall,
@@ -92,7 +93,7 @@ class NutritionSummary extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 children: [
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppConstants.spaceXs),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final minimumWidth = MediaQuery.textScalerOf(context)
@@ -154,7 +155,8 @@ class NutritionSummary extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 children: [
-                  if (isDetail || goals.isEmpty) const SizedBox(height: 8),
+                  if (isDetail || goals.isEmpty)
+                    const SizedBox(height: AppConstants.spaceSm),
                   for (final nutrient in nutrients.where(
                     (nutrient) => !energy.contains(nutrient),
                   ))
@@ -253,7 +255,7 @@ class _NutrientDetail extends StatelessWidget {
                   color.withAlpha(30),
                   theme.colorScheme.surface,
                 ),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppConstants.radiusLg),
               ),
               child: Icon(_nutrientIcon(nutrient), color: color, size: 25),
             ),
@@ -265,7 +267,7 @@ class _NutrientDetail extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppConstants.spaceXs),
             Text(
               amount,
               textAlign: TextAlign.center,
@@ -329,7 +331,7 @@ class _NutrientRing extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppConstants.spaceSm),
             Text(
               nutrient.label,
               textAlign: TextAlign.center,
@@ -345,7 +347,7 @@ class _NutrientRing extends StatelessWidget {
               ),
             ),
             if (goal != null) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: AppConstants.spaceXs),
               Text(
                 '${nutrient.isLimit ? 'Batas' : 'Target'}: '
                 '${nutrientNumber(goal!)} ${nutrient.unit}',
@@ -355,7 +357,7 @@ class _NutrientRing extends StatelessWidget {
                 ),
               ),
               if (hasProgress) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: AppConstants.spaceXs),
                 Text(
                   '${(total.value / goal! * 100).round()}%',
                   style: theme.textTheme.labelSmall?.copyWith(
@@ -419,7 +421,7 @@ class _NutrientRow extends StatelessWidget {
                 color: _nutrientColor(nutrient),
                 size: 28,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppConstants.spaceSm),
               Expanded(
                 child: Text(nutrient.label, style: theme.textTheme.titleSmall),
               ),
@@ -437,12 +439,12 @@ class _NutrientRow extends StatelessWidget {
             ],
           ),
           if (goal != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppConstants.spaceSm),
             if (total.isComplete || total.count == 0)
               LinearProgressIndicator(
                 value: (total.value / goal!).clamp(0.0, 1.0),
                 minHeight: 6,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
                 backgroundColor: theme.colorScheme.outlineVariant.withAlpha(
                   110,
                 ),
@@ -510,11 +512,11 @@ class NutritionTrend extends StatelessWidget {
       color: colors.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
         side: BorderSide(color: colors.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppConstants.spaceMd),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -522,9 +524,9 @@ class NutritionTrend extends StatelessWidget {
               'Tren energi minggu ini',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppConstants.spaceXs),
             const Text('Energi dari menu yang tercatat dimakan'),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppConstants.spaceMd),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -546,7 +548,7 @@ class NutritionTrend extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: AppConstants.spaceSm),
                           Text(shortDays[d], maxLines: 1),
                         ],
                       ),

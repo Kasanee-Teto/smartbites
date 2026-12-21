@@ -1,3 +1,4 @@
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:flutter/material.dart';
 
 /// A model-independent metric surface; feature owners supply the calculations.
@@ -35,12 +36,12 @@ class SummaryMetricCard extends StatelessWidget {
     excludeSemantics: true,
     child: Material(
       color: background,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppConstants.radiusLg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppConstants.spaceMd),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -48,7 +49,7 @@ class SummaryMetricCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(icon, color: foreground, size: 18),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppConstants.spaceSm),
                   Expanded(
                     child: Text(
                       label,
@@ -76,7 +77,7 @@ class SummaryMetricCard extends StatelessWidget {
               LinearProgressIndicator(
                 value: progress.clamp(0, 1),
                 minHeight: 6,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
                 color: foreground,
                 backgroundColor: foreground.withAlpha(40),
               ),
@@ -91,7 +92,7 @@ class SummaryMetricCard extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: AppConstants.spaceSm),
               Text(
                 caption,
                 style: TextStyle(

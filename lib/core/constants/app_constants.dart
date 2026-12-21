@@ -5,9 +5,18 @@ class AppConstants {
 
   static const String appName = 'SmartBites';
   static const int defaultWeeklyBudget = 300000;
+  static const int minWeeklyBudget = 50000;
+  static const int maxWeeklyBudget = 10000000;
   static const int defaultWaterTargetMl = 2000;
   static const int minWaterTargetMl = 1000;
   static const int maxWaterTargetMl = 4000;
+  static const int waterGoalStepMl = 250;
+  static const int minDrinkVolumeMl = 1;
+  static const int maxDrinkVolumeMl = 10000;
+  static const double minMealServings = 0.25;
+  static const double maxMealServings = 10;
+  static const double mealDetailServingStep = 0.5;
+  static const int daysPerWeek = 7;
 
   // Spacing scale (dp) - Mapped 1:1 from HTML tailwind.config spacing
   static const double spaceXs = 4; // HTML 'space-xs' (0.25rem)

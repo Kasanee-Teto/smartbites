@@ -1,5 +1,6 @@
 // Owner: Shared (Louis, Jessica, Gilbert, Edbert) | FR: FR-01..40
 
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/features/achievements/logic/badge_rules.dart';
 import 'package:budget_bites/features/achievements/models/achievement.dart';
 import 'package:budget_bites/features/food_waste/models/waste_record.dart';
@@ -4852,8 +4853,8 @@ final List<WasteRecord> mockWasteRecords = [
 ];
 
 const UserProfile mockUserProfile = UserProfile(
-  weeklyBudget: 300000,
-  waterTargetMl: 2000,
+  weeklyBudget: AppConstants.defaultWeeklyBudget,
+  waterTargetMl: AppConstants.defaultWaterTargetMl,
   allergies: ['Kacang'],
   preferences: ['Hemat', 'Tinggi Protein'],
   avatarAsset: 'assets/images/pfp/pfp.png',

@@ -6,7 +6,9 @@ on:
       - main
   push:
     branches:
-      - main
+      - '**'
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 concurrency:
@@ -42,7 +44,7 @@ jobs:
       - name: Analyze using Flutter
         run: flutter analyze --write=flutter_analyze.log
 
-      - if: ${{ !cancelled() }}
+      - if: ${{ github.event_name == 'pull_request' && !cancelled() }}
         uses: yorifuji/flutter-analyze-commenter@v1
         with:
           analyze-log: flutter_analyze.log

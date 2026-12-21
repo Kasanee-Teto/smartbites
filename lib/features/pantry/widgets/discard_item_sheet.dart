@@ -1,4 +1,5 @@
 // Owner: Gilbert | FR-18..FR-21
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
@@ -74,7 +75,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Buang bahan?', style: colors.heading()),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppConstants.spaceXs),
                       Text(
                         'Bahan sudah melewati tanggal '
                         'kadaluwarsa',
@@ -88,13 +89,13 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
               ],
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: AppConstants.spaceLg),
 
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: colors.soft,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppConstants.radiusLg),
                 border: Border.all(color: colors.border),
               ),
               child: Row(
@@ -104,7 +105,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
                     width: 72,
                     height: 72,
                     fallbackIcon: Icons.inventory_2_outlined,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                   ),
 
                   const SizedBox(width: 12),
@@ -121,7 +122,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
                           ),
                         ),
 
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppConstants.spaceXs),
 
                         Text(
                           '$quantity ${item.unit}',
@@ -130,7 +131,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
                           ),
                         ),
 
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppConstants.spaceXs),
 
                         Text(
                           shortIndonesianDate(item.expiryDate),
@@ -164,7 +165,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
               valueColor: c.error,
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: AppConstants.spaceMd),
 
             Divider(color: colors.border),
 
@@ -196,7 +197,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: colors.soft,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,7 +208,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
                     size: 18,
                   ),
 
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppConstants.spaceSm),
 
                   Expanded(
                     child: Text(
@@ -223,7 +224,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
               ),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: AppConstants.spaceLg),
 
             FilledButton.icon(
               onPressed: () {
@@ -236,12 +237,12 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
                 foregroundColor: c.onError,
                 minimumSize: const Size(0, 48),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                 ),
               ),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: AppConstants.spaceSm),
 
             OutlinedButton(
               onPressed: () {
@@ -252,7 +253,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
                 foregroundColor: colors.ink,
                 side: BorderSide(color: colors.border),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                 ),
               ),
               child: const Text('Batal'),

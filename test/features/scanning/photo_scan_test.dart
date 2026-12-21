@@ -21,6 +21,13 @@ class _TestScanner extends PhotoScanService {
 
   @override
   Future<List<String>> recognize(XFile photo) async => ['Egg'];
+
+  @override
+  Future<List<ScanCandidate>> suggest(
+    XFile photo,
+    List<ScanCandidate> candidates,
+    List<String> labels,
+  ) async => matchScanLabels(candidates, labels);
 }
 
 void main() {
@@ -100,7 +107,7 @@ void main() {
       await tester.tap(find.text('Telur Ayam'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Perkiraan gizi:'), findsOneWidget);
-      expect(find.textContaining('Perkiraan kedaluwarsa:'), findsOneWidget);
+      expect(find.textContaining('Perkiraan kadaluarsa:'), findsOneWidget);
       final confirmation = find.widgetWithText(
         FilledButton,
         'Simpan ke pantry',
@@ -112,6 +119,61 @@ void main() {
       expect(selected?.candidate.unit, 'butir');
       expect(selected?.quantity, 1);
       expect(selected?.expiry, isNotNull);
+    },
+  );
+
+  testWidgets(
+    'scan confirmation fits phone, tablet and laptop with large text',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final image = await rootBundle.load(
+        'assets/images/ingredients/telur_ayam.jpg',
+      );
+      final bytes = image.buffer.asUint8List(
+        image.offsetInBytes,
+        image.lengthInBytes,
+      );
+      for (final size in [
+        const Size(360, 640),
+        const Size(768, 1024),
+        const Size(1366, 768),
+      ]) {
+        tester.view.physicalSize = size;
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: PhotoScanSheet(
+                candidates: ingredientScanCandidates(mockGroceryItems),
+                title: 'Pindai bahan pantry',
+                confirmLabel: 'Simpan ke pantry',
+                askExpiry: true,
+                service: _TestScanner(bytes),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Ambil foto'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Telur Ayam'));
+        await tester.tap(find.text('Telur Ayam'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.textContaining('Perkiraan gizi:'));
+        await tester.ensureVisible(
+          find.textContaining('Perkiraan kadaluarsa:'),
+        );
+        final confirm = find.widgetWithText(FilledButton, 'Simpan ke pantry');
+        await tester.ensureVisible(confirm);
+        expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+        expect(tester.takeException(), isNull, reason: '$size');
+      }
     },
   );
 }

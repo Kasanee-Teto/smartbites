@@ -61,7 +61,7 @@ class HydrationStatsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Statistik hidrasi')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppConstants.spaceMd),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -139,14 +139,14 @@ class _StatsCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppConstants.spaceMd),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: theme.textTheme.titleLarge),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppConstants.spaceXs),
             Text(subtitle, style: theme.textTheme.bodySmall),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppConstants.spaceMd),
             child,
           ],
         ),
@@ -237,7 +237,9 @@ class _WeeklyBars extends StatelessWidget {
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
                                     color: color,
-                                    borderRadius: BorderRadius.circular(4),
+                                    borderRadius: BorderRadius.circular(
+                                      AppConstants.radiusSm,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -246,7 +248,7 @@ class _WeeklyBars extends StatelessWidget {
                       },
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppConstants.spaceSm),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
@@ -308,7 +310,7 @@ class _DrinkBreakdown extends StatelessWidget {
                     color: category.color(theme.colorScheme),
                     size: 18,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppConstants.spaceSm),
                   Expanded(child: Text(category.label)),
                   Text('$volume ml · ${(volume / total * 100).round()}%'),
                 ],

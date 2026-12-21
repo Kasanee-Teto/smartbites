@@ -1,4 +1,5 @@
 // Owner: Gilbert | FR-18..FR-21
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
@@ -30,7 +31,7 @@ class PantryItemTile extends StatelessWidget {
 
     final days = expiryDays(item.expiryDate, today);
     final isExpired = days < 0;
-    final isExpiringSoon = days >= 0 && days <= 3;
+    final isExpiringSoon = isPantryItemExpiringSoon(item, today);
 
     final status = isExpired
         ? 'Kedaluwarsa'
@@ -56,7 +57,7 @@ class PantryItemTile extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: colors.soft,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppConstants.radiusLg),
             border: Border.all(color: colors.border),
           ),
           child: Column(
@@ -71,7 +72,7 @@ class PantryItemTile extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: colors.sage,
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(AppConstants.radiusXl),
                   ),
                   child: Text(
                     '$quantity ${item.unit}',
@@ -84,7 +85,7 @@ class PantryItemTile extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 8),
+              const SizedBox(height: AppConstants.spaceSm),
 
               // Ingredient image
               AssetImageWithFallback(
@@ -92,7 +93,7 @@ class PantryItemTile extends StatelessWidget {
                 width: double.infinity,
                 height: compact ? 72 : 96,
                 fallbackIcon: Icons.inventory_2_outlined,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               ),
 
               const SizedBox(height: 10),
@@ -103,12 +104,12 @@ class PantryItemTile extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: (days / 14).clamp(0.0, 1.0),
                     minHeight: 4,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(AppConstants.radiusSm),
                     color: accent,
                     backgroundColor: colors.border,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppConstants.spaceSm),
               ],
 
               // Expiration status
@@ -124,7 +125,7 @@ class PantryItemTile extends StatelessWidget {
                     size: 14,
                     color: accent,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppConstants.spaceXs),
                   Flexible(
                     child: Text(
                       status,
@@ -184,7 +185,7 @@ class PantryItemTile extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 4),
+        const SizedBox(height: AppConstants.spaceXs),
 
         // Expiration date
         Text(
@@ -194,7 +195,7 @@ class PantryItemTile extends StatelessWidget {
 
         // Ingredient price
         if (!compact) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: AppConstants.spaceXs),
           Text(
             item.unitPrice > 0
                 ? formatRupiah(item.price)
@@ -214,7 +215,7 @@ class PantryItemTile extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
         child: content,
       ),
     );

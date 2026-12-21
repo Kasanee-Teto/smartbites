@@ -1,3 +1,4 @@
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/app_colors.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
@@ -13,7 +14,7 @@ class FeaturedMenuBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: AppColors.forest,
-    borderRadius: BorderRadius.circular(24),
+    borderRadius: BorderRadius.circular(AppConstants.radiusXl),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onOpenCollection,
@@ -37,7 +38,7 @@ class FeaturedMenuBanner extends StatelessWidget {
                               .heading(size: 28)
                               .copyWith(color: Colors.white),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppConstants.spaceSm),
                         const Text(
                           '✩ Ide menu untuk hari ini ✩',
                           style: TextStyle(
@@ -76,7 +77,7 @@ class FeaturedMenuBanner extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: AppConstants.spaceMd),
                   Container(
                     width: (constraints.maxWidth * .31).clamp(80, 160),
                     decoration: BoxDecoration(
@@ -84,7 +85,9 @@ class FeaturedMenuBanner extends StatelessWidget {
                         color: const Color(0xFFB9D1A7),
                         width: 2,
                       ),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusLg,
+                      ),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: AspectRatio(

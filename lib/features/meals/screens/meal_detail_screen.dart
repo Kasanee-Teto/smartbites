@@ -1,4 +1,5 @@
 // Owner: Jessica | Recipe, allergy information, and nutrition amounts.
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
@@ -30,7 +31,10 @@ class MealDetailScreen extends StatefulWidget {
 
 class _MealDetailScreenState extends State<MealDetailScreen> {
   late double _servings = widget.initialServings.isFinite
-      ? widget.initialServings.clamp(0.5, 10.0)
+      ? widget.initialServings.clamp(
+          AppConstants.mealDetailServingStep,
+          AppConstants.maxMealServings,
+        )
       : 1;
   int _recipeTab = 0;
   ThemeData get theme => Theme.of(context);
@@ -94,9 +98,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                           _allergyInfo(),
                           const SizedBox(height: 20),
                           _portionSelector(),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: AppConstants.spaceLg),
                           _nutrition(),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: AppConstants.spaceLg),
                           if (canCook) _recipe() else _purchaseNote(),
                         ],
                       ),
@@ -213,7 +217,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: warning ? c.errorContainer : c.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,7 +249,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppConstants.spaceXs),
                 Text(
                   meal.allergens.isEmpty
                       ? 'Tidak ada alergen tercatat'
@@ -261,7 +265,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                       color: c.onErrorContainer,
                     ),
                   ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppConstants.spaceXs),
               ],
             ),
           ),
@@ -312,7 +316,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       builder: (context, constraints) {
         final details = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [heading, const SizedBox(height: 4), description],
+          children: [
+            heading,
+            const SizedBox(height: AppConstants.spaceXs),
+            description,
+          ],
         );
         if (constraints.maxWidth < 300 ||
             MediaQuery.textScalerOf(context).scale(14) > 19) {
@@ -334,10 +342,21 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   Widget _portionButton(bool add) => IconButton(
     tooltip: add ? 'Tambah porsi' : 'Kurangi porsi',
-    onPressed: (add ? _servings >= 10 : _servings <= 0.5)
+    onPressed:
+        (add
+            ? _servings >= AppConstants.maxMealServings
+            : _servings <= AppConstants.mealDetailServingStep)
         ? null
         : () => setState(() {
-            _servings = (_servings + (add ? 0.5 : -0.5)).clamp(0.5, 10.0);
+            _servings =
+                (_servings +
+                        (add
+                            ? AppConstants.mealDetailServingStep
+                            : -AppConstants.mealDetailServingStep))
+                    .clamp(
+                      AppConstants.mealDetailServingStep,
+                      AppConstants.maxMealServings,
+                    );
           }),
     color: c.primary,
     icon: Icon(add ? Icons.add_rounded : Icons.remove_rounded, size: 20),
@@ -362,7 +381,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Container(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(AppConstants.spaceXs),
         decoration: BoxDecoration(
           color: c.surfaceContainerLow,
           borderRadius: BorderRadius.circular(28),
@@ -371,7 +390,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         child: Row(
           children: [
             Expanded(child: _tab(0, 'Bahan resep')),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppConstants.spaceXs),
             Expanded(child: _tab(1, 'Cara memasak')),
           ],
         ),
@@ -388,9 +407,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       button: true,
       child: Material(
         color: selected ? c.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppConstants.radiusXl),
         child: InkWell(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppConstants.radiusXl),
           onTap: () => setState(() => _recipeTab = index),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
@@ -427,7 +446,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           color: c.onSurface,
         ),
       ),
-      const SizedBox(height: 4),
+      const SizedBox(height: AppConstants.spaceXs),
       Text(
         '${meal.ingredients.length} bahan',
         style: theme.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
@@ -462,7 +481,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           ),
         ),
       if (widget.onAddToGrocery != null && meal.ingredients.isNotEmpty) ...[
-        const SizedBox(height: 8),
+        const SizedBox(height: AppConstants.spaceSm),
         OutlinedButton.icon(
           onPressed: () => widget.onAddToGrocery!(meal, _servings),
           style: OutlinedButton.styleFrom(
@@ -503,7 +522,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           color: c.onSurface,
         ),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppConstants.spaceMd),
       if (meal.steps.isEmpty) const Text('Cara memasak belum tersedia'),
       for (var i = 0; i < meal.steps.length; i++)
         Padding(
@@ -548,10 +567,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   );
 
   Widget _purchaseNote() => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(AppConstants.spaceMd),
     decoration: BoxDecoration(
       color: c.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppConstants.radiusLg),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

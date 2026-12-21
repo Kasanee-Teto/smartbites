@@ -451,7 +451,7 @@ class BudgetCard extends StatelessWidget {
                   size: 14,
                   color: colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppConstants.spaceXs),
                 Expanded(
                   child: Text(
                     'Termasuk jajan / makan di luar: '

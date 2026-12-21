@@ -119,7 +119,7 @@ class _HydrationSettingsScreenState extends State<HydrationSettingsScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppConstants.spaceMd),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: Center(
             child: ConstrainedBox(
@@ -149,9 +149,9 @@ class _HydrationSettingsScreenState extends State<HydrationSettingsScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppConstants.spaceLg),
                     Text('Pengingat minum', style: theme.textTheme.titleLarge),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.spaceSm),
                     reminderSwitch(
                       label: 'Aktifkan pengingat',
                       subtitle: const Text(
@@ -173,7 +173,7 @@ class _HydrationSettingsScreenState extends State<HydrationSettingsScreen> {
                       },
                     ),
                     if (_settings.enabled) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppConstants.spaceSm),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -234,7 +234,7 @@ class _HydrationSettingsScreenState extends State<HydrationSettingsScreen> {
                           },
                         ),
                       ],
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppConstants.spaceSm),
                       reminderSwitch(
                         label: 'Mode pintar',
                         subtitle: const Text(

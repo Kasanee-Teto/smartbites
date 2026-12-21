@@ -1,5 +1,6 @@
 // Owner: Jessica | Date, time, portion, and diary status editor.
 
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
@@ -111,7 +112,7 @@ class _MealEditorSheetState extends State<MealEditorSheet> {
                 widget.entry == null ? 'Jadwalkan menu' : 'Ubah jadwal',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppConstants.spaceMd),
               DropdownButtonFormField<String>(
                 initialValue: _mealId,
                 isExpanded: true,
@@ -149,7 +150,7 @@ class _MealEditorSheetState extends State<MealEditorSheet> {
                 icon: const Icon(Icons.calendar_month),
                 label: Text(mealDateLabel(_date)),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppConstants.spaceSm),
               OutlinedButton.icon(
                 onPressed: _timePicker,
                 icon: const Icon(Icons.schedule),
@@ -174,8 +175,8 @@ class _MealEditorSheetState extends State<MealEditorSheet> {
                   );
                   if (value == null ||
                       !value.isFinite ||
-                      value < 0.25 ||
-                      value > 10) {
+                      value < AppConstants.minMealServings ||
+                      value > AppConstants.maxMealServings) {
                     return 'Masukkan 0,25 hingga 10 porsi';
                   }
                   return null;

@@ -113,7 +113,7 @@ class _HealthTipCardState extends State<HealthTipCard> {
                             color: colors.onSurface,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppConstants.spaceXs),
                         Text(
                           tip.description,
                           style: theme.textTheme.bodySmall?.copyWith(
