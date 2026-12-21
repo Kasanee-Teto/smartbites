@@ -98,6 +98,10 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Use a version tag such as v1.0.0 or v1.0.0-rc.1." >&2
+            exit 1
+          fi
           apk="release/SmartBites-${RELEASE_TAG}.apk"
           mv release/app-release.apk "$apk"
           prerelease=()
@@ -105,7 +109,10 @@ jobs:
             prerelease=(--prerelease)
           fi
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$apk"
+            assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+            if ! grep -Fxq "$(basename "$apk")" <<< "$assets"; then
+              gh release upload "$RELEASE_TAG" "$apk"
+            fi
           else
             gh release create "$RELEASE_TAG" "$apk" \
               --verify-tag --title "SmartBites ${RELEASE_TAG}" \

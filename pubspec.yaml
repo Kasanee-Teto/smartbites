@@ -37,7 +37,6 @@ flutter:
     - assets/models/mobilenet_v3_small.tflite
     - assets/models/LICENSE
     - assets/images/pantries/
-    - assets/images/onboardings/
     - assets/images/logos/
     - assets/images/pfp/
     - assets/images/banners/

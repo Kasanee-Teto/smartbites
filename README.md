@@ -282,6 +282,17 @@ If automated tests are present, run the relevant suite:
 flutter test
 ```
 
+### Android APK releases
+
+The Build workflow runs Flutter analysis and tests, builds the debug and release
+APKs, and uploads both as downloadable workflow artifacts. Pushing a version
+tag such as `v1.0.0` also publishes the release APK to GitHub Releases after
+the build succeeds. Version tags with a suffix such as `v1.0.0-rc.1` publish
+prereleases.
+
+The project's release APK currently uses Android debug signing for testing.
+Update the app version in `pubspec.yaml` before tagging a new version.
+
 ## Development Priorities
 
 The current priority is a coherent local planning and routine-tracking experience. The following are quality goals, not verified completion claims:
