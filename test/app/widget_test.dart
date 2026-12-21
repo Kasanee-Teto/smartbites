@@ -277,17 +277,23 @@ void main() {
         findsOneWidget,
       );
 
-      // 2-tap external meal preset logging increases weekly spend
-      await tester.tap(find.text('Kopi / Es Teh'));
+      // Custom-first free-text external meal logging increases weekly spend
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Nama makanan / jajan'),
+        'Nasi Padang',
+      );
+      await tester.enterText(find.widgetWithText(TextField, 'Biaya'), '18000');
+      await tester.ensureVisible(find.text('Catat Pengeluaran'));
+      await tester.tap(find.text('Catat Pengeluaran'));
       await tester.pumpAndSettle();
       expect(find.byType(QuickLogSheet), findsNothing);
       expect(
-        find.text('Jajan Kopi / Es Teh (Rp 10.000) dicatat'),
+        find.text('Jajan Nasi Padang (Rp 18.000) dicatat'),
         findsOneWidget,
       );
       expect(
         tester.widget<BudgetCard>(find.byType(BudgetCard)).spent,
-        initialSpent + 10000,
+        initialSpent + 18000,
       );
 
       // Undo reverts weekly spend
@@ -298,7 +304,33 @@ void main() {
         initialSpent,
       );
 
-      // Open sheet -> switch to Sisa Makanan -> log pantry waste + undo
+      // Suggestion chip prefills (does NOT auto-submit) and Undo SnackBar auto-dismisses
+      await tester.tap(
+        find.widgetWithText(FloatingActionButton, 'Catat Cepat'),
+      );
+      await tester.pumpAndSettle();
+      final presetChip = find.text('Kopi / Es Teh · Rp 10.000');
+      await tester.ensureVisible(presetChip);
+      await tester.tap(presetChip);
+      await tester.pumpAndSettle();
+      expect(find.byType(QuickLogSheet), findsOneWidget);
+      await tester.ensureVisible(find.text('Catat Pengeluaran'));
+      await tester.tap(find.text('Catat Pengeluaran'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Jajan Kopi / Es Teh (Rp 10.000) dicatat'),
+        findsOneWidget,
+      );
+      expect(find.text('Urungkan'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Urungkan'), findsNothing);
+      expect(
+        tester.widget<BudgetCard>(find.byType(BudgetCard)).spent,
+        initialSpent + 10000,
+      );
+
+      // Mark zero-waste first, then log structured waste (Jumlah + Satuan + Rp) -> clears noWasteMarked
       await tester.tap(
         find.widgetWithText(FloatingActionButton, 'Catat Cepat'),
       );
@@ -311,30 +343,18 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Tanpa sisa makanan'), findsOneWidget);
-      final sheet = tester.widget<QuickLogSheet>(find.byType(QuickLogSheet));
-      expect(sheet.pantryEntries, isNotEmpty);
-      final firstItem = sheet.pantryEntries.first;
-
-      expect(find.text('Sedikit'), findsNothing);
-      final ingredient = find.descendant(
-        of: find.byType(QuickLogSheet),
-        matching: find.text(firstItem.name),
-      );
-      await tester.ensureVisible(ingredient);
-      await tester.tap(ingredient);
-      await tester.pumpAndSettle();
-      final sedikitBtn = find.text('Sedikit').first;
-      await tester.ensureVisible(sedikitBtn);
-      await tester.tap(sedikitBtn);
+      await tester.tap(find.byTooltip('Catat tanpa sisa'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Catatan sisa ${firstItem.name}'),
+        find.text('Hari ini dicatat tanpa sisa makanan. Streak tetap terjaga.'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Urungkan'));
-      await tester.pumpAndSettle();
+      expect(
+        tester.widget<HomeScreen>(find.byType(HomeScreen)).noWasteMarkedToday,
+        isTrue,
+      );
 
-      // Open sheet -> Sisa Makanan -> mark no waste
+      // Re-open -> log metric waste (150 g, Rp 4.000)
       await tester.tap(
         find.widgetWithText(FloatingActionButton, 'Catat Cepat'),
       );
@@ -346,12 +366,64 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Catat tanpa sisa'));
+      final nameField = find.widgetWithText(TextField, 'Nama makanan / bahan');
+      await tester.ensureVisible(nameField);
+      await tester.enterText(nameField, 'Nasi Putih');
+      final qtyField = find.widgetWithText(TextField, 'Jumlah');
+      await tester.ensureVisible(qtyField);
+      await tester.enterText(qtyField, '150');
+      final unitDropdown = find.byType(DropdownButtonFormField<String>);
+      await tester.ensureVisible(unitDropdown);
+      await tester.tap(unitDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('g').last);
+      await tester.pumpAndSettle();
+      final lossField = find.widgetWithText(
+        TextField,
+        'Estimasi kerugian (opsional)',
+      );
+      await tester.ensureVisible(lossField);
+      await tester.enterText(lossField, '4000');
+      final submitWaste = find.text('Catat Sisa Makanan');
+      await tester.ensureVisible(submitWaste);
+      await tester.tap(submitWaste);
       await tester.pumpAndSettle();
       expect(
-        find.text('Hari ini dicatat tanpa sisa makanan. Streak tetap terjaga.'),
+        find.text('Catatan sisa Nasi Putih (150 g) tersimpan (Rp 4.000)'),
         findsOneWidget,
       );
+      expect(
+        tester.widget<HomeScreen>(find.byType(HomeScreen)).todayWasteCount,
+        1,
+      );
+      expect(
+        tester.widget<HomeScreen>(find.byType(HomeScreen)).noWasteMarkedToday,
+        isFalse,
+      );
+
+      // Re-open -> zero-waste button is disabled when waste exists today
+      await tester.tap(
+        find.widgetWithText(FloatingActionButton, 'Catat Cepat'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(QuickLogSheet),
+          matching: find.text('Sisa Makanan'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Hari ini sudah ada catatan sisa makanan.'),
+        findsOneWidget,
+      );
+      final noWasteButton = tester.widget<IconButton>(
+        find.ancestor(
+          of: find.byTooltip('Catat tanpa sisa'),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(noWasteButton.onPressed, isNull);
     },
   );
 
@@ -571,12 +643,17 @@ void main() {
           .widget<BudgetCard>(find.byType(BudgetCard))
           .spent;
 
-      // 2. Log external meal (+Rp 10.000)
+      // 2. Log external meal (+Rp 10.000) via prefill chip + confirm
       await tester.tap(
         find.widgetWithText(FloatingActionButton, 'Catat Cepat'),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Kopi / Es Teh'));
+      final presetChip = find.text('Kopi / Es Teh · Rp 10.000');
+      await tester.ensureVisible(presetChip);
+      await tester.tap(presetChip);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Catat Pengeluaran'));
+      await tester.tap(find.text('Catat Pengeluaran'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<BudgetCard>(find.byType(BudgetCard)).spent,

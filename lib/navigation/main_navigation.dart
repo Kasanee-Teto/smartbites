@@ -389,7 +389,7 @@ class _MainNavigationState extends State<MainNavigation>
       waterMl: todayWater,
       mealsEaten: todayEatenIds,
       wasteLogged: todayWaste,
-      noWasteMarked: noWaste,
+      noWasteMarked: !todayWaste && noWaste,
       externalMealsCount: externalCount,
       externalSpend: externalSpend,
     );
@@ -897,15 +897,43 @@ class _MainNavigationState extends State<MainNavigation>
         setState(() {
           _wasteRecords.add(record);
           if (pantryName != null) {
-            final fraction = WastePortions.fractionOf(record.portion);
             final key = pantryName.trim().toLowerCase();
-            _pantry = [
-              for (final item in _pantry)
-                if (item.name.trim().toLowerCase() != key)
-                  item
-                else if (fraction < 1)
-                  item.copyWith(quantity: item.quantity * (1 - fraction)),
-            ];
+            if (WastePortions.all.contains(record.portion)) {
+              final fraction = WastePortions.fractionOf(record.portion);
+              _pantry = [
+                for (final item in _pantry)
+                  if (item.name.trim().toLowerCase() != key)
+                    item
+                  else if (fraction < 1)
+                    item.copyWith(quantity: item.quantity * (1 - fraction)),
+              ];
+            } else {
+              final metric = _parseWasteMetric(record.portion);
+              var remainingToDeduct = metric?.qty ?? 0;
+              final nextPantry = <PantryItem>[];
+              for (final item in _pantry) {
+                if (metric != null &&
+                    remainingToDeduct > 0 &&
+                    item.name.trim().toLowerCase() == key &&
+                    item.unit.trim().toLowerCase() == metric.unit &&
+                    item.quantity.isFinite &&
+                    item.quantity > 0) {
+                  if (item.quantity > remainingToDeduct) {
+                    nextPantry.add(
+                      item.copyWith(
+                        quantity: item.quantity - remainingToDeduct,
+                      ),
+                    );
+                    remainingToDeduct = 0;
+                  } else {
+                    remainingToDeduct -= item.quantity;
+                  }
+                } else {
+                  nextPantry.add(item);
+                }
+              }
+              _pantry = nextPantry;
+            }
             _refreshPlanFromPantry(fillMissing: false);
           }
           final index = _dailyLogs.indexWhere(
@@ -1248,6 +1276,7 @@ class _MainNavigationState extends State<MainNavigation>
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,
+          persist: false,
           action: SnackBarAction(
             label: 'Urungkan',
             onPressed: () {
@@ -1443,14 +1472,31 @@ class _MainNavigationState extends State<MainNavigation>
     );
   }
 
+  ({double qty, String unit})? _parseWasteMetric(String portion) {
+    final match = RegExp(r'^([0-9]+(?:[.,][0-9]+)?)\s+(.+)$')
+        .firstMatch(portion.trim());
+    if (match == null) return null;
+    final qty = double.tryParse(match.group(1)!.replaceAll(',', '.'));
+    final unit = match.group(2)!.trim().toLowerCase();
+    if (qty == null || !qty.isFinite || qty <= 0 || unit.isEmpty) return null;
+    return (qty: qty, unit: unit);
+  }
+
   void _handleQuickNoWaste() {
     final today = calendarDay(_now());
-    if (_wasteRecords.any((record) => sameDay(record.date, today))) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Sudah ada catatan sisa makanan hari ini.'),
-        ),
-      );
+    final hasWasteToday = _wasteRecords.any(
+      (record) => sameDay(record.date, today),
+    );
+    if (hasWasteToday) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Sudah ada catatan sisa makanan hari ini.'),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 3),
+          ),
+        );
       return;
     }
     final index = _dailyLogs.indexWhere((log) => sameDay(log.date, today));
@@ -1500,10 +1546,20 @@ class _MainNavigationState extends State<MainNavigation>
   }
 
   void _openQuickLog({int initialTab = 0, PlannedMeal? swapEntry}) {
+    final today = calendarDay(_now());
     final mealName = swapEntry == null
         ? null
         : _meals.where((m) => m.id == swapEntry.mealId).firstOrNull?.name;
     final pantry = _pantryWithPrices();
+    final hasWasteToday = _wasteRecords.any((w) => sameDay(w.date, today));
+    final seenExternal = <String>{};
+    final recentExternalMeals = <({String name, int cost})>[];
+    for (final log in _externalMeals.reversed) {
+      final key = log.name.trim().toLowerCase();
+      if (key.isEmpty || !seenExternal.add(key)) continue;
+      recentExternalMeals.add((name: log.name.trim(), cost: log.cost));
+      if (recentExternalMeals.length >= 4) break;
+    }
 
     unawaited(
       showQuickLogSheet(
@@ -1519,6 +1575,8 @@ class _MainNavigationState extends State<MainNavigation>
           for (final item in pantryStockValues(pantry))
             (name: item.name, basePrice: item.price ?? 0),
         ],
+        recentExternalMeals: recentExternalMeals,
+        hasWasteToday: hasWasteToday,
         onOpenWasteForm: _openFoodWaste,
       ),
     );
