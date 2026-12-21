@@ -6,6 +6,7 @@ import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/constants/app_routes.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
+import 'package:budget_bites/core/utils/quantity_rules.dart';
 import 'package:budget_bites/core/utils/responsive_breakpoints.dart';
 import 'package:budget_bites/core/widgets/app_bar.dart';
 import 'package:budget_bites/features/achievements/logic/badge_rules.dart';
@@ -884,92 +885,145 @@ class _MainNavigationState extends State<MainNavigation>
   void _addWasteRecord(
     WasteRecord record, {
     String? pantryName,
+    String? pantryItemId,
+    double? quantity,
     String? message,
   }) {
-    final previousRecords = List<WasteRecord>.from(_wasteRecords);
-    final previousLogs = List<DailyLog>.from(_dailyLogs);
+    final now = _now();
     final previousPantry = List<PantryItem>.of(_pantry);
+    final previousWaste = List<WasteRecord>.of(_wasteRecords);
     final previousPlan = List<PlannedMeal>.of(_plan);
-    final today = calendarDay(_now());
+    final previousLogs = List<DailyLog>.of(_dailyLogs);
+    final previousRestock = List<PantryItem>.of(_restockSuggestions);
+
+    PantryItem? currentItem;
+    double? remainingQuantity;
+
+    if (pantryItemId != null) {
+      currentItem = _pantry
+          .where((item) => item.id == pantryItemId)
+          .firstOrNull;
+
+      if (currentItem == null) {
+        throw StateError('Bahan pantry tidak ditemukan');
+      }
+
+      if (quantity == null ||
+          !QuantityRules.isValid(
+            currentItem.unit,
+            quantity,
+            maximum: currentItem.quantity,
+          )) {
+        throw ArgumentError('Jumlah bahan terbuang tidak valid');
+      }
+
+      remainingQuantity = double.parse(
+        (currentItem.quantity - quantity).toStringAsFixed(3),
+      );
+    }
+
+    // Jangan menggunakan estimasi kerugian untuk
+    // menentukan kuantitas bahan yang dibuang.
+    final item = currentItem;
+    final remaining = remainingQuantity;
+
+    final notificationMessage =
+        message ?? '${record.itemName} berhasil dicatat';
+
     _applyWithUndo(
-      message ?? 'Sisa makanan dicatat',
+      notificationMessage,
       () {
         setState(() {
-          _wasteRecords.add(record);
-          if (pantryName != null) {
+          var pantryChanged = false;
+          if (item != null && remaining != null) {
+            final index = _pantry.indexWhere(
+              (ingredient) => ingredient.id == item.id,
+            );
+
+            if (index == -1) {
+              throw StateError('Bahan pantry tidak ditemukan');
+            }
+
+            if (remaining <= 0) {
+              _pantry.removeAt(index);
+
+              _restockSuggestions.removeWhere(
+                (ingredient) => ingredient.id == item.id,
+              );
+            } else {
+              _pantry[index] = item.copyWith(
+                quantity: remaining,
+                unitPrice: _pantryUnitPrice(item),
+              );
+            }
+            pantryChanged = true;
+          } else if (pantryName != null) {
             final key = pantryName.trim().toLowerCase();
             if (WastePortions.all.contains(record.portion)) {
               final fraction = WastePortions.fractionOf(record.portion);
               _pantry = [
-                for (final item in _pantry)
-                  if (item.name.trim().toLowerCase() != key)
-                    item
+                for (final stock in _pantry)
+                  if (stock.name.trim().toLowerCase() != key)
+                    stock
                   else if (fraction < 1)
-                    item.copyWith(quantity: item.quantity * (1 - fraction)),
+                    stock.copyWith(quantity: stock.quantity * (1 - fraction)),
               ];
             } else {
               final metric = _parseWasteMetric(record.portion);
               var remainingToDeduct = metric?.qty ?? 0;
               final nextPantry = <PantryItem>[];
-              for (final item in _pantry) {
+              for (final stock in _pantry) {
                 if (metric != null &&
                     remainingToDeduct > 0 &&
-                    item.name.trim().toLowerCase() == key &&
-                    item.unit.trim().toLowerCase() == metric.unit &&
-                    item.quantity.isFinite &&
-                    item.quantity > 0) {
-                  if (item.quantity > remainingToDeduct) {
+                    stock.name.trim().toLowerCase() == key &&
+                    stock.unit.trim().toLowerCase() == metric.unit &&
+                    stock.quantity.isFinite &&
+                    stock.quantity > 0) {
+                  if (stock.quantity > remainingToDeduct) {
                     nextPantry.add(
-                      item.copyWith(
-                        quantity: item.quantity - remainingToDeduct,
+                      stock.copyWith(
+                        quantity: stock.quantity - remainingToDeduct,
                       ),
                     );
                     remainingToDeduct = 0;
                   } else {
-                    remainingToDeduct -= item.quantity;
+                    remainingToDeduct -= stock.quantity;
                   }
                 } else {
-                  nextPantry.add(item);
+                  nextPantry.add(stock);
                 }
               }
               _pantry = nextPantry;
             }
-            _refreshPlanFromPantry(fillMissing: false);
+            pantryChanged = true;
           }
-          final index = _dailyLogs.indexWhere(
-            (log) => sameDay(log.date, today),
+          _wasteRecords.add(record);
+          final logIndex = _dailyLogs.indexWhere(
+            (log) => sameDay(log.date, now),
           );
-          if (index >= 0) {
-            _dailyLogs[index] = _dailyLogs[index].copyWith(
-              wasteLogged: true,
+
+          if (logIndex >= 0) {
+            _dailyLogs[logIndex] = _dailyLogs[logIndex].copyWith(
               noWasteMarked: false,
             );
-          } else {
-            _dailyLogs.add(
-              DailyLog(
-                date: today,
-                waterMl: 0,
-                mealsEaten: const [],
-                wasteLogged: true,
-                noWasteMarked: false,
-              ),
-            );
+          }
+          if (pantryChanged) {
+            _refreshPlanFromPantry(fillMissing: false);
           }
           _recompute();
         });
+
         _notifyStateChanged();
       },
       () {
         setState(() {
-          _wasteRecords
-            ..clear()
-            ..addAll(previousRecords);
-          _dailyLogs
-            ..clear()
-            ..addAll(previousLogs);
           _pantry = previousPantry;
+          _wasteRecords = previousWaste;
           _plan = previousPlan;
+          _dailyLogs = previousLogs;
+          _restockSuggestions = previousRestock;
         });
+
         _notifyStateChanged();
       },
     );
@@ -1142,6 +1196,14 @@ class _MainNavigationState extends State<MainNavigation>
                     (log) => sameDay(log.date, today) && log.noWasteMarked,
                   ),
                   onMarkNoWaste: _handleQuickNoWaste,
+                  onAddPantryQuantityRecord:
+                      (record, pantryItemId, quantity) async {
+                        _addWasteRecord(
+                          record,
+                          pantryItemId: pantryItemId,
+                          quantity: quantity,
+                        );
+                      },
                 );
               },
             ),
