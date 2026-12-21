@@ -4,6 +4,7 @@
 // 2. Catat Sisa Makanan (atau konfirmasi tanpa sisa makanan hari ini)
 
 import 'package:budget_bites/core/constants/app_constants.dart';
+import 'package:budget_bites/core/theme/app_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
 import 'package:budget_bites/features/pantry/models/pantry_item.dart';
@@ -212,7 +213,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
 
   Widget _buildTabSwitcher(ThemeData theme, ColorScheme colors) {
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(AppConstants.spaceXs),
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
         borderRadius: BorderRadius.circular(AppConstants.radiusFull),
@@ -228,7 +229,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
               colors: colors,
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppConstants.spaceXs),
           Expanded(
             child: _buildTabButton(
               index: 1,
@@ -392,7 +393,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppConstants.spaceSm),
                         Text(
                           formatRupiah(preset.cost),
                           style: theme.textTheme.labelMedium?.copyWith(
@@ -424,22 +425,8 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
             if (_nameError != null) setState(() => _nameError = null);
           },
           decoration: InputDecoration(
-            labelStyle: WidgetStateTextStyle.resolveWith(
-              (states) => TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w400,
-                color: states.contains(WidgetState.error)
-                    ? colors.error
-                    : states.contains(WidgetState.focused)
-                    ? colors.onSurfaceVariant.withAlpha(180)
-                    : colors.onSurfaceVariant,
-              ),
-            ),
-            hintStyle: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: 14,
-              fontWeight: FontWeight.w400,
-              color: colors.onSurfaceVariant.withAlpha(180),
-            ),
+            labelStyle: AppTheme.inputLabelStyle(colors),
+            hintStyle: AppTheme.inputHintStyle(theme),
             labelText: 'Nama jajan / makan di luar',
             hintText: 'Contoh: Nasi padang sederhana',
             errorText: _nameError,
@@ -457,22 +444,8 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
           },
           onSubmitted: (_) => _submitCustomExternalMeal(),
           decoration: InputDecoration(
-            labelStyle: WidgetStateTextStyle.resolveWith(
-              (states) => TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w400,
-                color: states.contains(WidgetState.error)
-                    ? colors.error
-                    : states.contains(WidgetState.focused)
-                    ? colors.onSurfaceVariant.withAlpha(180)
-                    : colors.onSurfaceVariant,
-              ),
-            ),
-            hintStyle: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: 14,
-              fontWeight: FontWeight.w400,
-              color: colors.onSurfaceVariant.withAlpha(180),
-            ),
+            labelStyle: AppTheme.inputLabelStyle(colors),
+            hintStyle: AppTheme.inputHintStyle(theme),
             labelText: 'Biaya',
             prefixText: 'Rp ',
             hintText: '15000',
@@ -538,7 +511,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppConstants.spaceSm),
               IconButton.filled(
                 tooltip: 'Catat tanpa sisa',
                 onPressed: widget.onNoWaste,
@@ -594,7 +567,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
               color: colors.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppConstants.spaceSm),
           if (_showAllWasteItems) ...[
             TextField(
               controller: _wasteSearchController,
@@ -607,7 +580,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                 prefixIcon: Icon(Icons.search_rounded),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppConstants.spaceSm),
           ],
           if (matches.isEmpty)
             const Padding(
@@ -678,7 +651,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
     return Material(
       color: selected ? colors.surfaceContainerLow : colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
         side: BorderSide(
           color: selected ? colors.primary : colors.outlineVariant,
         ),
@@ -707,7 +680,9 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                       width: 40,
                       height: 40,
                       fallbackIcon: Icons.inventory_2_outlined,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusDefault,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

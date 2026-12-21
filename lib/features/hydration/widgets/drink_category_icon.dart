@@ -1,3 +1,4 @@
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/features/hydration/models/water_record.dart';
 import 'package:flutter/material.dart';
 
@@ -42,7 +43,7 @@ class DrinkCategoryIcon extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: color.withAlpha(32),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
       ),
       child: Padding(
         padding: const EdgeInsets.all(9),

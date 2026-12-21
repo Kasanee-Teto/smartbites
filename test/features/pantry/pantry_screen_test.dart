@@ -37,7 +37,7 @@ void main() {
       await tester.tap(find.text('Kelola bahan'));
       await tester.pumpAndSettle();
       final filter = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, 'Kedaluwarsa (1)'),
+        find.widgetWithText(ChoiceChip, 'Kadaluwarsa (1)'),
       );
       expect(filter.selected, isTrue);
       await tester.scrollUntilVisible(

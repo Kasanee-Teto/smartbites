@@ -1,4 +1,5 @@
 // Owner: Gilbert | FR-14, FR-15, FR-16, FR-17
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/features/grocery/models/grocery_item.dart';
 import 'package:budget_bites/features/grocery/widgets/grocery_item_tile.dart';
@@ -10,7 +11,7 @@ class GroceryScreen extends StatefulWidget {
     super.key,
     this.items = const [],
     this.catalog = const [],
-    this.weeklyBudget = 300000,
+    this.weeklyBudget = AppConstants.defaultWeeklyBudget,
     this.spentThisWeek,
     this.onToggleItem,
     this.onAddItem,
@@ -193,7 +194,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
                       ? 'Masukkan nama bahan'
                       : null,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppConstants.spaceSm),
                 Row(
                   children: [
                     Expanded(
@@ -215,7 +216,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppConstants.spaceSm),
                     Expanded(
                       child: TextFormField(
                         controller: unit,
@@ -296,7 +297,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: over ? c.errorContainer : c.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
         border: Border.all(color: over ? c.error : c.outlineVariant),
       ),
       child: Column(
@@ -316,7 +317,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
                     color: over ? c.onErrorContainer : c.primary,
                     size: 20,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppConstants.spaceSm),
                   Flexible(
                     child: Text(
                       'Sisa anggaran mingguan',
@@ -338,16 +339,16 @@ class _GroceryScreenState extends State<GroceryScreen> {
           LinearProgressIndicator(
             value: progress,
             minHeight: 6,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
             color: over ? c.error : c.primary,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppConstants.spaceSm),
           Text(
             'Dipilih: ${formatRupiah(_selectedTotal)}  •  Sisa setelah belanja: ${formatRupiah((_available - _selectedTotal).clamp(0, 1 << 62))}',
             style: t.textTheme.bodySmall,
           ),
           if (over || _unknown) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppConstants.spaceSm),
             Text(
               over
                   ? 'Dana tidak mencukupi. Kurangi pilihan belanja.'
@@ -440,7 +441,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _budget(context),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppConstants.spaceMd),
                           Row(
                             children: [
                               Expanded(
@@ -462,7 +463,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: AppConstants.spaceXs),
                           Text(
                             '${_products.length} bahan • ${_selected.length} dipilih',
                             style: t.textTheme.bodySmall,
@@ -493,7 +494,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
                               () => _query = value.trim().toLowerCase(),
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: AppConstants.spaceSm),
                           Wrap(
                             spacing: 8,
                             children: [

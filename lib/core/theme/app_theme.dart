@@ -15,6 +15,26 @@ class AppTheme {
   static ThemeData get lightTheme => _buildTheme(Brightness.light);
   static ThemeData get darkTheme => _buildTheme(Brightness.dark);
 
+  static TextStyle inputLabelStyle(ColorScheme colors) =>
+      WidgetStateTextStyle.resolveWith(
+        (states) => TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+          color: states.contains(WidgetState.error)
+              ? colors.error
+              : states.contains(WidgetState.focused)
+              ? colors.onSurfaceVariant.withAlpha(180)
+              : colors.onSurfaceVariant,
+        ),
+      );
+
+  static TextStyle inputHintStyle(ThemeData theme) =>
+      theme.textTheme.bodyMedium!.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        color: theme.colorScheme.onSurfaceVariant.withAlpha(180),
+      );
+
   static ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
 

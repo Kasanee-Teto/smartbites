@@ -98,7 +98,7 @@ void main() {
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
-      expect(find.text('Budget Mingguan'), findsOneWidget);
+      expect(find.text('Budget mingguan'), findsOneWidget);
 
       // Switch back to Beranda
       await tester.tap(find.text('Beranda'));
@@ -191,6 +191,42 @@ void main() {
         isEmpty,
         reason: 'MainNavigation overflow errors: $overflowErrors',
       );
+    },
+  );
+
+  testWidgets(
+    'All four navigation destinations fit phone, tablet and laptop layouts',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const sizes = [Size(360, 640), Size(768, 1024), Size(1366, 768)];
+      for (final size in sizes) {
+        tester.view.physicalSize = size;
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: const MainNavigation(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final navigation = find.byType(
+          size.width < 600 ? NavigationBar : NavigationRail,
+        );
+        for (final tab in ['Beranda', 'Menu', 'Belanja', 'Profil']) {
+          await tester.tap(
+            find.descendant(of: navigation, matching: find.text(tab)).first,
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$tab at $size');
+        }
+      }
     },
   );
 
@@ -350,7 +386,7 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Mode Gelap'));
+      await tester.ensureVisible(find.text('Mode gelap'));
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
       expect(activeMode, ThemeMode.dark);
@@ -377,9 +413,16 @@ void main() {
       // Switch to Profil (Tab 3)
       await tester.tap(find.text('Profil').last);
       await tester.pumpAndSettle();
-      final slider = tester.widget<Slider>(find.byType(Slider).first);
-      slider.onChanged?.call(100000);
-      slider.onChangeEnd?.call(100000);
+      final budgetField = find.descendant(
+        of: find.byType(ProfileScreen),
+        matching: find.byType(TextField),
+      );
+      await tester.ensureVisible(budgetField);
+      await tester.enterText(budgetField, '100000');
+      await tester.pumpAndSettle();
+      final save = find.widgetWithText(FilledButton, 'Simpan anggaran');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
       await tester.pumpAndSettle();
 
       // Switch back to Beranda
@@ -575,9 +618,10 @@ void main() {
         const Offset(0, -1000),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Reset Data Demo'));
+      await tester.ensureVisible(find.text('Reset data demo'));
+      await tester.tap(find.text('Reset data demo'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Reset'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Reset data'));
       await tester.pumpAndSettle();
 
       expect(find.byType(MainNavigation), findsOneWidget);

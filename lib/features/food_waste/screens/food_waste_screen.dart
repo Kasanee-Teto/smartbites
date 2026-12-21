@@ -3,6 +3,7 @@
 
 import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/app_colors.dart';
+import 'package:budget_bites/core/theme/app_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/utils/responsive_breakpoints.dart';
 import 'package:budget_bites/core/widgets/status_badge.dart';
@@ -219,9 +220,7 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
                   '${expiredPantryItems(widget.pantryItems, _now).length} bahan kedaluwarsa di pantry',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: const Text(
-                  'Kelola bahan untuk buang dan catat stok',
-                ),
+                subtitle: const Text('Kelola bahan untuk buang dan catat stok'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: widget.onManagePantry,
               ),
@@ -251,28 +250,8 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
               controller: _nameController,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                labelStyle: WidgetStateTextStyle.resolveWith(
-                  (states) => TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: states.contains(WidgetState.error)
-                        ? colors.error
-                        : states.contains(WidgetState.focused)
-                        ? colors.onSurfaceVariant.withAlpha(180)
-                        : colors.onSurfaceVariant,
-                  ),
-                ),
-                hintStyle: WidgetStateTextStyle.resolveWith(
-                  (states) => TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: states.contains(WidgetState.error)
-                        ? colors.error
-                        : states.contains(WidgetState.focused)
-                        ? colors.onSurfaceVariant.withAlpha(180)
-                        : colors.onSurfaceVariant,
-                  ),
-                ),
+                labelStyle: AppTheme.inputLabelStyle(colors),
+                hintStyle: AppTheme.inputLabelStyle(colors),
                 labelText: 'Nama item',
                 hintText: 'Contoh: Sawi Putih',
                 errorText: _nameError,

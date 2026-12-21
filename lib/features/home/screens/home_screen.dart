@@ -36,7 +36,7 @@ class HomeScreen extends StatelessWidget {
     this.restockSuggestions = const [],
     this.onAddRestockToGrocery,
     this.onDismissRestockSuggestions,
-    this.totalWeeklyBudget = 300000,
+    this.totalWeeklyBudget = AppConstants.defaultWeeklyBudget,
     this.currentSpent = 0,
     this.weeklyExternalSpend = 0,
     this.remainingDays = 3,
@@ -185,16 +185,22 @@ class HomeScreen extends StatelessWidget {
                                             CrossAxisAlignment.stretch,
                                         children: [
                                           streak,
-                                          const SizedBox(height: 16),
+                                          const SizedBox(
+                                            height: AppConstants.spaceMd,
+                                          ),
                                           budget,
-                                          const SizedBox(height: 16),
+                                          const SizedBox(
+                                            height: AppConstants.spaceMd,
+                                          ),
                                           quickMetrics,
-                                          const SizedBox(height: 24),
+                                          const SizedBox(
+                                            height: AppConstants.spaceLg,
+                                          ),
                                           menuToday,
                                         ],
                                       ),
                                     ),
-                                    const SizedBox(width: 24),
+                                    const SizedBox(width: AppConstants.spaceLg),
                                     Expanded(
                                       flex: 2,
                                       child: Column(
@@ -202,7 +208,9 @@ class HomeScreen extends StatelessWidget {
                                             CrossAxisAlignment.stretch,
                                         children: [
                                           pantry,
-                                          const SizedBox(height: 24),
+                                          const SizedBox(
+                                            height: AppConstants.spaceLg,
+                                          ),
                                           tips,
                                         ],
                                       ),
@@ -214,15 +222,25 @@ class HomeScreen extends StatelessWidget {
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     streak,
-                                    const SizedBox(height: 16),
+                                    const SizedBox(
+                                      height: AppConstants.spaceMd,
+                                    ),
                                     budget,
-                                    const SizedBox(height: 16),
+                                    const SizedBox(
+                                      height: AppConstants.spaceMd,
+                                    ),
                                     quickMetrics,
-                                    const SizedBox(height: 24),
+                                    const SizedBox(
+                                      height: AppConstants.spaceLg,
+                                    ),
                                     menuToday,
-                                    const SizedBox(height: 24),
+                                    const SizedBox(
+                                      height: AppConstants.spaceLg,
+                                    ),
                                     pantry,
-                                    const SizedBox(height: 24),
+                                    const SizedBox(
+                                      height: AppConstants.spaceLg,
+                                    ),
                                     tips,
                                   ],
                                 ),
@@ -436,7 +454,7 @@ class HomeScreen extends StatelessWidget {
                   child: const Text('Lihat rencana'),
                 ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppConstants.spaceXs),
         if (todayEntries.isEmpty)
           Card(
             elevation: 0,
@@ -465,7 +483,7 @@ class HomeScreen extends StatelessWidget {
                     ],
                   ),
                   if (onOpenMealPlan != null) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.spaceSm),
                     OutlinedButton(
                       onPressed: onOpenMealPlan,
                       child: const Text('Rencanakan menu'),
@@ -494,7 +512,7 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
         if (extraExternal.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppConstants.spaceSm),
           Text(
             'Jajan / Makan di Luar Hari Ini',
             style: theme.textTheme.labelLarge?.copyWith(
@@ -502,7 +520,7 @@ class HomeScreen extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppConstants.spaceSm),
           for (final item in extraExternal)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -575,7 +593,7 @@ class HomeScreen extends StatelessWidget {
         children: [
           const SectionTitle(title: 'Prioritas pantry'),
           if (restockSuggestions.isNotEmpty) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppConstants.spaceXs),
             _RestockSuggestionBanner(
               items: restockSuggestions,
               onAddToGrocery: onAddRestockToGrocery == null
@@ -585,7 +603,7 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
           ] else
-            const SizedBox(height: 4),
+            const SizedBox(height: AppConstants.spaceXs),
           PantryPriorityCard(
             items: pantryItems,
             today: effectiveToday,
@@ -598,7 +616,7 @@ class HomeScreen extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       SectionTitle(title: 'Tips Hemat & Sehat'),
-      SizedBox(height: 4),
+      SizedBox(height: AppConstants.spaceXs),
       HealthTipCard(),
     ],
   );
@@ -680,7 +698,7 @@ class _CompactRouteCard extends StatelessWidget {
                     ),
                   ),
                   if (progress != null) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.spaceSm),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(
                         AppConstants.radiusFull,

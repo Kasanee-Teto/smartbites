@@ -1,3 +1,4 @@
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/features/pantry/logic/pantry_expiry.dart';
 import 'package:budget_bites/features/pantry/models/pantry_item.dart';
@@ -58,10 +59,10 @@ class PantryPriorityCard extends StatelessWidget {
         const SizedBox(height: 12),
         if (priority.isEmpty)
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppConstants.spaceMd),
             decoration: BoxDecoration(
               color: colors.soft,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppConstants.radiusLg),
             ),
             child: const Text('Belum ada bahan yang mendekati kedaluwarsa.'),
           )
@@ -72,7 +73,7 @@ class PantryPriorityCard extends StatelessWidget {
               color: colors.muted,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppConstants.spaceSm),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(

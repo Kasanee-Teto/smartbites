@@ -1,3 +1,4 @@
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/features/meals/logic/budget_status.dart';
@@ -34,7 +35,7 @@ class WeeklyPlanSummary extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppConstants.spaceSm),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -62,7 +63,7 @@ class WeeklyPlanSummary extends StatelessWidget {
         LinearProgressIndicator(
           value: ratio.clamp(0.0, 1.0),
           minHeight: 6,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
           color: accent,
           backgroundColor: colors.sage,
         ),
@@ -87,7 +88,7 @@ class WeeklyPlanSummary extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppConstants.spaceMd),
       ],
     );
   }
@@ -200,7 +201,7 @@ class PlanDateStrip extends StatelessWidget {
                                           : colors.muted,
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: AppConstants.spaceXs),
                                   Text(
                                     '${calendarDay(monday, i).day}',
                                     style: TextStyle(

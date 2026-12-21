@@ -1,3 +1,4 @@
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/features/hydration/models/water_record.dart';
 import 'package:budget_bites/features/hydration/widgets/drink_category_icon.dart';
 import 'package:flutter/material.dart';
@@ -49,7 +50,7 @@ class _DrinkEditorSheetState extends State<DrinkEditorSheet> {
                 widget.record == null ? 'Catat minuman' : 'Ubah catatan minum',
                 style: theme.textTheme.headlineSmall,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppConstants.spaceMd),
               DropdownButtonFormField<DrinkCategory>(
                 initialValue: _category,
                 isExpanded: true,
@@ -64,7 +65,7 @@ class _DrinkEditorSheetState extends State<DrinkEditorSheet> {
                             category.icon,
                             color: category.color(theme.colorScheme),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppConstants.spaceSm),
                           Flexible(child: Text(category.label)),
                         ],
                       ),
@@ -81,13 +82,13 @@ class _DrinkEditorSheetState extends State<DrinkEditorSheet> {
                 },
               ),
               if (_category.creditPercent < 0) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppConstants.spaceSm),
                 Text(
                   'Minuman ini mengurangi skor hidrasi aplikasi',
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: AppConstants.spaceMd),
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
@@ -115,13 +116,15 @@ class _DrinkEditorSheetState extends State<DrinkEditorSheet> {
                 onFieldSubmitted: (_) => _save(),
                 validator: (value) {
                   final volume = int.tryParse(value ?? '');
-                  if (volume == null || volume < 1 || volume > 10000) {
+                  if (volume == null ||
+                      volume < AppConstants.minDrinkVolumeMl ||
+                      volume > AppConstants.maxDrinkVolumeMl) {
                     return 'Masukkan volume 1-10.000 ml';
                   }
                   return null;
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppConstants.spaceMd),
               FilledButton(
                 onPressed: _save,
                 child: const Text('Simpan catatan'),

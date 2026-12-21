@@ -1,4 +1,5 @@
 // Owner: Gilbert | FR-18..FR-21
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
@@ -207,7 +208,7 @@ class _PantryScreenState extends State<PantryScreen> {
                           ),
                         ),
 
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppConstants.spaceSm),
 
                         PopupMenuButton<bool>(
                           tooltip: 'Urutkan bahan',
@@ -246,10 +247,10 @@ class _PantryScreenState extends State<PantryScreen> {
 
                     PantryPriorityCard(items: stock, today: today),
                     if (expiredStock.isNotEmpty) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppConstants.spaceMd),
                       _buildExpiredWarning(colors, expiredStock),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppConstants.spaceMd),
                     _buildWasteReduction(colors, usableStock),
                     if (widget.onOpenWaste != null) ...[
                       const SizedBox(height: 12),
@@ -260,7 +261,7 @@ class _PantryScreenState extends State<PantryScreen> {
                       ),
                     ],
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppConstants.spaceLg),
 
                     Row(
                       key: _storedIngredientsKey,
@@ -293,7 +294,7 @@ class _PantryScreenState extends State<PantryScreen> {
                       expired: expiredStock.length,
                     ),
 
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.spaceSm),
 
                     if (categories.isNotEmpty)
                       SingleChildScrollView(
@@ -323,7 +324,7 @@ class _PantryScreenState extends State<PantryScreen> {
                                 },
                               ),
 
-                              const SizedBox(width: 8),
+                              const SizedBox(width: AppConstants.spaceSm),
                             ],
                           ],
                         ),
@@ -349,7 +350,8 @@ class _PantryScreenState extends State<PantryScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           for (var column = 0; column < columns; column++) ...[
-                            if (column != 0) const SizedBox(width: 16),
+                            if (column != 0)
+                              const SizedBox(width: AppConstants.spaceMd),
 
                             Expanded(
                               child: _buildGridItem(
@@ -421,7 +423,7 @@ class _PantryScreenState extends State<PantryScreen> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppConstants.spaceMd),
       decoration: BoxDecoration(
         color: colors.soft,
         borderRadius: BorderRadius.circular(20),
@@ -439,7 +441,7 @@ class _PantryScreenState extends State<PantryScreen> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: warningBackground,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                 ),
                 child: Icon(
                   Icons.warning_amber_rounded,
@@ -463,7 +465,7 @@ class _PantryScreenState extends State<PantryScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppConstants.spaceXs),
 
                     Text(
                       '${expiredItems.length} bahan perlu diperiksa',
@@ -484,7 +486,7 @@ class _PantryScreenState extends State<PantryScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: colors.surface,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
             ),
             child: Row(
               children: [
@@ -517,7 +519,7 @@ class _PantryScreenState extends State<PantryScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppConstants.spaceXs),
 
                       Text(
                         formatRupiah(knownLoss),
@@ -529,7 +531,7 @@ class _PantryScreenState extends State<PantryScreen> {
                       ),
 
                       if (hasUnknownPrice) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppConstants.spaceXs),
 
                         Text(
                           'Belum mencakup bahan tanpa harga',
@@ -546,7 +548,7 @@ class _PantryScreenState extends State<PantryScreen> {
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppConstants.spaceMd),
 
           FilledButton(
             onPressed: () {
@@ -564,7 +566,7 @@ class _PantryScreenState extends State<PantryScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               ),
               textStyle: theme.textTheme.labelLarge?.copyWith(
                 fontWeight: FontWeight.w600,
@@ -642,7 +644,7 @@ class _PantryScreenState extends State<PantryScreen> {
               },
             ),
 
-            const SizedBox(width: 8),
+            const SizedBox(width: AppConstants.spaceSm),
           ],
         ],
       ),
@@ -659,7 +661,7 @@ class _PantryScreenState extends State<PantryScreen> {
     final isExpiredFilter = _expiryFilter == PantryExpiryFilter.expired;
 
     return Padding(
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.all(AppConstants.spaceXl),
       child: Column(
         children: [
           Icon(
@@ -738,7 +740,7 @@ class _PantryScreenState extends State<PantryScreen> {
       color: colors.soft,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
         side: BorderSide(color: colors.border),
       ),
       child: ExpansionTile(
@@ -783,7 +785,7 @@ class _PantryScreenState extends State<PantryScreen> {
                     color: colors.muted,
                   ),
 
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppConstants.spaceSm),
 
                   Text(
                     usableStock.isEmpty
@@ -795,7 +797,7 @@ class _PantryScreenState extends State<PantryScreen> {
                     style: theme.textTheme.bodyMedium,
                   ),
 
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppConstants.spaceXs),
 
                   Text(
                     'Periksa pantry atau tambahkan '

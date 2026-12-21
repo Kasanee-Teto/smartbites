@@ -1,5 +1,6 @@
 // Owner: Jessica | Meal catalog, plan, and diary cards.
 
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
@@ -66,7 +67,9 @@ class MealCard extends StatelessWidget {
                           width: 72,
                           height: 80,
                           fallbackIcon: Icons.restaurant,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(
+                            AppConstants.radiusMd,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -86,7 +89,7 @@ class MealCard extends StatelessWidget {
                                 style: theme.textTheme.titleMedium,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: AppConstants.spaceXs),
                             Text(
                               meal.source.label,
                               style: TextStyle(
@@ -152,7 +155,7 @@ class MealCard extends StatelessWidget {
                     ),
                   ],
                   if (hasAllergy) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.spaceSm),
                     Text(
                       'Mengandung alergen profil Anda',
                       style: TextStyle(color: theme.colorScheme.error),
@@ -206,7 +209,7 @@ class MealCard extends StatelessWidget {
     return Material(
       color: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
         side: BorderSide(color: colors.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -224,7 +227,9 @@ class MealCard extends StatelessWidget {
                       assetPath: meal.imageAsset,
                       width: 72,
                       height: 72,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusMd,
+                      ),
                       fallbackIcon: Icons.restaurant,
                     ),
                   ),
@@ -241,7 +246,7 @@ class MealCard extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppConstants.spaceXs),
                         Text(
                           meal.name,
                           style: TextStyle(
@@ -251,7 +256,7 @@ class MealCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppConstants.spaceXs),
                         Text(
                           meal.source.label,
                           style: TextStyle(
@@ -290,7 +295,7 @@ class MealCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppConstants.spaceSm),
                   ExcludeSemantics(
                     child: Icon(
                       Icons.arrow_forward,

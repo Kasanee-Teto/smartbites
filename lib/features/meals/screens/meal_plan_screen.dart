@@ -36,7 +36,7 @@ class MealPlanScreen extends StatefulWidget {
     this.allergies = const [],
     this.preferences = const MealPreferences(),
     this.pantry = const [],
-    this.weeklyBudget = 300000,
+    this.weeklyBudget = AppConstants.defaultWeeklyBudget,
     this.initialDate,
     this.now,
     this.onOpenPantry,
@@ -576,12 +576,12 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppConstants.spaceMd),
         Semantics(
           header: true,
           child: Text('Rencana makan', style: colors.heading(size: 24)),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppConstants.spaceXs),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -812,7 +812,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
               : widget.focus,
           allNutrients: true,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppConstants.spaceMd),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -823,10 +823,10 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
           '${eaten.length} dari ${today.length} menu tercatat dimakan hari ini',
           style: TextStyle(color: colors.muted, fontSize: 13),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppConstants.spaceSm),
         if (today.isEmpty) const Text('Belum ada catatan makan hari ini'),
         for (final entry in today) _entry(entry),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppConstants.spaceMd),
         NutritionTrend(entries: widget.entries, meals: widget.meals, date: now),
       ],
     );
@@ -890,7 +890,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppConstants.spaceXs),
 
                   Text(
                     '${meal.category[0].toUpperCase()}'
@@ -914,7 +914,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                   ),
 
                   if (alternate != null) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppConstants.spaceXs),
                     Text(
                       'Alternatif: ${alternate.name}',
                       style: TextStyle(
@@ -930,7 +930,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
             ),
 
             if (alternate != null) ...[
-              const SizedBox(width: 4),
+              const SizedBox(width: AppConstants.spaceXs),
               IconButton(
                 onPressed: () =>
                     _edit(entry: due.copyWith(mealId: alternate.id)),
@@ -971,7 +971,8 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                     style: Theme.of(context).textTheme.headlineSmall
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
-                  if (_section == 1) const SizedBox(height: 4),
+                  if (_section == 1)
+                    const SizedBox(height: AppConstants.spaceXs),
                   if (_section == 1)
                     Text(
                       'Asupan dari makanan hari ini',
@@ -983,7 +984,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
               ),
             ),
           if (_section == 0) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppConstants.spaceSm),
             _dateBar(
               daySpacing: compact ? AppConstants.spaceXs : AppConstants.spaceSm,
             ),
@@ -1001,7 +1002,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
           if (_section == 1) ...[_nutrition()],
           if (_section == 2) ...[
             Align(alignment: Alignment.centerLeft, child: _focusButton()),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppConstants.spaceXs),
             MealCatalog(
               meals: widget.meals,
               allergies: widget.allergies,

@@ -1,4 +1,5 @@
 // Owner: Gilbert | FR-14, FR-16
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
 import 'package:budget_bites/features/grocery/models/grocery_item.dart';
@@ -35,7 +36,7 @@ class GroceryItemTile extends StatelessWidget {
       elevation: 0,
       color: selected ? c.surfaceContainerLow : c.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
         side: BorderSide(color: selected ? c.primary : c.outlineVariant),
       ),
       child: Padding(
@@ -54,7 +55,9 @@ class GroceryItemTile extends StatelessWidget {
                       width: double.infinity,
                       height: 96,
                       fallbackIcon: Icons.shopping_basket_outlined,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusMd,
+                      ),
                     ),
                   ),
                 ),
@@ -82,12 +85,12 @@ class GroceryItemTile extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppConstants.spaceXs),
             Text(
               '$quantity ${item.unit}${item.packCount > 1 ? ' · ${item.packCount} paket' : ''}',
               style: t.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppConstants.spaceSm),
             Text(
               item.price <= 0 ? 'Harga belum diisi' : formatRupiah(item.price),
               style: t.textTheme.titleSmall?.copyWith(
@@ -159,7 +162,9 @@ class GroceryItemTile extends StatelessWidget {
                           : c.surfaceContainerHigh,
                       foregroundColor: selected ? c.onPrimary : c.primary,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusMd,
+                        ),
                       ),
                     ),
                     icon: Icon(

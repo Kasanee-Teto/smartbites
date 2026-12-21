@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/constants/app_routes.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
@@ -89,7 +90,7 @@ class MainNavigation extends StatefulWidget {
     this.clock,
   });
 
-  static const int maxWeeklyBudget = 10000000;
+  static const int maxWeeklyBudget = AppConstants.maxWeeklyBudget;
 
   final int initialIndex;
   final ValueChanged<ThemeMode>? onThemeModeChanged;
@@ -407,8 +408,8 @@ class _MainNavigationState extends State<MainNavigation>
   void _savePlannedMeal(PlannedMeal entry) {
     if (!_meals.any((meal) => meal.id == entry.mealId) ||
         !entry.servings.isFinite ||
-        entry.servings < 0.25 ||
-        entry.servings > 10 ||
+        entry.servings < AppConstants.minMealServings ||
+        entry.servings > AppConstants.maxMealServings ||
         (entry.isEaten &&
             calendarDay(entry.scheduledAt).isAfter(calendarDay(_now())))) {
       return;
@@ -744,7 +745,7 @@ class _MainNavigationState extends State<MainNavigation>
   }) {
     if (amountRupiah <= 0) return false;
     final weekly = period == BudgetPeriod.daily
-        ? amountRupiah * 7
+        ? amountRupiah * AppConstants.daysPerWeek
         : amountRupiah;
     if (weekly <= 0 || weekly > MainNavigation.maxWeeklyBudget) return false;
     _updateProfile(_profile.copyWith(weeklyBudget: weekly));
@@ -1875,7 +1876,7 @@ class _MainNavigationState extends State<MainNavigation>
       );
     }
     final priority = usable
-        .where((item) => expiryDays(item.expiryDate, today) <= 3)
+        .where((item) => isPantryItemExpiringSoon(item, today))
         .toList();
     final preferences = _profile.planningPreferences;
     final ranked = rankProfileMeals(

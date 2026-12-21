@@ -18,11 +18,11 @@ class ProfileScreen extends StatefulWidget {
     this.onOpenAchievements,
   });
 
-  static const int minBudget = 50000;
+  static const int minBudget = AppConstants.minWeeklyBudget;
 
   static const int minWaterMl = AppConstants.minWaterTargetMl;
   static const int maxWaterMl = AppConstants.maxWaterTargetMl;
-  static const int waterStepMl = 250;
+  static const int waterStepMl = AppConstants.waterGoalStepMl;
 
   static const List<String> allergyOptions = [
     'Kacang',
@@ -58,22 +58,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _budgetError;
 
   int? get _enteredBudget {
-    final digits = _budgetController.text.replaceAll(
-      RegExp(r'\D'),
-      '',
-    );
+    final digits = _budgetController.text.replaceAll(RegExp(r'\D'), '');
 
     return int.tryParse(digits);
   }
 
-  bool get _budgetChanged =>
-      _enteredBudget != widget.profile.weeklyBudget;
+  bool get _budgetChanged => _enteredBudget != widget.profile.weeklyBudget;
 
   bool get _canSaveBudget =>
       widget.onUpdateProfile != null &&
-      _enteredBudget != null &&
-      _enteredBudget! >= ProfileScreen.minBudget &&
+      _validateBudget(_enteredBudget) == null &&
       _budgetChanged;
+
+  String? _validateBudget(int? amount) {
+    if (_budgetController.text.isEmpty) return 'Masukkan anggaran mingguan';
+    if (amount == null) return 'Anggaran tidak valid';
+    if (amount < ProfileScreen.minBudget) {
+      return 'Minimal ${formatRupiah(ProfileScreen.minBudget)}';
+    }
+    if (amount > AppConstants.maxWeeklyBudget) {
+      return 'Maksimal ${formatRupiah(AppConstants.maxWeeklyBudget)}';
+    }
+    return null;
+  }
 
   @override
   void initState() {
@@ -90,17 +97,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void didUpdateWidget(covariant ProfileScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.profile.weeklyBudget !=
-        widget.profile.weeklyBudget) {
-      _budgetController.text = _formatBudget(
-        widget.profile.weeklyBudget,
-      );
+    if (oldWidget.profile.weeklyBudget != widget.profile.weeklyBudget) {
+      _budgetController.text = _formatBudget(widget.profile.weeklyBudget);
 
       _budgetError = null;
     }
 
-    if (oldWidget.profile.waterTargetMl !=
-        widget.profile.waterTargetMl) {
+    if (oldWidget.profile.waterTargetMl != widget.profile.waterTargetMl) {
       _syncWaterTarget();
     }
   }
@@ -115,17 +118,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _syncWaterTarget() {
     _waterTarget = widget.profile.waterTargetMl
-        .clamp(
-          ProfileScreen.minWaterMl,
-          ProfileScreen.maxWaterMl,
-        )
+        .clamp(ProfileScreen.minWaterMl, ProfileScreen.maxWaterMl)
         .toDouble();
   }
 
   String _formatBudget(int value) {
-    return _RupiahInputFormatter.groupDigits(
-      value.toString(),
-    );
+    return _RupiahInputFormatter.groupDigits(value.toString());
   }
 
   void _update(UserProfile updated) {
@@ -134,22 +132,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _saveBudget() {
     final amount = _enteredBudget;
-
-    if (amount == null ||
-        amount < ProfileScreen.minBudget) {
-      setState(() {
-        _budgetError =
-            'Anggaran minimal '
-            '${formatRupiah(ProfileScreen.minBudget)}';
-      });
-
-      return;
-    }
-
-    if (widget.onUpdateProfile == null ||
-        !_budgetChanged) {
-      return;
-    }
+    if (!_canSaveBudget || amount == null) return;
 
     _budgetFocusNode.unfocus();
 
@@ -157,24 +140,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _budgetError = null;
     });
 
-    _update(
-      widget.profile.copyWith(
-        weeklyBudget: amount,
-      ),
-    );
+    _update(widget.profile.copyWith(weeklyBudget: amount));
   }
 
-  void _onBudgetChanged(String value) {
-    final amount = _enteredBudget;
-
+  void _onBudgetChanged(String _) {
     setState(() {
-      _budgetError = value.isEmpty
-          ? 'Masukkan anggaran mingguan'
-          : amount == null
-              ? 'Anggaran tidak valid'
-              : amount < ProfileScreen.minBudget
-                  ? 'Minimal ${formatRupiah(ProfileScreen.minBudget)}'
-                  : null;
+      _budgetError = _validateBudget(_enteredBudget);
     });
   }
 
@@ -206,13 +177,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String value, {
     required bool selected,
   }) {
-    final others = source
-        .where((item) => item != value)
-        .toList();
+    final others = source.where((item) => item != value).toList();
 
-    return selected
-        ? [...others, value]
-        : others;
+    return selected ? [...others, value] : others;
   }
 
   Future<void> _confirmReset() async {
@@ -225,11 +192,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        icon: Icon(
-          Icons.restart_alt_rounded,
-          color: colors.error,
-          size: 32,
-        ),
+        icon: Icon(Icons.restart_alt_rounded, color: colors.error, size: 32),
         title: const Text('Reset data demo?'),
         content: const Text(
           'Semua catatan dan pengaturan akan '
@@ -273,32 +236,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: c.primaryContainer,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppConstants.radiusXl),
       ),
       child: Row(
         children: [
           Container(
             width: 60,
             height: 60,
-            decoration: BoxDecoration(
-              color: c.surface,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle),
             child: ProfileAvatar(
               assetPath: widget.profile.avatarAsset,
               diameter: 28,
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppConstants.spaceMd),
           Expanded(
             child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Pengaturan',
-                  style: theme.textTheme.titleLarge
-                      ?.copyWith(
+                  style: theme.textTheme.titleLarge?.copyWith(
                     color: c.onPrimaryContainer,
                     fontWeight: FontWeight.w700,
                   ),
@@ -307,10 +265,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Text(
                   'Sesuaikan SmartBites dengan '
                   'kebutuhan dan gaya hidupmu',
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(
-                    color: c.onPrimaryContainer
-                        .withValues(alpha: 0.78),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.onPrimaryContainer.withValues(alpha: 0.78),
                     height: 1.5,
                   ),
                 ),
@@ -326,8 +282,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
 
-    final budgetPerDay =
-        ((_enteredBudget ?? 0) / 7).round();
+    final budgetPerDay = ((_enteredBudget ?? 0) / AppConstants.daysPerWeek)
+        .round();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -348,7 +304,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
 
-        const SizedBox(height: 8),
+        const SizedBox(height: AppConstants.spaceSm),
 
         TextField(
           controller: _budgetController,
@@ -356,9 +312,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           enabled: widget.onUpdateProfile != null,
           keyboardType: TextInputType.number,
           textInputAction: TextInputAction.done,
-          inputFormatters: const [
-            _RupiahInputFormatter(),
-          ],
+          inputFormatters: const [_RupiahInputFormatter()],
           onChanged: _onBudgetChanged,
           onSubmitted: (_) {
             if (_canSaveBudget) {
@@ -371,8 +325,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           decoration: InputDecoration(
             prefixText: 'Rp ',
-            prefixStyle:
-                theme.textTheme.titleLarge?.copyWith(
+            prefixStyle: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w700,
               color: c.primary,
             ),
@@ -380,8 +333,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             errorText: _budgetError,
             filled: true,
             fillColor: c.surfaceContainerLowest,
-            contentPadding:
-                const EdgeInsets.symmetric(
+            contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 18,
             ),
@@ -392,22 +344,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: c.outlineVariant,
-              ),
+              borderSide: BorderSide(color: c.outlineVariant),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: c.outlineVariant,
-              ),
+              borderSide: BorderSide(color: c.outlineVariant),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: c.primary,
-                width: 1.5,
-              ),
+              borderSide: BorderSide(color: c.primary, width: 1.5),
             ),
           ),
         ),
@@ -419,16 +364,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Expanded(
               child: Text(
                 'Rata-rata per hari',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: c.onSurfaceVariant,
                 ),
               ),
             ),
             Text(
               formatRupiah(budgetPerDay),
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(
+              style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: c.primary,
               ),
@@ -436,30 +379,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: AppConstants.spaceMd),
 
         FilledButton.icon(
-          onPressed: _canSaveBudget
-              ? _saveBudget
-              : null,
-          icon: const Icon(
-            Icons.check_rounded,
-            size: 19,
-          ),
+          onPressed: _canSaveBudget ? _saveBudget : null,
+          icon: const Icon(Icons.check_rounded, size: 19),
           label: Text(
-            _budgetChanged
-                ? 'Simpan anggaran'
-                : 'Anggaran tersimpan',
+            _budgetChanged ? 'Simpan anggaran' : 'Anggaran tersimpan',
           ),
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
-            disabledBackgroundColor:
-                c.primaryContainer,
-            disabledForegroundColor:
-                c.onPrimaryContainer,
+            disabledBackgroundColor: c.primaryContainer,
+            disabledForegroundColor: c.onPrimaryContainer,
           ),
         ),
       ],
@@ -470,8 +404,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
 
-    final waterGlasses =
-        (_waterTarget / 250).round();
+    final waterGlasses = (_waterTarget / 250).round();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -489,8 +422,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Text(
               '${_waterTarget.round()}',
-              style: theme.textTheme.headlineMedium
-                  ?.copyWith(
+              style: theme.textTheme.headlineMedium?.copyWith(
                 color: c.primary,
                 fontWeight: FontWeight.w800,
               ),
@@ -500,8 +432,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
                 'ml',
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(
+                style: theme.textTheme.bodyMedium?.copyWith(
                   color: c.onSurfaceVariant,
                 ),
               ),
@@ -509,8 +440,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const Spacer(),
             Text(
               '$waterGlasses gelas',
-              style: theme.textTheme.labelMedium
-                  ?.copyWith(
+              style: theme.textTheme.labelMedium?.copyWith(
                 color: c.primary,
                 fontWeight: FontWeight.w600,
               ),
@@ -524,19 +454,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           data: SliderTheme.of(context).copyWith(
             trackHeight: 5,
             activeTrackColor: c.primary,
-            inactiveTrackColor:
-                c.surfaceContainerHighest,
+            inactiveTrackColor: c.surfaceContainerHighest,
             thumbColor: c.primary,
-            overlayColor:
-                c.primary.withValues(alpha: 0.10),
-            thumbShape:
-                const RoundSliderThumbShape(
-              enabledThumbRadius: 9,
-            ),
-            overlayShape:
-                const RoundSliderOverlayShape(
-              overlayRadius: 18,
-            ),
+            overlayColor: c.primary.withValues(alpha: 0.10),
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
             activeTickMarkColor: Colors.transparent,
             inactiveTickMarkColor: Colors.transparent,
           ),
@@ -544,10 +466,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             value: _waterTarget,
             min: ProfileScreen.minWaterMl.toDouble(),
             max: ProfileScreen.maxWaterMl.toDouble(),
-            divisions: (
-              ProfileScreen.maxWaterMl -
-              ProfileScreen.minWaterMl
-            ) ~/ ProfileScreen.waterStepMl,
+            divisions:
+                (ProfileScreen.maxWaterMl - ProfileScreen.minWaterMl) ~/
+                ProfileScreen.waterStepMl,
             label: '${_waterTarget.round()} ml',
             onChanged: widget.onUpdateProfile == null
                 ? null
@@ -560,29 +481,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ? null
                 : (value) {
                     _update(
-                      widget.profile.copyWith(
-                        waterTargetMl: value.round(),
-                      ),
+                      widget.profile.copyWith(waterTargetMl: value.round()),
                     );
                   },
           ),
         ),
 
         Row(
-          mainAxisAlignment:
-              MainAxisAlignment.spaceBetween,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               '${ProfileScreen.minWaterMl} ml',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: c.onSurfaceVariant,
               ),
             ),
             Text(
               '${ProfileScreen.maxWaterMl} ml',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: c.onSurfaceVariant,
               ),
             ),
@@ -607,12 +523,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final theme = Theme.of(context);
     final profile = widget.profile;
 
-    final isDark =
-        theme.brightness == Brightness.dark;
+    final isDark = theme.brightness == Brightness.dark;
 
-    final amber = isDark
-        ? const Color(0xFFDDBB72)
-        : const Color(0xFF967024);
+    final amber = isDark ? const Color(0xFFDDBB72) : const Color(0xFF967024);
 
     final amberBackground = isDark
         ? const Color(0xFF40351F)
@@ -629,7 +542,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           iconBackground: amberBackground,
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: AppConstants.spaceMd),
 
         _ChipGroup(
           options: ProfileScreen.allergyOptions,
@@ -642,8 +555,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 allergies: _toggled(
                   profile.allergies,
                   value,
-                  selected:
-                      !profile.allergies.contains(value),
+                  selected: !profile.allergies.contains(value),
                 ),
               ),
             );
@@ -665,7 +577,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           subtitle: 'Personalisasi rekomendasi menu',
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: AppConstants.spaceMd),
 
         _ChipGroup(
           options: ProfileScreen.preferenceOptions,
@@ -677,8 +589,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 preferences: _toggled(
                   profile.preferences,
                   value,
-                  selected: !profile.preferences
-                      .contains(value),
+                  selected: !profile.preferences.contains(value),
                 ),
               ),
             );
@@ -701,9 +612,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           icon: Icons.tune_rounded,
           title: 'Pengaturan menu',
           subtitle: 'Diet, harga porsi, dan waktu masak',
-          onTap: widget.onUpdateProfile == null
-              ? null
-              : _editMealPreferences,
+          onTap: widget.onUpdateProfile == null ? null : _editMealPreferences,
         ),
 
         const SizedBox(height: 14),
@@ -766,11 +675,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onChanged: widget.onUpdateProfile == null
                 ? null
                 : (value) {
-                    _update(
-                      widget.profile.copyWith(
-                        darkMode: value,
-                      ),
-                    );
+                    _update(widget.profile.copyWith(darkMode: value));
                   },
           ),
         ),
@@ -790,9 +695,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           iconColor: c.error,
           iconBackground: c.errorContainer,
           titleColor: c.error,
-          onTap: widget.onResetData == null
-              ? null
-              : _confirmReset,
+          onTap: widget.onResetData == null ? null : _confirmReset,
         ),
       ],
     );
@@ -836,27 +739,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final contentWidth = constraints.maxWidth.clamp(
+          0,
+          AppConstants.maxContentWidth,
+        );
         final isCompact =
-            windowSizeFor(constraints.maxWidth) ==
-                WindowSize.compact;
+            contentWidth <
+            ResponsiveBreakpoints.expandedMin *
+                textScale.clamp(1.0, double.infinity);
 
         return SingleChildScrollView(
-          keyboardDismissBehavior:
-              ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            96,
-          ),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 maxWidth: AppConstants.maxContentWidth,
               ),
               child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildProfileHeader(),
 
@@ -864,34 +766,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   if (isCompact) ...[
                     budgetSection,
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppConstants.spaceLg),
                     foodSection,
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppConstants.spaceLg),
                     appSection,
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppConstants.spaceLg),
                     dataSection,
                   ] else
                     Row(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.stretch,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               budgetSection,
-                              const SizedBox(height: 24),
+                              const SizedBox(height: AppConstants.spaceLg),
                               appSection,
-                              const SizedBox(height: 24),
+                              const SizedBox(height: AppConstants.spaceLg),
                               dataSection,
                             ],
                           ),
                         ),
                         const SizedBox(width: 20),
-                        Expanded(
-                          child: foodSection,
-                        ),
+                        Expanded(child: foodSection),
                       ],
                     ),
                 ],
@@ -905,10 +803,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 class _SettingsSection extends StatelessWidget {
-  const _SettingsSection({
-    required this.title,
-    required this.child,
-  });
+  const _SettingsSection({required this.title, required this.child});
 
   final String title;
   final Widget child;
@@ -921,10 +816,7 @@ class _SettingsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(
-            left: 4,
-            bottom: 10,
-          ),
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
           child: Text(
             title,
             style: theme.textTheme.titleSmall?.copyWith(
@@ -941,9 +833,7 @@ class _SettingsSection extends StatelessWidget {
 }
 
 class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({
-    required this.children,
-  });
+  const _SettingsCard({required this.children});
 
   final List<Widget> children;
 
@@ -954,10 +844,7 @@ class _SettingsCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     return Material(
-      color: isDark
-          ? c.surfaceContainerHigh
-          : const Color(0xFFE6EEE1),
-      elevation: 0,
+      color: isDark ? c.surfaceContainerHigh : const Color(0xFFE6EEE1),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
@@ -968,7 +855,7 @@ class _SettingsCard extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppConstants.spaceMd),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: children,
@@ -984,15 +871,11 @@ class _SettingsDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: 18,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 18),
       child: Divider(
         height: 1,
         thickness: 1,
-        color: Theme.of(context)
-            .colorScheme
-            .outlineVariant
+        color: Theme.of(context).colorScheme.outlineVariant
             .withValues(alpha: 0.55),
       ),
     );
@@ -1000,11 +883,7 @@ class _SettingsDivider extends StatelessWidget {
 }
 
 class _SettingsIcon extends StatelessWidget {
-  const _SettingsIcon({
-    required this.icon,
-    this.color,
-    this.background,
-  });
+  const _SettingsIcon({required this.icon, this.color, this.background});
 
   final IconData icon;
   final Color? color;
@@ -1021,11 +900,7 @@ class _SettingsIcon extends StatelessWidget {
         color: background ?? c.primaryContainer,
         borderRadius: BorderRadius.circular(13),
       ),
-      child: Icon(
-        icon,
-        color: color ?? c.onPrimaryContainer,
-        size: 22,
-      ),
+      child: Icon(icon, color: color ?? c.onPrimaryContainer, size: 22),
     );
   }
 }
@@ -1052,30 +927,23 @@ class _SettingHeading extends StatelessWidget {
 
     return Row(
       children: [
-        _SettingsIcon(
-          icon: icon,
-          color: iconColor,
-          background: iconBackground,
-        ),
+        _SettingsIcon(icon: icon, color: iconColor, background: iconBackground),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 title,
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(
+                style: theme.textTheme.titleSmall?.copyWith(
                   color: c.onSurface,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppConstants.spaceXs),
               Text(
                 subtitle,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: c.onSurfaceVariant,
                   height: 1.4,
                 ),
@@ -1118,15 +986,11 @@ class _SettingsTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppConstants.radiusMd),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: 52,
-        ),
+        constraints: const BoxConstraints(minHeight: 52),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: 4,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
             children: [
               _SettingsIcon(
@@ -1139,22 +1003,19 @@ class _SettingsTile extends StatelessWidget {
 
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
-                      style: theme.textTheme.titleSmall
-                          ?.copyWith(
+                      style: theme.textTheme.titleSmall?.copyWith(
                         color: titleColor ?? c.onSurface,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppConstants.spaceXs),
                     Text(
                       subtitle,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: c.onSurfaceVariant,
                         height: 1.4,
                       ),
@@ -1164,14 +1025,13 @@ class _SettingsTile extends StatelessWidget {
               ),
 
               if (trailing != null) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: AppConstants.spaceSm),
                 trailing!,
               ] else if (onTap != null) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: AppConstants.spaceSm),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color: titleColor ??
-                      c.onSurfaceVariant,
+                  color: titleColor ?? c.onSurfaceVariant,
                   size: 22,
                 ),
               ],
@@ -1184,10 +1044,7 @@ class _SettingsTile extends StatelessWidget {
 }
 
 class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
-    required this.label,
-    required this.value,
-  });
+  const _SummaryRow({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -1268,28 +1125,20 @@ class _ChipGroup extends StatelessWidget {
             checkmarkColor: selectedForeground,
             side: BorderSide(
               color: selected.contains(option)
-                  ? selectedForeground.withValues(
-                      alpha: 0.16,
-                    )
+                  ? selectedForeground.withValues(alpha: 0.16)
                   : Colors.transparent,
             ),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(AppConstants.radiusXl),
             ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: 6,
-            ),
-            labelStyle:
-                theme.textTheme.labelMedium?.copyWith(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            labelStyle: theme.textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.w600,
               color: selected.contains(option)
                   ? selectedForeground
                   : c.onSurface,
             ),
-            onSelected: enabled
-                ? (_) => onToggle(option)
-                : null,
+            onSelected: enabled ? (_) => onToggle(option) : null,
           ),
       ],
     );
@@ -1305,8 +1154,7 @@ class _RupiahInputFormatter extends TextInputFormatter {
     final result = StringBuffer();
 
     for (var i = 0; i < digits.length; i++) {
-      if (i > 0 &&
-          (digits.length - i) % 3 == 0) {
+      if (i > 0 && (digits.length - i) % 3 == 0) {
         result.write('.');
       }
 
@@ -1321,15 +1169,11 @@ class _RupiahInputFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    if (newValue.composing.isValid &&
-        !newValue.composing.isCollapsed) {
+    if (newValue.composing.isValid && !newValue.composing.isCollapsed) {
       return newValue;
     }
 
-    final digits = newValue.text.replaceAll(
-      RegExp(r'\D'),
-      '',
-    );
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
 
     if (digits.isEmpty) {
       return TextEditingValue.empty;
@@ -1339,8 +1183,7 @@ class _RupiahInputFormatter extends TextInputFormatter {
       return oldValue;
     }
 
-    final rawCursor = newValue.selection.end
-        .clamp(0, newValue.text.length);
+    final rawCursor = newValue.selection.end.clamp(0, newValue.text.length);
 
     final digitsBeforeCursor = newValue.text
         .substring(0, rawCursor)
@@ -1352,8 +1195,7 @@ class _RupiahInputFormatter extends TextInputFormatter {
     var cursor = 0;
     var countedDigits = 0;
 
-    while (cursor < formatted.length &&
-        countedDigits < digitsBeforeCursor) {
+    while (cursor < formatted.length && countedDigits < digitsBeforeCursor) {
       if (formatted[cursor] != '.') {
         countedDigits++;
       }
@@ -1363,9 +1205,7 @@ class _RupiahInputFormatter extends TextInputFormatter {
 
     return TextEditingValue(
       text: formatted,
-      selection: TextSelection.collapsed(
-        offset: cursor,
-      ),
+      selection: TextSelection.collapsed(offset: cursor),
     );
   }
 }

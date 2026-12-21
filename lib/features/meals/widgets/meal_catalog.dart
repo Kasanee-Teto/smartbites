@@ -1,4 +1,5 @@
 // Owner: Jessica | Search and compare local meal options.
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
@@ -135,7 +136,7 @@ class _MealCatalogState extends State<MealCatalog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(child: Text('Lihat detail')),
-          SizedBox(width: 4),
+          SizedBox(width: AppConstants.spaceXs),
           Icon(Icons.arrow_outward_rounded, size: 14),
         ],
       ),
@@ -190,7 +191,7 @@ class _MealCatalogState extends State<MealCatalog> {
       width: 144,
       child: Material(
         color: t.colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.all(10),
@@ -204,9 +205,9 @@ class _MealCatalogState extends State<MealCatalog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _image(meal, 124, 116),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.spaceSm),
                     _featuredName(meal),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppConstants.spaceXs),
                     Text(
                       formatRupiah(meal.price),
                       style: t.textTheme.bodySmall?.copyWith(
@@ -250,14 +251,14 @@ class _MealCatalogState extends State<MealCatalog> {
                     _sourceLabel(meal),
                     style: t.textTheme.labelSmall?.copyWith(color: c.primary),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppConstants.spaceXs),
                   Text(
                     meal.name,
                     style: t.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppConstants.spaceXs),
                   Text(
                     _meta(meal),
                     style: t.textTheme.bodySmall?.copyWith(
@@ -272,7 +273,7 @@ class _MealCatalogState extends State<MealCatalog> {
                           child: _detailButton(meal),
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppConstants.spaceXs),
                       _addButton(meal),
                     ],
                   ),
@@ -361,15 +362,15 @@ class _MealCatalogState extends State<MealCatalog> {
             filled: true,
             fillColor: c.surfaceContainerLowest,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               borderSide: BorderSide(color: c.outlineVariant.withAlpha(150)),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               borderSide: BorderSide(color: c.outlineVariant.withAlpha(150)),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               borderSide: BorderSide(color: c.primary),
             ),
           ),
@@ -380,7 +381,7 @@ class _MealCatalogState extends State<MealCatalog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < categories.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
+                if (i > 0) const SizedBox(width: AppConstants.spaceSm),
                 Expanded(
                   child: _chip(
                     categories[i],
@@ -397,7 +398,7 @@ class _MealCatalogState extends State<MealCatalog> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppConstants.spaceSm),
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -406,7 +407,8 @@ class _MealCatalogState extends State<MealCatalog> {
                 MealSource.cook,
                 ...MealSource.values.where((s) => s != MealSource.cook).take(1),
               ]) ...[
-                if (source != MealSource.cook) const SizedBox(width: 8),
+                if (source != MealSource.cook)
+                  const SizedBox(width: AppConstants.spaceSm),
                 Expanded(
                   child: _chip(
                     source == MealSource.cook
@@ -442,7 +444,7 @@ class _MealCatalogState extends State<MealCatalog> {
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppConstants.spaceLg),
         ],
         _heading(
           filtered ? 'Hasil pencarian' : 'Semua resep & menu',
@@ -450,7 +452,7 @@ class _MealCatalogState extends State<MealCatalog> {
               ? TextButton(onPressed: _reset, child: const Text('Reset'))
               : null,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppConstants.spaceSm),
         if (results.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
@@ -461,7 +463,7 @@ class _MealCatalogState extends State<MealCatalog> {
                   size: 32,
                   color: c.onSurfaceVariant,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppConstants.spaceSm),
                 const Text(
                   'Tidak ada menu yang sesuai',
                   textAlign: TextAlign.center,

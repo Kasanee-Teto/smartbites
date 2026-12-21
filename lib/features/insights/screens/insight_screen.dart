@@ -18,7 +18,7 @@ class InsightScreen extends StatelessWidget {
   const InsightScreen({
     super.key,
     this.currentSpent = 0,
-    this.weeklyBudget = 300000,
+    this.weeklyBudget = AppConstants.defaultWeeklyBudget,
     this.onBack,
   });
 
@@ -267,7 +267,7 @@ class InsightScreen extends StatelessWidget {
       child: Row(
         children: [
           Icon(icon, size: 18, color: valueColor),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppConstants.spaceSm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -521,7 +521,7 @@ class InsightScreen extends StatelessWidget {
                     Row(
                       children: [
                         Icon(cat.icon, size: 18, color: cat.fg),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppConstants.spaceSm),
                         Expanded(
                           child: Text(
                             cat.name,
@@ -533,7 +533,7 @@ class InsightScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppConstants.spaceSm),
                         Text(
                           '${formatRupiah(amount)} ($pct%)',
                           style: theme.textTheme.labelSmall?.copyWith(

@@ -396,6 +396,7 @@ List<ScanCandidate> ingredientScanCandidates(List<GroceryItem> groceries) => [
     ScanCandidate(
       id: item.id,
       name: item.name,
+      imageAsset: item.imageAsset,
       quantity: switch (item.name) {
         'Telur Ayam' => 1,
         'Tahu Putih' => 150,
@@ -429,6 +430,7 @@ List<ScanCandidate> mealScanCandidates(List<Meal> meals) => [
     ScanCandidate(
       id: meal.id,
       name: meal.name,
+      imageAsset: meal.imageAsset,
       quantity: 1,
       unit: 'porsi',
       expiryDays: 3,
@@ -458,8 +460,16 @@ List<ScanCandidate> drinkScanCandidates() => [
     ScanCandidate(
       id: 'drink_${category.name}',
       name: category.label,
+      imageAsset: 'assets/images/drinks/${category.name}.jpg',
       quantity: category.defaultMl.toDouble(),
       unit: 'ml',
+      expiryDays: switch (category) {
+        DrinkCategory.coffee ||
+        DrinkCategory.tea ||
+        DrinkCategory.juice ||
+        DrinkCategory.latte => 1,
+        _ => null,
+      },
       keywords: [
         'drink',
         'beverage',

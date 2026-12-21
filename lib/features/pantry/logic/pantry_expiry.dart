@@ -1,5 +1,7 @@
 import 'package:budget_bites/features/pantry/models/pantry_item.dart';
 
+const pantryExpiryWarningDays = 3;
+
 int expiryDays(DateTime expiry, DateTime today) => DateTime.utc(
   expiry.year,
   expiry.month,
@@ -14,7 +16,10 @@ List<PantryItem> priorityPantryItems(
   DateTime today,
 ) =>
     stockedPantryItems(items)
-        .where((item) => expiryDays(item.expiryDate, today) <= 3)
+        .where(
+          (item) =>
+              expiryDays(item.expiryDate, today) <= pantryExpiryWarningDays,
+        )
         .toList()
       ..sort((a, b) {
         final date = a.expiryDate.compareTo(b.expiryDate);
@@ -30,7 +35,7 @@ bool isPantryItemExpired(PantryItem item, DateTime today) {
 bool isPantryItemExpiringSoon(PantryItem item, DateTime today) {
   final days = expiryDays(item.expiryDate, today);
 
-  return days >= 0 && days <= 3;
+  return days >= 0 && days <= pantryExpiryWarningDays;
 }
 
 List<PantryItem> usablePantryItems(Iterable<PantryItem> items, DateTime today) {
@@ -69,10 +74,10 @@ bool matchesPantryExpiryFilter(
       return true;
 
     case PantryExpiryFilter.fresh:
-      return days > 3;
+      return days > pantryExpiryWarningDays;
 
     case PantryExpiryFilter.expiringSoon:
-      return days >= 0 && days <= 3;
+      return isPantryItemExpiringSoon(item, today);
 
     case PantryExpiryFilter.expired:
       return days < 0;

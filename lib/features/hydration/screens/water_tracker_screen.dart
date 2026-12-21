@@ -110,7 +110,7 @@ class WaterTrackerScreen extends StatelessWidget {
         _HydrationGauge(score: score, goal: dailyTargetMl),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppConstants.spaceMd),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 8,
@@ -151,7 +151,7 @@ class WaterTrackerScreen extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               color: colors.errorContainer,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
             ),
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -480,7 +480,7 @@ class _QuickDrinks extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             DrinkCategoryIcon(category: category),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: AppConstants.spaceSm),
                             Text(
                               category.label,
                               style: theme.textTheme.labelLarge,
@@ -525,7 +525,7 @@ class _DrinkHistory extends StatelessWidget {
           Card(
             margin: EdgeInsets.zero,
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(AppConstants.spaceLg),
               child: Column(
                 spacing: 8,
                 children: [

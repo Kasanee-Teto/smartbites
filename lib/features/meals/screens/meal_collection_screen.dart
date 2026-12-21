@@ -1,3 +1,4 @@
+import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/theme/app_colors.dart';
 import 'package:budget_bites/core/theme/editorial_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
@@ -51,18 +52,18 @@ class MealCollectionScreen extends StatelessWidget {
                     icon: const Icon(Icons.arrow_back),
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppConstants.spaceLg),
                 FeaturedMenuBanner(
                   meal: available.isEmpty
                       ? null
                       : catalog[available.first.mealId],
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppConstants.spaceLg),
                 Semantics(
                   header: true,
                   child: Text('Isi koleksi', style: colors.heading(size: 26)),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppConstants.spaceMd),
                 if (available.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24),
@@ -78,7 +79,7 @@ class MealCollectionScreen extends StatelessWidget {
                       entry: entry,
                       onTap: () => onOpenMealDetail(catalog[entry.mealId]!),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppConstants.spaceMd),
                   ],
                 const SizedBox(height: 20),
                 FilledButton(
@@ -109,7 +110,7 @@ class MealCollectionScreen extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                         child: Padding(
-                          padding: EdgeInsets.all(8),
+                          padding: EdgeInsets.all(AppConstants.spaceSm),
                           child: Icon(Icons.arrow_forward, size: 20),
                         ),
                       ),
@@ -154,7 +155,7 @@ class _CollectionRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppConstants.spaceMd),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -166,7 +167,7 @@ class _CollectionRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppConstants.spaceMd),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,7 +180,7 @@ class _CollectionRow extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.spaceSm),
                     Text(
                       meal.name,
                       style: TextStyle(
@@ -189,7 +190,7 @@ class _CollectionRow extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppConstants.spaceSm),
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final metadata = Text(
@@ -210,7 +211,7 @@ class _CollectionRow extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               metadata,
-                              const SizedBox(height: 8),
+                              const SizedBox(height: AppConstants.spaceSm),
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: amount,

@@ -35,6 +35,7 @@ class ScanCandidate {
     required this.quantity,
     required this.unit,
     this.keywords = const [],
+    this.imageAsset = '',
     this.nutrition,
     this.expiryDays,
   });
@@ -44,6 +45,7 @@ class ScanCandidate {
   final double quantity;
   final String unit;
   final List<String> keywords;
+  final String imageAsset;
   final ScanNutrition? nutrition;
   final int? expiryDays;
 }
@@ -54,6 +56,8 @@ typedef ScanResult = ({
   DateTime? expiry,
 });
 
+const generalScanLabels = {'fruit', 'vegetable', 'drink', 'beverage'};
+
 /// A recognized label is a suggestion. The user must choose the actual food.
 List<ScanCandidate> matchScanLabels(
   List<ScanCandidate> candidates,
@@ -62,7 +66,6 @@ List<ScanCandidate> matchScanLabels(
   final normalizedLabels = labels
       .map((label) => label.toLowerCase().trim())
       .toList();
-  const generalLabels = {'fruit', 'vegetable', 'drink', 'beverage'};
   final ranked = <({ScanCandidate item, int rank, bool general})>[];
   for (final candidate in candidates) {
     final names = [
@@ -70,7 +73,7 @@ List<ScanCandidate> matchScanLabels(
       ...candidate.keywords.map((word) => word.toLowerCase()),
     ];
     final specific = normalizedLabels.indexWhere(
-      (label) => names.contains(label) && !generalLabels.contains(label),
+      (label) => names.contains(label) && !generalScanLabels.contains(label),
     );
     final general = normalizedLabels.indexWhere(names.contains);
     if (specific >= 0) {

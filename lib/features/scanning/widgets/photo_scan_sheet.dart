@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:budget_bites/core/constants/app_constants.dart';
+import 'package:budget_bites/core/theme/app_theme.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/features/scanning/models/scan_candidate.dart';
 import 'package:budget_bites/features/scanning/services/photo_scan_service.dart';
@@ -16,6 +17,8 @@ class PhotoScanSheet extends StatefulWidget {
     this.service = const PhotoScanService(),
     super.key,
   });
+
+  static const maxWidth = 640.0;
 
   final List<ScanCandidate> candidates;
   final String title;
@@ -34,6 +37,7 @@ class PhotoScanSheet extends StatefulWidget {
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
+    constraints: const BoxConstraints(maxWidth: maxWidth),
     builder: (_) => PhotoScanSheet(
       candidates: candidates,
       title: title,
@@ -47,10 +51,13 @@ class PhotoScanSheet extends StatefulWidget {
 }
 
 class _PhotoScanSheetState extends State<PhotoScanSheet> {
+  static const _maxSuggestions = 12;
+  static const _maxIngredientQuantity = 100000;
   final _search = TextEditingController();
   final _quantity = TextEditingController();
   Uint8List? _photo;
   List<String> _labels = const [];
+  List<ScanCandidate> _matches = const [];
   ScanCandidate? _candidate;
   DateTime? _expiry;
   String? _message;
@@ -79,18 +86,30 @@ class _PhotoScanSheetState extends State<PhotoScanSheet> {
         _photo = bytes;
         _candidate = null;
         _labels = const [];
+        _matches = const [];
         _expiry = null;
         _search.clear();
       });
       final labels = await widget.service.recognize(picked);
       if (!mounted) return;
+      List<ScanCandidate> matches;
+      try {
+        matches = await widget.service.suggest(
+          picked,
+          widget.candidates,
+          labels,
+        );
+      } on Object {
+        matches = matchScanLabels(widget.candidates, labels);
+      }
+      if (!mounted) return;
       setState(() {
         _labels = labels;
+        _matches = matches;
         if (!widget.service.supported) {
           _message = 'Pengenalan foto tersedia di Android dan iOS. Pilih item secara manual';
-        } else if (matchScanLabels(widget.candidates, labels).isEmpty) {
-          _message =
-              'Belum ada kecocokan yang jelas. Cari dan konfirmasi item';
+        } else if (matches.isEmpty) {
+          _message = 'Belum ada kecocokan yang jelas. Cari dan konfirmasi item';
         }
       });
     } on Object catch (_) {
@@ -144,14 +163,16 @@ class _PhotoScanSheetState extends State<PhotoScanSheet> {
         amount.isFinite &&
         amount > 0 &&
         (isMeal
-            ? amount >= 0.25 && amount <= 10
+            ? amount >= AppConstants.minMealServings &&
+                  amount <= AppConstants.maxMealServings
             : isDrink
-            ? amount >= 1 && amount <= 5000 && amount == amount.roundToDouble()
-            : amount <= 100000);
-    final matches = matchScanLabels(widget.candidates, _labels);
+            ? amount >= AppConstants.minDrinkVolumeMl &&
+                  amount <= AppConstants.maxDrinkVolumeMl &&
+                  amount == amount.roundToDouble()
+            : amount <= _maxIngredientQuantity);
     final query = _search.text.trim().toLowerCase();
     final results = query.isEmpty
-        ? matches
+        ? (candidate == null ? _matches : const <ScanCandidate>[])
         : widget.candidates
               .where(
                 (candidate) => candidate.name.toLowerCase().contains(query),
@@ -174,7 +195,7 @@ class _PhotoScanSheetState extends State<PhotoScanSheet> {
           ),
           if (_photo != null)
             ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               child: Image.memory(_photo!, height: 150, fit: BoxFit.cover),
             ),
           Wrap(
@@ -206,27 +227,17 @@ class _PhotoScanSheetState extends State<PhotoScanSheet> {
             controller: _search,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              labelStyle: WidgetStateTextStyle.resolveWith(
-                (states) => TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                  color: states.contains(WidgetState.error)
-                      ? c.error
-                      : states.contains(WidgetState.focused)
-                      ? c.onSurfaceVariant.withAlpha(180)
-                      : c.onSurfaceVariant,
-                ),
-              ),
+              labelStyle: AppTheme.inputLabelStyle(c),
               labelText: 'Cari item di katalog',
               prefixIcon: const Icon(Icons.search),
             ),
           ),
           if (results.isNotEmpty) ...[
             Text(
-              query.isEmpty ? 'Saran dari foto' : 'Hasil pencarian',
+              query.isEmpty ? 'Hasil dari foto' : 'Hasil pencarian',
               style: theme.textTheme.titleSmall,
             ),
-            for (final item in results.take(12))
+            for (final item in results.take(_maxSuggestions))
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(item.name),
@@ -243,17 +254,7 @@ class _PhotoScanSheetState extends State<PhotoScanSheet> {
               ),
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelStyle: WidgetStateTextStyle.resolveWith(
-                  (states) => TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: states.contains(WidgetState.error)
-                        ? c.error
-                        : states.contains(WidgetState.focused)
-                        ? c.onSurfaceVariant.withAlpha(180)
-                        : c.onSurfaceVariant,
-                  ),
-                ),
+                labelStyle: AppTheme.inputLabelStyle(c),
                 labelText: 'Jumlah (${candidate.unit})',
                 errorText: validAmount ? null : 'Masukkan jumlah yang valid',
               ),
@@ -272,9 +273,13 @@ class _PhotoScanSheetState extends State<PhotoScanSheet> {
                       : 'Perkiraan kadaluarsa: ${shortIndonesianDate(_expiry!)}',
                 ),
               ),
-            ] else if (candidate.expiryDays != null)
+            ] else if (_expiry != null)
               Text(
-                'Saran periksa stok: ${candidate.expiryDays} hari. Sesuaikan dengan label dan kondisi penyimpanan',
+                'Saran periksa stok: ${shortIndonesianDate(_expiry!)}. Sesuaikan dengan label dan kondisi penyimpanan',
+              )
+            else
+              const Text(
+                'Periksa tanggal kadaluarsa pada label kemasan dan kondisi penyimpanan',
               ),
             const SizedBox(height: AppConstants.spaceSm),
           ],

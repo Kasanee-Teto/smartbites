@@ -326,15 +326,28 @@ user-selected photo locally and continues using catalog images for stored rows.
   `FoodWasteScreen.onScan` fills the waste form for further confirmation.
   These callbacks use the existing shared state, undo and local persistence.
 - Android and iOS use the bundled, general-purpose ML Kit image labeler and
-  the device camera or photo picker. Photo labels are matched to the local
-  catalog, with searchable manual confirmation when recognition is uncertain.
+  the device camera or photo picker. The bundled MobileNet V3 image embedder
+  ranks visually similar catalog photos, alongside matches to detected labels.
+  Reference embeddings are cached for the current app session. The user can
+  search and confirm an item when photo suggestions are uncertain.
   Photos are processed on the device, and the app stores confirmed catalog
   records instead of uploading photos. Other platforms support manual catalog
   selection. The general model has limited coverage of Indonesian dishes.
   [ML Kit image labeling](https://developers.google.com/ml-kit/vision/image-labeling/)
+  [MobileNet V3 model](https://huggingface.co/litert-community/MediaPipe-ImageEmbedder-MobileNet-V3-Small)
+- To verify on-device recognition locally, run
+  `flutter test -d <android-device-id> integration_test/photo_scan_device_test.dart`.
+  This test passes actual photographs through the native models, including
+  independent examples outside the reference catalog, and confirms nutrition
+  and stock-check information on the scan sheet. Photo credits are in
+  `assets/images/scan_photo_credits.md`.
+  Android release builds retain ML Kit's reflectively constructed component
+  registrars through `android/app/proguard-rules.pro`.
 - Ingredient dates are suggested stock-check reminders by ingredient group,
   and users can edit them to reflect the package date and storage history.
-  Refrigerated prepared meals use a three-day check reminder. A photo cannot
+  Refrigerated prepared meals use a three-day check reminder. Freshly prepared
+  drinks show a one-day stock-check reminder; packaged drinks without a
+  suggested date direct users to their package label. A photo cannot
   establish spoilage or actual expiry. For refrigerated foods, the date guidance
   assumes refrigeration at or below 4°C. [Cold Food Storage Chart](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts)
 - Meal nutrition comes from the existing sample catalog. Common ingredients
@@ -348,7 +361,7 @@ user-selected photo locally and continues using catalog images for stored rows.
 
 ### Single Source of Truth
 Budget and meal planning data maintain a strict single source of truth inside `_MainNavigationState`:
-1. `_profile.weeklyBudget`: The single weekly budget amount in Rupiah, modified through `_updateProfile` (e.g. from the budget Slider in `ProfileScreen`).
+1. `_profile.weeklyBudget`: The single weekly budget amount in Rupiah, modified through `_updateProfile` (e.g. from the budget input in `ProfileScreen`).
 2. `_plan`: The single calendar meal plan list (`List<PlannedMeal>`), updated through `_savePlannedMeal` and `_deletePlannedMeal`.
 3. `_meals`: The master catalog of cook recipes and buy meals.
 
