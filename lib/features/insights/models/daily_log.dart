@@ -59,7 +59,6 @@ class ExternalMealLog {
   }
 }
 
-/// Ringkasan aktivitas harian pengguna pada satu tanggal lokal (`YYYY-MM-DD`).
 class DailyLog {
   DailyLog({
     required DateTime date,

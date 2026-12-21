@@ -994,8 +994,8 @@ class _MainNavigationState extends State<MainNavigation>
       builder: (dialogContext) => AlertDialog(
         title: const Text('Keluar dari akun?'),
         content: const Text(
-          'Sesi akan diakhiri. Data menu, budget, dan catatanmu tetap tersimpan '
-          'di perangkat ini.',
+          'Data menu, budget, dan catatanmu akan tetap tersimpan '
+          'di perangkat ini',
         ),
         actions: [
           TextButton(
