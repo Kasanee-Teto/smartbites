@@ -99,6 +99,7 @@ class AchievementsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final showBack = onBack != null || Navigator.of(context).canPop();
 
     return Scaffold(
@@ -135,13 +136,13 @@ class AchievementsScreen extends StatelessWidget {
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: achievements.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 220,
-                          mainAxisSpacing: AppConstants.spaceMd,
-                          crossAxisSpacing: AppConstants.spaceMd,
-                          mainAxisExtent: 230,
-                        ),
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 220 * textScale.clamp(1.0, 1.8),
+                      mainAxisSpacing: AppConstants.spaceMd,
+                      crossAxisSpacing: AppConstants.spaceMd,
+                      mainAxisExtent:
+                          268 + 150 * (textScale - 1).clamp(0.0, 2.0),
+                    ),
                     itemBuilder: (context, index) {
                       return BadgeTile(achievement: achievements[index]);
                     },

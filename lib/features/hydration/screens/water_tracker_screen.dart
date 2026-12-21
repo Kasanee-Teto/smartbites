@@ -28,6 +28,7 @@ class WaterTrackerScreen extends StatelessWidget {
     this.reminder = const HydrationReminder(),
     this.onReminderChanged,
     this.onGoalChanged,
+    this.onScan,
   });
 
   final int dailyTargetMl;
@@ -40,6 +41,7 @@ class WaterTrackerScreen extends StatelessWidget {
   final HydrationReminder reminder;
   final ValueChanged<HydrationReminder>? onReminderChanged;
   final ValueChanged<int>? onGoalChanged;
+  final VoidCallback? onScan;
 
   void _add(DrinkCategory category, int volume) {
     if (onAddDrink case final add?) {
@@ -106,6 +108,45 @@ class WaterTrackerScreen extends StatelessWidget {
       spacing: 16,
       children: [
         _HydrationGauge(score: score, goal: dailyTargetMl),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Text(
+                  'Perkiraan gizi minuman hari ini',
+                  style: theme.textTheme.titleMedium,
+                ),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  children: [
+                    Text(
+                      'Energi ${today.fold<double>(0, (sum, item) => sum + item.energyKcal).round()} kkal',
+                    ),
+                    Text(
+                      'Gula ${today.fold<double>(0, (sum, item) => sum + item.sugarGrams).toStringAsFixed(1)} g',
+                    ),
+                    Text(
+                      'Protein ${today.fold<double>(0, (sum, item) => sum + item.proteinGrams).toStringAsFixed(1)} g',
+                    ),
+                    Text(
+                      'Kafein ${today.fold<double>(0, (sum, item) => sum + item.caffeineMg).round()} mg',
+                    ),
+                  ],
+                ),
+                if (onScan != null)
+                  OutlinedButton.icon(
+                    onPressed: onScan,
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    label: const Text('Pindai minuman'),
+                  ),
+              ],
+            ),
+          ),
+        ),
         if (showWarning)
           DecoratedBox(
             decoration: BoxDecoration(

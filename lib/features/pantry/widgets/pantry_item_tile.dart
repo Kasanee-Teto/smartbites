@@ -138,7 +138,7 @@ class PantryItemTile extends StatelessWidget {
                 ],
               ),
 
-              if (isExpired && !compact) ...[
+              if (isExpired && !compact && onDiscard != null) ...[
                 const SizedBox(height: 10),
 
                 SizedBox(
@@ -202,34 +202,6 @@ class PantryItemTile extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.green,
               fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-
-        // Discard action
-        if (isExpired && onDiscard != null && !compact) ...[
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: onDiscard,
-              icon: const Icon(Icons.delete_outline_rounded, size: 17),
-              label: const Text('Buang bahan'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: c.error,
-                minimumSize: const Size(0, 42),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 10,
-                ),
-                side: BorderSide(color: c.error.withValues(alpha: 0.25)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                textStyle: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
             ),
           ),
         ],

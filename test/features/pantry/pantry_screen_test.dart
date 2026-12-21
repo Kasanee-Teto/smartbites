@@ -1,10 +1,65 @@
 import 'package:budget_bites/features/pantry/screens/pantry_screen.dart';
+import 'package:budget_bites/features/pantry/widgets/discard_item_sheet.dart';
 import 'package:budget_bites/features/pantry/widgets/pantry_item_tile.dart';
 import 'package:budget_bites/navigation/data/mock_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'Kelola bahan selects expired stock and discard opens the sheet again after cancel',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final expired = mockPantryItems.first.copyWith(
+        expiryDate: DateTime(2026, 12, 18),
+      );
+      final fresh = mockPantryItems[2].copyWith(expiryDate: DateTime(2027));
+      var discarded = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PantryScreen(
+              items: [expired, fresh],
+              today: DateTime(2026, 12, 20),
+              onDiscardItem: (item, {required buyAgain}) async {
+                expect(item.id, expired.id);
+                expect(buyAgain, isFalse);
+                discarded = true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.ensureVisible(find.text('Kelola bahan'));
+      await tester.tap(find.text('Kelola bahan'));
+      await tester.pumpAndSettle();
+      final filter = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Kedaluwarsa (1)'),
+      );
+      expect(filter.selected, isTrue);
+      await tester.scrollUntilVisible(
+        find.text('Buang bahan'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Buang bahan'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DiscardItemSheet), findsOneWidget);
+      await tester.ensureVisible(find.text('Batal'));
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(discarded, isFalse);
+      await tester.tap(find.text('Buang bahan'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Buang dan catat'));
+      await tester.tap(find.text('Buang dan catat'));
+      await tester.pumpAndSettle();
+      expect(discarded, isTrue);
+    },
+  );
   testWidgets('shows empty inventory without a manual add action', (
     tester,
   ) async {
@@ -43,6 +98,7 @@ void main() {
     );
     expect(find.text('3 bahan'), findsOneWidget);
     expect(find.text('Tahu Kuning'), findsNothing);
+    await tester.ensureVisible(find.text('Bumbu'));
     await tester.tap(find.text('Bumbu'));
     await tester.pumpAndSettle();
     final grid = find.byWidgetPredicate(
@@ -52,7 +108,11 @@ void main() {
       tester.widgetList<PantryItemTile>(grid).map((card) => card.item.name),
       ['Bawang Putih'],
     );
-    await tester.tap(find.text('Semua'));
+    await tester.ensureVisible(find.text('Semua kategori'));
+    await tester.tap(find.text('Semua kategori'));
+    await tester.ensureVisible(
+      find.widgetWithText(TextField, 'Cari bahan pantry'),
+    );
     await tester.enterText(
       find.widgetWithText(TextField, 'Cari bahan pantry'),
       'telur',
@@ -74,6 +134,12 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: PantryScreen(
+            items: [
+              mockPantryItems.first.copyWith(
+                expiryDate: DateTime(2026, 12, 22),
+              ),
+            ],
+            today: DateTime(2026, 12, 20),
             suggestions: [
               (
                 name: 'Sup Sayur',

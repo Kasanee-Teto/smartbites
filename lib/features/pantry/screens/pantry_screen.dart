@@ -29,6 +29,8 @@ class PantryScreen extends StatefulWidget {
     this.suggestions = const [],
     this.onOpenWaste,
     this.onDiscardItem,
+    this.initialExpiryFilter = PantryExpiryFilter.all,
+    this.onScan,
   });
 
   final List<PantryItem> items;
@@ -37,6 +39,8 @@ class PantryScreen extends StatefulWidget {
   final VoidCallback? onOpenWaste;
 
   final PantryDiscardCallback? onDiscardItem;
+  final PantryExpiryFilter initialExpiryFilter;
+  final VoidCallback? onScan;
 
   @override
   State<PantryScreen> createState() => _PantryScreenState();
@@ -44,12 +48,34 @@ class PantryScreen extends StatefulWidget {
 
 class _PantryScreenState extends State<PantryScreen> {
   final _search = TextEditingController();
+  final GlobalKey _storedIngredientsKey = GlobalKey();
 
   String? _category;
   bool _sortByName = false;
   bool _isDiscarding = false;
 
-  PantryExpiryFilter _expiryFilter = PantryExpiryFilter.all;
+  late PantryExpiryFilter _expiryFilter = widget.initialExpiryFilter;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialExpiryFilter != PantryExpiryFilter.all) {
+      _scrollToStoredIngredients();
+    }
+  }
+
+  void _scrollToStoredIngredients() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _storedIngredientsKey.currentContext;
+      if (mounted && target != null) {
+        Scrollable.ensureVisible(
+          target,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        );
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -79,28 +105,16 @@ class _PantryScreenState extends State<PantryScreen> {
       if (buyAgain == null || !mounted) return;
 
       await handler(item, buyAgain: buyAgain);
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              buyAgain
-                  ? '${item.name} dibuang, dicatat, '
-                        'dan ditambahkan ke daftar belanja.'
-                  : '${item.name} berhasil dibuang '
-                        'dan dicatat.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    } on Exception catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       debugPrint('Failed to discard pantry item: $error');
       debugPrintStack(stackTrace: stackTrace);
 
       if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bahan tidak dapat dibuang. Coba lagi.')),
+      );
+    } finally {
+      if (mounted) setState(() => _isDiscarding = false);
     }
   }
 
@@ -221,6 +235,14 @@ class _PantryScreenState extends State<PantryScreen> {
                     ),
 
                     const SizedBox(height: 20),
+                    if (widget.onScan != null) ...[
+                      OutlinedButton.icon(
+                        onPressed: widget.onScan,
+                        icon: const Icon(Icons.document_scanner_outlined),
+                        label: const Text('Pindai bahan'),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
 
                     PantryPriorityCard(items: stock, today: today),
                     if (expiredStock.isNotEmpty) ...[
@@ -229,10 +251,19 @@ class _PantryScreenState extends State<PantryScreen> {
                     ],
                     const SizedBox(height: 16),
                     _buildWasteReduction(colors, usableStock),
+                    if (widget.onOpenWaste != null) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: widget.onOpenWaste,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        label: const Text('Catat sisa makanan'),
+                      ),
+                    ],
 
                     const SizedBox(height: 24),
 
                     Row(
+                      key: _storedIngredientsKey,
                       children: [
                         Expanded(
                           child: Text(
@@ -242,8 +273,9 @@ class _PantryScreenState extends State<PantryScreen> {
                         ),
 
                         Text(
-                          '${visible.length} dari '
-                          '${stock.length} bahan',
+                          visible.length == stock.length
+                              ? '${stock.length} bahan'
+                              : '${visible.length} dari ${stock.length} bahan',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.muted,
                           ),
@@ -523,6 +555,7 @@ class _PantryScreenState extends State<PantryScreen> {
                 _category = null;
                 _search.clear();
               });
+              _scrollToStoredIngredients();
             },
             style: FilledButton.styleFrom(
               backgroundColor: c.primary,
@@ -570,7 +603,12 @@ class _PantryScreenState extends State<PantryScreen> {
     final filters = [
       (value: PantryExpiryFilter.all, label: 'Semua', count: total),
       (value: PantryExpiryFilter.fresh, label: 'Segar', count: fresh),
-      (value: PantryExpiryFilter.expired, label: 'kadaluarsa', count: expired),
+      (
+        value: PantryExpiryFilter.expiringSoon,
+        label: 'Mendekati kadaluwarsa',
+        count: expiringSoon,
+      ),
+      (value: PantryExpiryFilter.expired, label: 'Kadaluwarsa', count: expired),
     ];
 
     return SingleChildScrollView(
@@ -799,17 +837,6 @@ class _PantryScreenState extends State<PantryScreen> {
 
               onTap: suggestion.onOpen,
             ),
-
-          if (widget.onOpenWaste != null) ...[
-            const SizedBox(height: 8),
-
-            TextButton.icon(
-              onPressed: widget.onOpenWaste,
-              icon: const Icon(Icons.delete_outline_rounded),
-              label: const Text('Catat sisa makanan'),
-              style: TextButton.styleFrom(foregroundColor: colors.green),
-            ),
-          ],
         ],
       ),
     );

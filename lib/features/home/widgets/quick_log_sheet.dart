@@ -23,8 +23,6 @@ const List<({String name, int cost, IconData icon})> _quickExternalPresets = [
   (name: 'Kopi / Es Teh', cost: 10000, icon: Icons.local_cafe_outlined),
 ];
 
-/// Bottom sheet "Catat Cepat" yang difokuskan pada dua aksi di luar Beranda:
-/// **Jajan / Makan di Luar** dan **Sisa Makanan**.
 class QuickLogSheet extends StatefulWidget {
   const QuickLogSheet({
     required this.onLogExternalMeal,

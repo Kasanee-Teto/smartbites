@@ -6,17 +6,11 @@ import 'package:budget_bites/features/pantry/models/pantry_item.dart';
 import 'package:flutter/material.dart';
 
 class DiscardItemSheet extends StatefulWidget {
-  const DiscardItemSheet({
-    required this.item,
-    super.key,
-  });
+  const DiscardItemSheet({required this.item, super.key});
 
   final PantryItem item;
 
-  static Future<bool?> show(
-    BuildContext context,
-    PantryItem item,
-  ) {
+  static Future<bool?> show(BuildContext context, PantryItem item) {
     final colors = EditorialTheme.of(context);
 
     return showModalBottomSheet<bool>(
@@ -25,21 +19,17 @@ class DiscardItemSheet extends StatefulWidget {
       showDragHandle: true,
       backgroundColor: colors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(24),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => DiscardItemSheet(item: item),
     );
   }
 
   @override
-  State<DiscardItemSheet> createState() =>
-      _DiscardItemSheetState();
+  State<DiscardItemSheet> createState() => _DiscardItemSheetState();
 }
 
-class _DiscardItemSheetState
-    extends State<DiscardItemSheet> {
+class _DiscardItemSheetState extends State<DiscardItemSheet> {
   bool _buyAgain = false;
 
   @override
@@ -55,12 +45,7 @@ class _DiscardItemSheetState
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          20,
-          4,
-          20,
-          24,
-        ),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -86,19 +71,14 @@ class _DiscardItemSheetState
 
                 Expanded(
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Buang bahan?',
-                        style: colors.heading(),
-                      ),
+                      Text('Buang bahan?', style: colors.heading()),
                       const SizedBox(height: 4),
                       Text(
                         'Bahan sudah melewati tanggal '
                         'kadaluwarsa',
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(
+                        style: theme.textTheme.bodyMedium?.copyWith(
                           color: colors.muted,
                         ),
                       ),
@@ -123,23 +103,19 @@ class _DiscardItemSheetState
                     assetPath: item.imageAsset,
                     width: 72,
                     height: 72,
-                    fallbackIcon:
-                        Icons.inventory_2_outlined,
-                    borderRadius:
-                        BorderRadius.circular(12),
+                    fallbackIcon: Icons.inventory_2_outlined,
+                    borderRadius: BorderRadius.circular(12),
                   ),
 
                   const SizedBox(width: 12),
 
                   Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           item.name,
-                          style: theme.textTheme.titleSmall
-                              ?.copyWith(
+                          style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: colors.ink,
                           ),
@@ -149,8 +125,7 @@ class _DiscardItemSheetState
 
                         Text(
                           '$quantity ${item.unit}',
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.muted,
                           ),
                         ),
@@ -158,11 +133,8 @@ class _DiscardItemSheetState
                         const SizedBox(height: 4),
 
                         Text(
-                          shortIndonesianDate(
-                            item.expiryDate,
-                          ),
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(
+                          shortIndonesianDate(item.expiryDate),
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: c.error,
                           ),
                         ),
@@ -198,8 +170,7 @@ class _DiscardItemSheetState
 
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              controlAffinity:
-                  ListTileControlAffinity.leading,
+              controlAffinity: ListTileControlAffinity.leading,
               activeColor: colors.green,
               value: _buyAgain,
               onChanged: (value) {
@@ -215,9 +186,7 @@ class _DiscardItemSheetState
               ),
               subtitle: Text(
                 'Beli kembali bahan',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.muted,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
               ),
             ),
 
@@ -245,8 +214,7 @@ class _DiscardItemSheetState
                       'Bahan akan dikeluarkan dari pantry '
                       'dan dicatat dalam riwayat '
                       'sisa makanan',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.muted,
                       ),
                     ),
@@ -261,10 +229,7 @@ class _DiscardItemSheetState
               onPressed: () {
                 Navigator.of(context).pop(_buyAgain);
               },
-              icon: const Icon(
-                Icons.delete_outline_rounded,
-                size: 18,
-              ),
+              icon: const Icon(Icons.delete_outline_rounded, size: 18),
               label: const Text('Buang dan catat'),
               style: FilledButton.styleFrom(
                 backgroundColor: c.error,
@@ -312,9 +277,7 @@ class _DiscardItemSheetState
         Expanded(
           child: Text(
             label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.muted,
-            ),
+            style: theme.textTheme.bodyMedium?.copyWith(color: colors.muted),
           ),
         ),
 

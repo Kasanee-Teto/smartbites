@@ -40,6 +40,7 @@ class MealPlanScreen extends StatefulWidget {
     this.initialDate,
     this.now,
     this.onOpenPantry,
+    this.onScanMeal,
     super.key,
   });
   final List<PlannedMeal> entries;
@@ -53,6 +54,7 @@ class MealPlanScreen extends StatefulWidget {
   final DateTime? initialDate;
   final DateTime? now;
   final VoidCallback? onOpenPantry;
+  final VoidCallback? onScanMeal;
   final ValueChanged<PlannedMeal> onSave;
   final ValueChanged<String> onDelete;
   final ValueChanged<Map<Nutrient, double>> onGoalsChanged;
@@ -987,6 +989,14 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
             ),
           ],
           const SizedBox(height: 12),
+          if (widget.onScanMeal != null && _section != 0) ...[
+            OutlinedButton.icon(
+              onPressed: widget.onScanMeal,
+              icon: const Icon(Icons.document_scanner_outlined),
+              label: const Text('Pindai makanan'),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (_section == 0) _calendar(),
           if (_section == 1) ...[_nutrition()],
           if (_section == 2) ...[

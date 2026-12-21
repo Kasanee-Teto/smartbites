@@ -21,12 +21,12 @@ Following the PRD principles and the project's technical constraints:
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **HomeScreen** | Louis | PRD v1.2 Beranda IA | `UserProfile profile`, `String userName`, `List<Meal> todayMeals`, `List<PlannedMeal> todayEntries`, `List<ExternalMealLog> todayExternalMeals`, `List<PantryItem> pantryItems`, `int totalWeeklyBudget`, `int currentSpent` (weekly planned + external spend minus replaced slots), `int weeklyExternalSpend`, `int remainingDays`, `int todayWaterMl`, `int todayWasteCount`, `int monthlyWasteLoss`, `bool noWasteMarkedToday`, `int streakDays`, `int streakLevel`, `int streakNextTarget`, `int streakProgress`, `bool isLoggedToday`, `bool isStreakBroken`, `bool streakFreezeActive`, `bool streakFreezeAvailable`, `DateTime? today`, `DateTime? now` | `VoidCallback? onOpenAchievements`, `onOpenMealPlan`, `onOpenInsight`, `onOpenWater`, `onOpenFoodWaste`, `onOpenPantry`, `onOpenProfile`; `ValueChanged<Meal>? onOpenMealDetail`; `void Function(PlannedMeal entry, {required bool eaten})? onToggleMealEaten`; `ValueChanged<PlannedMeal>? onSwapMeal`; `ValueChanged<String>? onDeleteExternalMeal` | `_profile`, `_plan`, `_meals`, `_externalMeals`, `_waterRecords`, `_wasteRecords`, `_pantry`, `_dailyLogs` |
 | **MealCollectionScreen** | Jessica / Louis integration | Updated Menu Pilihan reference | `List<PlannedMeal> entries`, `List<Meal> meals` | `VoidCallback onOpenMealPlan`, `ValueChanged<Meal> onOpenMealDetail` | Same day's plan and catalog |
-| **MealPlanScreen** | Jessica | User-supplied planner/calendar/nutrition references and `design.md` | `List<PlannedMeal> entries`, `List<Meal> meals`, `List<String> allergies`, `MealPreferences preferences`, optional `List<PantryItem> pantry`, `Map<Nutrient, double> goals`, `Widget Function(Map<Nutrient, double>) nutritionGoalsBuilder`, `NutritionFocus focus`, `int weeklyBudget`, optional `DateTime initialDate` | `ValueChanged<PlannedMeal> onSave`, `ValueChanged<String> onDelete`, `ValueChanged<Map<Nutrient, double>> onGoalsChanged`, `ValueChanged<NutritionFocus> onFocusChanged`, `void Function(Meal, double) onAddToGrocery`, `VoidCallback? onOpenPantry` | `_plan`, `_meals`, `_nutritionGoals`, `_nutritionFocus`, `_profile`, `_pantry` |
+| **MealPlanScreen** | Jessica | User-supplied planner/calendar/nutrition references and `design.md` | `List<PlannedMeal> entries`, `List<Meal> meals`, `List<String> allergies`, `MealPreferences preferences`, optional `List<PantryItem> pantry`, `Map<Nutrient, double> goals`, `Widget Function(Map<Nutrient, double>) nutritionGoalsBuilder`, `NutritionFocus focus`, `int weeklyBudget`, optional `DateTime initialDate` | `ValueChanged<PlannedMeal> onSave`, `ValueChanged<String> onDelete`, `ValueChanged<Map<Nutrient, double>> onGoalsChanged`, `ValueChanged<NutritionFocus> onFocusChanged`, `void Function(Meal, double) onAddToGrocery`, `VoidCallback? onOpenPantry`, `VoidCallback? onScanMeal` | `_plan`, `_meals`, `_nutritionGoals`, `_nutritionFocus`, `_profile`, `_pantry` |
 | **MealDetailScreen** | Jessica | User-supplied recipe/nutrition references and `design.md` | `Meal meal`, `List<String> userAllergies` | optional `void Function(Meal, double) onAddToGrocery`, `void Function(Meal, double) onPlan`, `VoidCallback onBack`; optional `double initialServings` and `List<Widget> actions` for an existing planned entry | Read-only meal; portion selection stays local |
 | **GroceryScreen** | Gilbert | `smartbites_belanja_pantry/code.html` | `List<GroceryItem> items`, `int weeklyBudget`, optional `Widget? pantryView` | `ValueChanged<String>? onToggleItem`, `ValueChanged<GroceryItem>? onAddItem`, `ValueChanged<String>? onDeleteItem`, `VoidCallback? onClearChecked` | `_grocery`, `_profile.weeklyBudget` |
-| **PantryScreen** | Gilbert | Visual inventory | `List<PantryItem> items`, `DateTime? today`, `List<PantryRecipeSuggestion> suggestions` | `VoidCallback? onOpenWaste`, recipe suggestion callbacks | `_pantry` |
-| **WaterTrackerScreen** | Edbert | Dedicated pushed route `/water-tracker` from Home | `int dailyTargetMl`, `List<WaterRecord> records`, `HydrationReminder reminder` | `void Function(DrinkCategory, int)? onAddDrink`, `ValueChanged<WaterRecord>? onEditDrink`, `ValueChanged<String>? onDeleteRecord`, `ValueChanged<HydrationReminder>? onReminderChanged`, `ValueChanged<int>? onGoalChanged` | `_waterRecords`, `_profile.waterTargetMl`, `_drinkReminder` |
-| **FoodWasteScreen** | Edbert | Dedicated pushed route `/food-waste` from Home & QuickLog | `List<WasteRecord> records`, optional `List<PantryItem> pantryItems`, `List<Meal> recentMeals`, `bool noWasteMarked` | `ValueChanged<WasteRecord>? onAddRecord`, `ValueChanged<String>? onDeleteRecord`, optional `VoidCallback? onMarkNoWaste` | `_wasteRecords`, `_pantry`, `_dailyLogs` |
+| **PantryScreen** | Gilbert | Visual inventory | `List<PantryItem> items`, `DateTime? today`, `List<PantryRecipeSuggestion> suggestions`, `PantryExpiryFilter initialExpiryFilter` | `VoidCallback? onOpenWaste`, `PantryDiscardCallback? onDiscardItem`, `VoidCallback? onScan`, recipe suggestion callbacks | `_pantry` |
+| **WaterTrackerScreen** | Edbert | Dedicated pushed route `/water-tracker` from Home | `int dailyTargetMl`, `List<WaterRecord> records`, `HydrationReminder reminder` | `void Function(DrinkCategory, int)? onAddDrink`, `ValueChanged<WaterRecord>? onEditDrink`, `ValueChanged<String>? onDeleteRecord`, `ValueChanged<HydrationReminder>? onReminderChanged`, `ValueChanged<int>? onGoalChanged`, `VoidCallback? onScan` | `_waterRecords`, `_profile.waterTargetMl`, `_drinkReminder` |
+| **FoodWasteScreen** | Edbert | Dedicated pushed route `/food-waste` from Home & QuickLog | `List<WasteRecord> records`, optional `List<PantryItem> pantryItems`, `List<Meal> recentMeals`, `bool noWasteMarked` | `ValueChanged<WasteRecord>? onAddRecord`, `ValueChanged<String>? onDeleteRecord`, optional `VoidCallback? onMarkNoWaste`, `void Function(WasteRecord, String)? onAddPantryRecord`, `VoidCallback? onManagePantry`, `Future<({String name, int? price})?> Function()? onScan` | `_wasteRecords`, `_pantry`, `_dailyLogs` |
 | **ProfileScreen** | Edbert | `smartbites_profil_pencapaian/code.html` | `UserProfile profile` | `ValueChanged<UserProfile>? onUpdateProfile`, `VoidCallback? onResetData`, `VoidCallback? onOpenAchievements` | `_profile` |
 | **AchievementsScreen** | Edbert | `smartbites_profil_pencapaian/code.html` | `List<Achievement> achievements`, `int currentStreak` | `VoidCallback? onBack` | `_achievements`, `_dailyLogs` |
 | **InsightScreen** | Gilbert | `smartbites_beranda/code.html` | `int currentSpent`, `int weeklyBudget` | `VoidCallback? onBack` | `_plan`, `_meals`, `_externalMeals`, `_profile.weeklyBudget` |
@@ -212,10 +212,15 @@ should follow the user's own needs or professional advice.
 
 Adding ingredients from a recipe scales parsable quantities, including fractions,
 and omits plain water. Bought meals generate no groceries. Ingredient names with
-no amount retain one recipe portion as the base quantity. Ingredient prices are
-not derivable reliably from current recipe strings, so new shopping rows use the
-existing zero-price sentinel and display "Harga belum diisi"; the shopping banner
-marks the estimate incomplete. Grocery undo removes only the newly added rows.
+no amount retain one recipe portion as the base quantity. New shopping rows
+match the sample grocery catalog by ingredient name or known alias, copy its
+bundled image, and estimate the total price for the scaled recipe amount. The
+estimates use metric conversions and approximate ingredient-specific package
+sizes and household measures. All current cook recipes have catalog coverage;
+unmatched future ingredients or unsupported units retain the zero-price sentinel
+and display "Harga belum diisi". Previously saved recipe rows fill missing
+prices and images on load and preserve any price already entered. Grocery undo
+removes only the newly added rows.
 
 The implemented scope includes the planner, diary, catalog, nutrition goals,
 trends, meal details, and allergy-tag comparison. Food scanning, external AI,
@@ -297,9 +302,47 @@ trim leading/trailing underscores, then load
 fallback icon through the existing `AssetImageWithFallback` widget. Thumbnails
 are decorative; the adjacent item name supplies accessible identification.
 
-See the [ingredient image guide](ingredient_images.md) for
-filenames, overrides, and asset setup. No runtime image selection or uploads are
-introduced, and screen callback signatures are unchanged.
+Catalog images are declared in `pubspec.yaml`. The scan workflow previews a
+user-selected photo locally and continues using catalog images for stored rows.
+
+## Pantry disposal, photo scanning and drink nutrition
+
+- Pantry's `Kelola bahan` selects `PantryExpiryFilter.expired`, clears other
+  filters and scrolls to `Bahan tersimpan`. `onDiscardItem` is supplied for
+  all inventory states. `DiscardItemSheet` allows cancellation or confirmation
+  with optional repurchase. The shared mutation removes the specific batch,
+  records its quantity and sample loss in Food Waste, updates the plan, and
+  supports Undo for all affected records.
+- `FoodWasteScreen.onAddPantryRecord` records a user-selected fraction of the
+  named pantry stock and deducts that fraction from its batches. The screen
+  identifies when pantry stock will be deducted. The manual logging path is
+  available for prepared meals or waste outside the inventory. Its pantry
+  management action opens the expired stock filter. QuickLog uses the same
+  inventory deduction and Undo for its pantry waste selections.
+- `PhotoScanSheet` receives typed catalog candidates and returns the food,
+  confirmed quantity and optional confirmed date. Pantry's `onScan` stores a
+  confirmed ingredient batch, `MealPlanScreen.onScanMeal` records a confirmed
+  eaten meal, `WaterTrackerScreen.onScan` records a confirmed drink, and
+  `FoodWasteScreen.onScan` fills the waste form for further confirmation.
+  These callbacks use the existing shared state, undo and local persistence.
+- Android and iOS use the bundled, general-purpose ML Kit image labeler and
+  the device camera or photo picker. Photo labels are matched to the local
+  catalog, with searchable manual confirmation when recognition is uncertain.
+  Photos are processed on the device, and the app stores confirmed catalog
+  records instead of uploading photos. Other platforms support manual catalog
+  selection. The general model has limited coverage of Indonesian dishes.
+  [ML Kit image labeling](https://developers.google.com/ml-kit/vision/image-labeling/)
+- Ingredient dates are suggested stock-check reminders by ingredient group,
+  and users can edit them to reflect the package date and storage history.
+  Refrigerated prepared meals use a three-day check reminder. A photo cannot
+  establish spoilage or actual expiry. For refrigerated foods, the date guidance
+  assumes refrigeration at or below 4°C. [Cold Food Storage Chart](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts)
+- Meal nutrition comes from the existing sample catalog. Common ingredients
+  and drink categories use local illustrative nutrient values scaled to the
+  confirmed quantity. The Hydration summary shows sample energy, sugar,
+  protein and caffeine for today's logged drinks. Unknown ingredient nutrient
+  values remain unavailable. No beverage's actual composition is inferred
+  directly from its image.
 
 ## 9. Budget Data Consistency and Badge Contract Helpers (FR-04, FR-13, FR-37)
 

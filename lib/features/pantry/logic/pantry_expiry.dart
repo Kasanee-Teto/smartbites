@@ -21,36 +21,21 @@ List<PantryItem> priorityPantryItems(
         return date == 0 ? a.name.compareTo(b.name) : date;
       });
 
-enum PantryExpiryFilter {
-  all,
-  fresh,
-  expiringSoon,
-  expired,
-}
+enum PantryExpiryFilter { all, fresh, expiringSoon, expired }
 
-bool isPantryItemExpired(
-  PantryItem item,
-  DateTime today,
-) {
+bool isPantryItemExpired(PantryItem item, DateTime today) {
   return expiryDays(item.expiryDate, today) < 0;
 }
 
-bool isPantryItemExpiringSoon(
-  PantryItem item,
-  DateTime today,
-) {
+bool isPantryItemExpiringSoon(PantryItem item, DateTime today) {
   final days = expiryDays(item.expiryDate, today);
 
   return days >= 0 && days <= 3;
 }
 
-List<PantryItem> usablePantryItems(
-  Iterable<PantryItem> items,
-  DateTime today,
-) {
+List<PantryItem> usablePantryItems(Iterable<PantryItem> items, DateTime today) {
   return items.where((item) {
-    return item.quantity > 0 &&
-        !isPantryItemExpired(item, today);
+    return item.quantity > 0 && !isPantryItemExpired(item, today);
   }).toList();
 }
 
@@ -59,8 +44,7 @@ List<PantryItem> expiredPantryItems(
   DateTime today,
 ) {
   return items.where((item) {
-    return item.quantity > 0 &&
-        isPantryItemExpired(item, today);
+    return item.quantity > 0 && isPantryItemExpired(item, today);
   }).toList();
 }
 
@@ -69,12 +53,8 @@ List<PantryItem> expiringSoonPantryItems(
   DateTime today,
 ) {
   return items.where((item) {
-    return item.quantity > 0 &&
-        isPantryItemExpiringSoon(item, today);
-  }).toList()
-    ..sort(
-      (a, b) => a.expiryDate.compareTo(b.expiryDate),
-    );
+    return item.quantity > 0 && isPantryItemExpiringSoon(item, today);
+  }).toList()..sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
 }
 
 bool matchesPantryExpiryFilter(

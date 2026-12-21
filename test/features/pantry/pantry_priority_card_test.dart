@@ -5,26 +5,45 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('Home preview shows recorded dates, full counts and upcoming items first', (tester) async {
-    final today = DateTime(2026, 12, 20);
-    final items = [
-      mockPantryItems[0].copyWith(expiryDate: DateTime(2026, 12, 19)),
-      mockPantryItems[1].copyWith(expiryDate: DateTime(2026, 12, 22)),
-      mockPantryItems[2].copyWith(expiryDate: today),
-      mockPantryItems[3].copyWith(expiryDate: DateTime(2026, 12, 24)),
-    ];
-    var opened = false;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PantryPriorityCard(items: items, today: today, onOpenPantry: () => opened = true))));
-    expect(find.text('2 mendekati kedaluwarsa • 1 kedaluwarsa'), findsOneWidget);
-    expect(find.text('Hari ini'), findsOneWidget);
-    expect(find.text('Sisa 2 hari'), findsOneWidget);
-    expect(find.text('Kedaluwarsa'), findsOneWidget);
-    expect(find.text('22 Des 2026'), findsOneWidget);
-    expect(find.text('Wortel'), findsNothing);
-    expect(tester.getTopLeft(find.text('Bayam Segar')).dx, lessThan(tester.getTopLeft(find.text('Telur Ayam')).dx));
-    await tester.tap(find.text('Buka pantry'));
-    expect(opened, isTrue);
-  });
+  testWidgets(
+    'Home preview shows recorded dates, full counts and upcoming items first',
+    (tester) async {
+      final today = DateTime(2026, 12, 20);
+      final items = [
+        mockPantryItems[0].copyWith(expiryDate: DateTime(2026, 12, 19)),
+        mockPantryItems[1].copyWith(expiryDate: DateTime(2026, 12, 22)),
+        mockPantryItems[2].copyWith(expiryDate: today),
+        mockPantryItems[3].copyWith(expiryDate: DateTime(2026, 12, 24)),
+      ];
+      var opened = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PantryPriorityCard(
+              items: items,
+              today: today,
+              onOpenPantry: () => opened = true,
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.text('2 mendekati kedaluwarsa • 1 kedaluwarsa'),
+        findsOneWidget,
+      );
+      expect(find.text('Hari ini'), findsOneWidget);
+      expect(find.text('Sisa 2 hari'), findsOneWidget);
+      expect(find.text('Kedaluwarsa'), findsOneWidget);
+      expect(find.text('22 Des 2026'), findsOneWidget);
+      expect(find.text('Wortel'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Bayam Segar')).dx,
+        lessThan(tester.getTopLeft(find.text('Telur Ayam')).dx),
+      );
+      await tester.tap(find.text('Buka pantry'));
+      expect(opened, isTrue);
+    },
+  );
   test('priority uses every stocked item due within three calendar days', () {
     final base = mockPantryItems.first;
     final today = DateTime(2026, 12, 31, 23, 59);

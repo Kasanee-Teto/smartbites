@@ -3,7 +3,9 @@ import 'package:budget_bites/core/theme/app_theme.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
 import 'package:budget_bites/features/achievements/screens/achievements_screen.dart';
 import 'package:budget_bites/features/food_waste/screens/food_waste_screen.dart';
+import 'package:budget_bites/features/grocery/models/grocery_item.dart';
 import 'package:budget_bites/features/grocery/screens/grocery_screen.dart';
+import 'package:budget_bites/features/grocery/widgets/grocery_item_tile.dart';
 import 'package:budget_bites/features/home/screens/home_screen.dart';
 import 'package:budget_bites/features/home/widgets/quick_log_sheet.dart';
 import 'package:budget_bites/features/hydration/screens/water_tracker_screen.dart';
@@ -18,6 +20,7 @@ import 'package:budget_bites/features/meals/widgets/nutrition_summary.dart';
 import 'package:budget_bites/features/pantry/screens/pantry_screen.dart';
 import 'package:budget_bites/navigation/data/mock_data.dart';
 import 'package:budget_bites/navigation/main_navigation.dart';
+import 'package:budget_bites/navigation/services/local_storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,6 +49,108 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  for (final width in [390.0, 800.0]) {
+    testWidgets('recipe button fills grocery cards at width $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.lightTheme, home: const MainNavigation()),
+      );
+      await tester.pumpAndSettle();
+      final recipe = mockCookMeals.firstWhere((meal) => meal.id == 'm13');
+      tester.widget<HomeScreen>(find.byType(HomeScreen)).onOpenMealDetail!(
+        recipe,
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Tambah bahan ke belanja'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Belanja'));
+
+      final groceries = tester.widget<GroceryScreen>(
+        find.byType(GroceryScreen),
+      );
+      final added = groceries.items.where(
+        (item) => item.id.startsWith('recipe_'),
+      );
+      expect(added, hasLength(8));
+      expect(added.every((item) => item.price > 0), isTrue);
+      final egg = added.firstWhere((item) => item.name == 'Telur');
+      final card = find.byKey(ValueKey(egg.id));
+      await tester.scrollUntilVisible(
+        card,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<GroceryItemTile>(card).item.imageAsset,
+        'assets/images/ingredients/telur_ayam.jpg',
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('1 butir')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Rp 1.400')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('saved recipe grocery rows receive missing data on load', (
+    tester,
+  ) async {
+    const oldEgg = GroceryItem(
+      id: 'recipe_old_0',
+      name: 'Telur',
+      quantity: 1,
+      unit: 'butir',
+      price: 0,
+    );
+    final saved = await const LocalStorageService().saveState(
+      AppStateSnapshot(
+        profile: mockUserProfile,
+        plan: const [],
+        grocery: [
+          oldEgg,
+          oldEgg.copyWith(id: 'recipe_old_1', price: 2000),
+        ],
+        pantry: const [],
+        waterRecords: const [],
+        wasteRecords: const [],
+        dailyLogs: const [],
+        externalMeals: const [],
+        lastWaterMl: 250,
+        nutritionFocus: NutritionFocus.general,
+        nutritionGoals: const {},
+      ),
+    );
+    expect(saved, isTrue);
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const MainNavigation(initialIndex: 2),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final rows = tester.widget<GroceryScreen>(find.byType(GroceryScreen)).items;
+    expect(rows.map((row) => row.price), [1400, 2000]);
+    expect(
+      rows.map((row) => row.imageAsset),
+      everyElement('assets/images/ingredients/telur_ayam.jpg'),
+    );
   });
 
   testWidgets('checkout values reach both waste logging flows and undo', (
@@ -100,7 +205,10 @@ void main() {
     await _tap(tester, find.text('Pantry / Stok'));
     await _tap(tester, find.text('Masak dari stok'));
     await _tap(tester, find.text(suggestion.name));
-    expect(tester.widget<MealDetailScreen>(find.byType(MealDetailScreen)).meal.name, suggestion.name);
+    expect(
+      tester.widget<MealDetailScreen>(find.byType(MealDetailScreen)).meal.name,
+      suggestion.name,
+    );
     await tester.pageBack();
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Beranda'));
@@ -148,13 +256,63 @@ void main() {
     await _tap(tester, find.text('Setengah'));
     expect(home().todayWasteCount, beforeCount + 1);
     expect(home().monthlyWasteLoss, beforeLoss + (totalValue / 2).round());
+    expect(
+      home().pantryItems
+          .where((item) => item.name == garlic.name)
+          .fold<double>(0, (sum, item) => sum + item.quantity),
+      batches.fold<double>(0, (sum, item) => sum + item.quantity) / 2,
+    );
     await _tap(tester, find.text('Urungkan'));
     expect(home().todayWasteCount, beforeCount);
     expect(home().monthlyWasteLoss, beforeLoss);
+    expect(
+      home().pantryItems
+          .where((item) => item.name == garlic.name)
+          .fold<double>(0, (sum, item) => sum + item.quantity),
+      batches.fold<double>(0, (sum, item) => sum + item.quantity),
+    );
     await _tap(tester, find.text('Sisa Makanan'));
     await _tap(tester, find.text(garlic.name));
     expect(find.text('${(totalValue / 2).round()}'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('waste recorded from pantry reduces stock and undo restores it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: MainNavigation(clock: () => DateTime(2026, 10, 20)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    HomeScreen home() =>
+        tester.widget<HomeScreen>(find.byType(HomeScreen, skipOffstage: false));
+    double eggs() =>
+        home().pantryItems.firstWhere((item) => item.id == 'p1').quantity;
+    final before = eggs();
+    home().onOpenFoodWaste!();
+    await tester.pumpAndSettle();
+    await _tap(tester, find.widgetWithText(ChoiceChip, 'Telur Ayam'));
+    expect(
+      find.text('Porsi akan mengurangi stok Telur Ayam di pantry.'),
+      findsOneWidget,
+    );
+    await _tap(
+      tester,
+      find.widgetWithText(FilledButton, 'Catat Makanan Terbuang'),
+    );
+    expect(eggs(), before / 2);
+    final waste = tester.widget<FoodWasteScreen>(find.byType(FoodWasteScreen));
+    expect(waste.records.last.itemName, 'Telur Ayam');
+    expect(waste.records.last.estimatedLoss, 3400);
+    await _tap(tester, find.text('Urungkan'));
+    expect(eggs(), before);
   });
 
   testWidgets('Home StreakCard opens AchievementsScreen', (tester) async {
@@ -200,6 +358,8 @@ void main() {
         added.map((item) => (item.name, item.quantity, item.unit)),
         expected.map((item) => (item.name, item.quantity, item.unit)),
       );
+      expect(added.every((item) => item.price > 0), isTrue);
+      expect(added.every((item) => item.imageAsset.isNotEmpty), isTrue);
       final oatmeal = added.firstWhere((item) => item.name == 'Oatmeal');
       expect(oatmeal.quantity, 120);
       double quantity() => planner().pantry

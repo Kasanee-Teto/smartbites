@@ -35,8 +35,8 @@ class PantryPriorityCard extends StatelessWidget {
             Expanded(
               child: Text(
                 soon.isEmpty && expired.isNotEmpty
-                    ? 'List makanan kadaluwarsa'
-                    : 'Mendekati kadaluwarsa',
+                    ? 'Bahan kedaluwarsa'
+                    : 'Mendekati kedaluwarsa',
                 style: colors.theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: colors.ink,
@@ -63,9 +63,16 @@ class PantryPriorityCard extends StatelessWidget {
               color: colors.soft,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Text('Belum ada bahan yang mendekati kadaluwarsa'),
+            child: const Text('Belum ada bahan yang mendekati kedaluwarsa.'),
           )
-        else
+        else ...[
+          Text(
+            '${soon.length} mendekati kedaluwarsa • ${expired.length} kedaluwarsa',
+            style: colors.theme.textTheme.bodySmall?.copyWith(
+              color: colors.muted,
+            ),
+          ),
+          const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -86,6 +93,7 @@ class PantryPriorityCard extends StatelessWidget {
               ],
             ),
           ),
+        ],
       ],
     );
   }

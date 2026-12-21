@@ -11,6 +11,7 @@ import 'package:budget_bites/features/achievements/logic/badge_rules.dart';
 import 'package:budget_bites/features/achievements/screens/achievements_screen.dart';
 import 'package:budget_bites/features/food_waste/models/waste_record.dart';
 import 'package:budget_bites/features/food_waste/screens/food_waste_screen.dart';
+import 'package:budget_bites/features/grocery/logic/recipe_grocery_estimates.dart';
 import 'package:budget_bites/features/grocery/models/grocery_item.dart';
 import 'package:budget_bites/features/grocery/screens/grocery_screen.dart';
 import 'package:budget_bites/features/home/screens/home_screen.dart';
@@ -38,7 +39,9 @@ import 'package:budget_bites/features/pantry/screens/pantry_screen.dart';
 import 'package:budget_bites/features/profile/models/user_profile.dart';
 import 'package:budget_bites/features/profile/screens/profile_screen.dart';
 import 'package:budget_bites/features/profile/widgets/nutrition_goals_sheet.dart';
+import 'package:budget_bites/features/scanning/widgets/photo_scan_sheet.dart';
 import 'package:budget_bites/navigation/data/mock_data.dart';
+import 'package:budget_bites/navigation/data/scan_catalog.dart';
 import 'package:budget_bites/navigation/services/local_storage_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -294,7 +297,13 @@ class _MainNavigationState extends State<MainNavigation>
     setState(() {
       _profile = snapshot.profile;
       _plan = List<PlannedMeal>.from(snapshot.plan);
-      _grocery = List<GroceryItem>.from(snapshot.grocery);
+      _grocery = [
+        for (final item in snapshot.grocery)
+          if (item.id.startsWith('recipe_'))
+            estimateRecipeGrocery(item, mockGroceryItems)
+          else
+            item,
+      ];
       _grocerySpending = Map<String, int>.from(snapshot.grocerySpending);
       _pantry = [
         for (final item in snapshot.pantry)
@@ -685,25 +694,11 @@ class _MainNavigationState extends State<MainNavigation>
 
   void _addRecipeGroceries(Meal meal, double servings) {
     final prefix = 'recipe_${_now().microsecondsSinceEpoch}';
-    final items = recipeGroceries(meal, servings, prefix).map((item) {
-      final product = mockGroceryItems
-          .where(
-            (product) => product.name.toLowerCase() == item.name.toLowerCase(),
-          )
-          .firstOrNull;
-      if (product == null) return item;
-      final quantity = switch ((item.unit, product.unit)) {
-        ('g', 'kg') || ('ml', 'l') => item.quantity / 1000,
-        ('kg', 'g') || ('l', 'ml') => item.quantity * 1000,
-        _ => item.unit == product.unit ? item.quantity : null,
-      };
-      return item.copyWith(
-        imageAsset: product.imageAsset,
-        price: quantity != null && product.quantity > 0
-            ? (product.price / product.quantity * quantity).round()
-            : 0,
-      );
-    }).toList();
+    final items = recipeGroceries(
+      meal,
+      servings,
+      prefix,
+    ).map((item) => estimateRecipeGrocery(item, mockGroceryItems)).toList();
     if (items.isEmpty) return;
     final ids = items.map((item) => item.id).toSet();
     _applyWithUndo(
@@ -885,20 +880,41 @@ class _MainNavigationState extends State<MainNavigation>
     );
   }
 
-  void _addWasteRecord(WasteRecord record) {
+  void _addWasteRecord(
+    WasteRecord record, {
+    String? pantryName,
+    String? message,
+  }) {
     final previousRecords = List<WasteRecord>.from(_wasteRecords);
     final previousLogs = List<DailyLog>.from(_dailyLogs);
+    final previousPantry = List<PantryItem>.of(_pantry);
+    final previousPlan = List<PlannedMeal>.of(_plan);
     final today = calendarDay(_now());
     _applyWithUndo(
-      'Sisa makanan dicatat',
+      message ?? 'Sisa makanan dicatat',
       () {
         setState(() {
           _wasteRecords.add(record);
+          if (pantryName != null) {
+            final fraction = WastePortions.fractionOf(record.portion);
+            final key = pantryName.trim().toLowerCase();
+            _pantry = [
+              for (final item in _pantry)
+                if (item.name.trim().toLowerCase() != key)
+                  item
+                else if (fraction < 1)
+                  item.copyWith(quantity: item.quantity * (1 - fraction)),
+            ];
+            _refreshPlanFromPantry(fillMissing: false);
+          }
           final index = _dailyLogs.indexWhere(
             (log) => sameDay(log.date, today),
           );
           if (index >= 0) {
-            _dailyLogs[index] = _dailyLogs[index].copyWith(wasteLogged: true);
+            _dailyLogs[index] = _dailyLogs[index].copyWith(
+              wasteLogged: true,
+              noWasteMarked: false,
+            );
           } else {
             _dailyLogs.add(
               DailyLog(
@@ -922,6 +938,8 @@ class _MainNavigationState extends State<MainNavigation>
           _dailyLogs
             ..clear()
             ..addAll(previousLogs);
+          _pantry = previousPantry;
+          _plan = previousPlan;
         });
         _notifyStateChanged();
       },
@@ -951,7 +969,6 @@ class _MainNavigationState extends State<MainNavigation>
     );
   }
 
-  /// Reset data demo: mengembalikan data mock awal tanpa menghapus sesi login.
   void _resetData() {
     final previousDarkMode = _profile.darkMode;
     _setDrinkReminder(const HydrationReminder());
@@ -1048,6 +1065,7 @@ class _MainNavigationState extends State<MainNavigation>
                 dailyTargetMl: _profile.waterTargetMl,
                 records: _waterRecords,
                 onAddDrink: _addDrink,
+                onScan: _scanDrink,
                 onEditDrink: _editDrink,
                 onDeleteRecord: _deleteDrink,
                 reminder: _drinkReminder,
@@ -1082,9 +1100,15 @@ class _MainNavigationState extends State<MainNavigation>
                 return FoodWasteScreen(
                   records: _wasteRecords,
                   onAddRecord: _addWasteRecord,
+                  onAddPantryRecord: (record, name) =>
+                      _addWasteRecord(record, pantryName: name),
+                  onManagePantry: () =>
+                      _openPantry(expiryFilter: PantryExpiryFilter.expired),
+                  onScan: _scanWaste,
                   onDeleteRecord: _deleteWasteRecord,
                   pantryItems: _pantryWithPrices(),
                   recentMeals: todayMeals,
+                  now: _now(),
                   noWasteMarked: _dailyLogs.any(
                     (log) => sameDay(log.date, today) && log.noWasteMarked,
                   ),
@@ -1409,28 +1433,25 @@ class _MainNavigationState extends State<MainNavigation>
       date: now,
     );
 
-    _applyWithUndo(
-      'Catatan sisa $itemName ($portion) tersimpan '
-      '(${formatRupiah(estimatedLoss)})',
-      () {
-        setState(() {
-          _wasteRecords.add(wasteRecord);
-          _recompute();
-        });
-        _notifyStateChanged();
-      },
-      () {
-        setState(() {
-          _wasteRecords.removeWhere((w) => w.id == wasteRecord.id);
-          _recompute();
-        });
-        _notifyStateChanged();
-      },
+    _addWasteRecord(
+      wasteRecord,
+      pantryName: itemName,
+      message:
+          'Catatan sisa $itemName ($portion) tersimpan '
+          '(${formatRupiah(estimatedLoss)})',
     );
   }
 
   void _handleQuickNoWaste() {
     final today = calendarDay(_now());
+    if (_wasteRecords.any((record) => sameDay(record.date, today))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sudah ada catatan sisa makanan hari ini.'),
+        ),
+      );
+      return;
+    }
     final index = _dailyLogs.indexWhere((log) => sameDay(log.date, today));
     final prevLog = index >= 0 ? _dailyLogs[index] : null;
 
@@ -1692,7 +1713,7 @@ class _MainNavigationState extends State<MainNavigation>
     );
   }
 
-  void _openPantry() {
+  void _openPantry({PantryExpiryFilter expiryFilter = PantryExpiryFilter.all}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: AppRoutes.pantry),
@@ -1700,14 +1721,145 @@ class _MainNavigationState extends State<MainNavigation>
           appBar: AppBar(title: const Text('Pantry')),
           body: ValueListenableBuilder<int>(
             valueListenable: _stateRevision,
-            builder: (_, _, _) => _buildPantryView(),
+            builder: (_, _, _) =>
+                _buildPantryView(initialExpiryFilter: expiryFilter),
           ),
         ),
       ),
     );
   }
 
-  PantryScreen _buildPantryView() {
+  Future<void> _scanIngredient() async {
+    final result = await PhotoScanSheet.show(
+      context,
+      candidates: ingredientScanCandidates(mockGroceryItems),
+      title: 'Pindai bahan pantry',
+      confirmLabel: 'Simpan ke pantry',
+      askExpiry: true,
+    );
+    if (!mounted || result == null || result.expiry == null) return;
+    final product = mockGroceryItems.firstWhere(
+      (item) => item.id == result.candidate.id,
+    );
+    final valued = estimateRecipeGrocery(
+      product.copyWith(
+        quantity: result.quantity,
+        unit: result.candidate.unit,
+        price: 0,
+      ),
+      mockGroceryItems,
+    );
+    final previousPantry = List<PantryItem>.of(_pantry);
+    final previousPlan = List<PlannedMeal>.of(_plan);
+    final item = PantryItem(
+      id: 'scan_${_now().microsecondsSinceEpoch}',
+      name: product.name,
+      category: scanIngredientCategory(product.name),
+      quantity: result.quantity,
+      minQuantity: 0,
+      unit: result.candidate.unit,
+      expiryDate: result.expiry!,
+      imageAsset: product.imageAsset,
+      unitPrice: valued.price / result.quantity,
+    );
+    _applyWithUndo(
+      'Bahan disimpan ke pantry',
+      () {
+        setState(() {
+          _pantry.add(item);
+          _refreshPlanFromPantry(fillMissing: false);
+        });
+        _notifyStateChanged();
+      },
+      () {
+        setState(() {
+          _pantry = previousPantry;
+          _plan = previousPlan;
+        });
+        _notifyStateChanged();
+      },
+    );
+  }
+
+  Future<void> _scanMeal() async {
+    final result = await PhotoScanSheet.show(
+      context,
+      candidates: mealScanCandidates(_meals),
+      title: 'Pindai makanan',
+      confirmLabel: 'Catat dimakan',
+    );
+    if (!mounted || result == null) return;
+    final now = _now();
+    final planned = _plan
+        .where(
+          (entry) =>
+              entry.mealId == result.candidate.id &&
+              sameDay(entry.scheduledAt, now) &&
+              !entry.isEaten,
+        )
+        .firstOrNull;
+    _savePlannedMeal(
+      planned?.copyWith(servings: result.quantity, isEaten: true) ??
+          PlannedMeal(
+            id: 'scan_meal_${now.microsecondsSinceEpoch}',
+            mealId: result.candidate.id,
+            scheduledAt: now,
+            servings: result.quantity,
+            isEaten: true,
+          ),
+    );
+  }
+
+  Future<void> _scanDrink() async {
+    final result = await PhotoScanSheet.show(
+      context,
+      candidates: drinkScanCandidates(),
+      title: 'Pindai minuman',
+      confirmLabel: 'Catat minuman',
+    );
+    if (!mounted || result == null) return;
+    final category = DrinkCategory.values.firstWhere(
+      (category) => 'drink_${category.name}' == result.candidate.id,
+    );
+    _addDrink(category, result.quantity.round());
+  }
+
+  Future<({String name, int? price})?> _scanWaste() async {
+    final result = await PhotoScanSheet.show(
+      context,
+      candidates: [
+        ...ingredientScanCandidates(mockGroceryItems),
+        ...mealScanCandidates(_meals),
+        ...drinkScanCandidates(),
+      ],
+      title: 'Pindai sisa makanan atau minuman',
+      confirmLabel: 'Gunakan item',
+    );
+    if (!mounted || result == null) return null;
+    final product = mockGroceryItems
+        .where((item) => item.id == result.candidate.id)
+        .firstOrNull;
+    final meal = _meals
+        .where((item) => item.id == result.candidate.id)
+        .firstOrNull;
+    final price = product != null
+        ? estimateRecipeGrocery(
+            product.copyWith(
+              quantity: result.quantity,
+              unit: result.candidate.unit,
+              price: 0,
+            ),
+            mockGroceryItems,
+          ).price
+        : meal != null
+        ? (meal.price * result.quantity).round()
+        : null;
+    return (name: result.candidate.name, price: price == 0 ? null : price);
+  }
+
+  PantryScreen _buildPantryView({
+    PantryExpiryFilter initialExpiryFilter = PantryExpiryFilter.all,
+  }) {
     final today = _now();
     final usable = stockedPantryItems(_pantry)
         .where((item) => expiryDays(item.expiryDate, today) >= 0)
@@ -1716,8 +1868,10 @@ class _MainNavigationState extends State<MainNavigation>
       return PantryScreen(
         items: _pantry,
         today: today,
+        initialExpiryFilter: initialExpiryFilter,
         onOpenWaste: _openFoodWaste,
         onDiscardItem: _handleDiscardItem,
+        onScan: _scanIngredient,
       );
     }
     final priority = usable
@@ -1756,6 +1910,7 @@ class _MainNavigationState extends State<MainNavigation>
     return PantryScreen(
       items: _pantry,
       today: today,
+      initialExpiryFilter: initialExpiryFilter,
       suggestions: [
         for (final item in candidates.take(3))
           (
@@ -1766,6 +1921,8 @@ class _MainNavigationState extends State<MainNavigation>
           ),
       ],
       onOpenWaste: _openFoodWaste,
+      onDiscardItem: _handleDiscardItem,
+      onScan: _scanIngredient,
     );
   }
 
@@ -1898,6 +2055,7 @@ class _MainNavigationState extends State<MainNavigation>
         preferences: _profile.planningPreferences,
         pantry: _pantry,
         onOpenPantry: _openPantry,
+        onScanMeal: _scanMeal,
         goals: _nutritionGoals,
         nutritionGoalsBuilder: (goals) => NutritionGoalsSheet(goals: goals),
         focus: _nutritionFocus,
