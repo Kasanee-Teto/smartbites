@@ -98,8 +98,10 @@ void main() {
     );
     expect(find.text('3 bahan'), findsOneWidget);
     expect(find.text('Tahu Kuning'), findsNothing);
-    await tester.ensureVisible(find.text('Bumbu'));
-    await tester.tap(find.text('Bumbu'));
+    await tester.ensureVisible(find.byTooltip('Filter kategori'));
+    await tester.tap(find.byTooltip('Filter kategori'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bumbu (1)'));
     await tester.pumpAndSettle();
     final grid = find.byWidgetPredicate(
       (widget) => widget is PantryItemTile && !widget.compact,
@@ -108,8 +110,11 @@ void main() {
       tester.widgetList<PantryItemTile>(grid).map((card) => card.item.name),
       ['Bawang Putih'],
     );
-    await tester.ensureVisible(find.text('Semua kategori'));
-    await tester.tap(find.text('Semua kategori'));
+    await tester.ensureVisible(find.byTooltip('Filter kategori'));
+    await tester.tap(find.byTooltip('Filter kategori'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Semua kategori (3)'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(
       find.widgetWithText(TextField, 'Cari bahan pantry'),
     );
