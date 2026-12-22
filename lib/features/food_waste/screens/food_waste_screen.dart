@@ -5,6 +5,7 @@ import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/utils/quantity_rules.dart';
 import 'package:budget_bites/core/utils/responsive_breakpoints.dart';
+import 'package:budget_bites/core/widgets/status_badge.dart';
 import 'package:budget_bites/features/food_waste/models/waste_record.dart';
 import 'package:budget_bites/features/food_waste/widgets/waste_item_tile.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
@@ -277,16 +278,19 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
       .replaceFirst(RegExp(r'0+$'), '')
       .replaceFirst(RegExp(r'\.$'), '');
 
-  Widget _panel(ThemeData theme, List<Widget> children) => Container(
-    padding: const EdgeInsets.all(AppConstants.spaceMd),
-    decoration: BoxDecoration(
-      color: theme.colorScheme.surfaceContainerLow,
-      border: Border.all(color: theme.colorScheme.outlineVariant),
+  Widget _panel(ThemeData theme, List<Widget> children) => Material(
+    color: theme.colorScheme.surfaceContainerLow,
+    shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+      side: BorderSide(color: theme.colorScheme.outlineVariant),
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: const EdgeInsets.all(AppConstants.spaceMd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
     ),
   );
 
@@ -444,10 +448,10 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
             isExpanded: true,
             decoration: InputDecoration(
               hintStyle: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: c.onSurfaceVariant.withAlpha(180),
-            ),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: c.onSurfaceVariant.withAlpha(180),
+              ),
               hintText: 'Pilih bahan pantry',
               errorText: _nameError,
             ),
@@ -599,11 +603,10 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
                         _portion! <= AppConstants.minMealServings
                     ? null
                     : () => _setPortion(
-                        (_portion! - AppConstants.minMealServings)
-                            .clamp(
-                              AppConstants.minMealServings,
-                              AppConstants.maxMealServings,
-                            ),
+                        (_portion! - AppConstants.minMealServings).clamp(
+                          AppConstants.minMealServings,
+                          AppConstants.maxMealServings,
+                        ),
                       ),
                 icon: const Icon(Icons.remove),
               ),
@@ -637,11 +640,10 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
                     _saving || (_portion ?? 0) >= AppConstants.maxMealServings
                     ? null
                     : () => _setPortion(
-                        ((_portion ?? 0) + AppConstants.minMealServings)
-                            .clamp(
-                              AppConstants.minMealServings,
-                              AppConstants.maxMealServings,
-                            ),
+                        ((_portion ?? 0) + AppConstants.minMealServings).clamp(
+                          AppConstants.minMealServings,
+                          AppConstants.maxMealServings,
+                        ),
                       ),
                 icon: const Icon(Icons.add),
               ),
@@ -739,9 +741,7 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
             controller: _otherReasonController,
             enabled: !_saving,
             maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Alasan lainnya',
-            ),
+            decoration: const InputDecoration(labelText: 'Alasan lainnya'),
           ),
         FilledButton.icon(
           onPressed:
@@ -766,33 +766,56 @@ class _FoodWasteScreenState extends State<FoodWasteScreen> {
     );
   }
 
-  Widget _buildSummaryCard(ThemeData theme) => _panel(theme, [
-    Row(
-      children: [
-        Icon(
-          Icons.trending_down_rounded,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-        const SizedBox(width: AppConstants.spaceSm),
-        Expanded(
-          child: Text(
-            'Kerugian bulan ini',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+  Widget _buildSummaryCard(ThemeData theme) {
+    final now = _now;
+    final hasWasteToday = widget.records.any(
+      (r) =>
+          r.date.year == now.year &&
+          r.date.month == now.month &&
+          r.date.day == now.day,
+    );
+    return _panel(theme, [
+      Row(
+        children: [
+          Icon(
+            Icons.trending_down_rounded,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: AppConstants.spaceSm),
+          Expanded(
+            child: Text(
+              'Kerugian bulan ini',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
-        ),
-      ],
-    ),
-    const SizedBox(height: AppConstants.spaceSm),
-    Text(
-      formatRupiah(_monthlyLoss()),
-      style: theme.textTheme.headlineMedium?.copyWith(
-        color: theme.colorScheme.error,
-        fontWeight: FontWeight.w700,
+          if (widget.noWasteMarked)
+            const StatusBadge(
+              label: 'Tercatat',
+              icon: Icons.check_circle_outline,
+              type: StatusBadgeType.success,
+            ),
+        ],
       ),
-    ),
-  ]);
+      const SizedBox(height: AppConstants.spaceSm),
+      Text(
+        formatRupiah(_monthlyLoss()),
+        style: theme.textTheme.headlineMedium?.copyWith(
+          color: theme.colorScheme.error,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: AppConstants.spaceSm),
+      FilledButton.tonalIcon(
+        onPressed: widget.noWasteMarked || hasWasteToday
+            ? null
+            : widget.onMarkNoWaste,
+        icon: const Icon(Icons.check),
+        label: const Text('Tidak ada yang terbuang hari ini'),
+      ),
+    ]);
+  }
 
   Widget _buildHistory(ThemeData theme) {
     final sorted = _sortedRecords();

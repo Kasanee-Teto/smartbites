@@ -48,6 +48,8 @@ class PantryScreen extends StatefulWidget {
 }
 
 class _PantryScreenState extends State<PantryScreen> {
+  static const String _allCategoriesValue = '__all__';
+
   final _search = TextEditingController();
   final GlobalKey _storedIngredientsKey = GlobalKey();
 
@@ -139,9 +141,18 @@ class _PantryScreenState extends State<PantryScreen> {
 
     final expiringSoonStock = expiringSoonPantryItems(stock, today);
 
-    final categories = stock.map((item) => item.category).toSet().toList();
+    final categoryCounts = <String, int>{};
+    for (final item in stock) {
+      categoryCounts.update(
+        item.category,
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
+    }
 
-    final selectedCategory = categories.contains(_category) ? _category : null;
+    final selectedCategory = categoryCounts.containsKey(_category)
+        ? _category
+        : null;
 
     final query = _search.text.trim().toLowerCase();
 
@@ -292,43 +303,9 @@ class _PantryScreenState extends State<PantryScreen> {
                       fresh: usableStock.length - expiringSoonStock.length,
                       expiringSoon: expiringSoonStock.length,
                       expired: expiredStock.length,
+                      categoryCounts: categoryCounts,
+                      selectedCategory: selectedCategory,
                     ),
-
-                    const SizedBox(height: AppConstants.spaceSm),
-
-                    if (categories.isNotEmpty)
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (final category in <String?>[
-                              null,
-                              ...categories,
-                            ]) ...[
-                              ChoiceChip(
-                                label: Text(
-                                  category ?? 'Semua kategori',
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: selectedCategory == category
-                                        ? c.onPrimary
-                                        : colors.ink,
-                                  ),
-                                ),
-                                selected: selectedCategory == category,
-                                selectedColor: c.primary,
-                                showCheckmark: false,
-                                onSelected: (_) {
-                                  setState(() {
-                                    _category = category;
-                                  });
-                                },
-                              ),
-
-                              const SizedBox(width: AppConstants.spaceSm),
-                            ],
-                          ],
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -592,12 +569,86 @@ class _PantryScreenState extends State<PantryScreen> {
   // EXPIRATION FILTERS
   // ==========================================================
 
+  Widget _buildCategoryFilterButton(
+    EditorialTheme colors, {
+    required Map<String, int> categoryCounts,
+    required String? selectedCategory,
+    required int total,
+  }) {
+    final theme = colors.theme;
+    final c = theme.colorScheme;
+    final hasCategoryFilter = selectedCategory != null;
+    final sortedCategories = categoryCounts.keys.toList()..sort();
+
+    return PopupMenuButton<String>(
+      tooltip: 'Filter kategori',
+      color: colors.surface,
+      onSelected: (value) {
+        setState(() {
+          _category = value == _allCategoriesValue ? null : value;
+        });
+      },
+      itemBuilder: (_) => [
+        CheckedPopupMenuItem<String>(
+          value: _allCategoriesValue,
+          checked: !hasCategoryFilter,
+          child: Text('Semua kategori ($total)'),
+        ),
+        if (sortedCategories.isNotEmpty) const PopupMenuDivider(),
+        for (final category in sortedCategories)
+          CheckedPopupMenuItem<String>(
+            value: category,
+            checked: selectedCategory == category,
+            child: Text('$category (${categoryCounts[category]})'),
+          ),
+      ],
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+        padding: EdgeInsets.symmetric(
+          horizontal: hasCategoryFilter ? 10 : 8,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          color: hasCategoryFilter ? c.primary : colors.soft,
+          borderRadius: BorderRadius.circular(AppConstants.radiusFull),
+          border: Border.all(
+            color: hasCategoryFilter ? c.primary : colors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.tune_rounded,
+              size: 16,
+              color: hasCategoryFilter ? c.onPrimary : colors.ink,
+            ),
+            if (hasCategoryFilter) ...[
+              const SizedBox(width: 4),
+              Text(
+                selectedCategory,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: c.onPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.arrow_drop_down, size: 18, color: c.onPrimary),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildExpiryFilters(
     EditorialTheme colors, {
     required int total,
     required int fresh,
     required int expiringSoon,
     required int expired,
+    required Map<String, int> categoryCounts,
+    required String? selectedCategory,
   }) {
     final theme = colors.theme;
     final c = theme.colorScheme;
@@ -617,6 +668,15 @@ class _PantryScreenState extends State<PantryScreen> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
+          if (categoryCounts.isNotEmpty) ...[
+            _buildCategoryFilterButton(
+              colors,
+              categoryCounts: categoryCounts,
+              selectedCategory: selectedCategory,
+              total: total,
+            ),
+            const SizedBox(width: AppConstants.spaceSm),
+          ],
           for (final filter in filters) ...[
             ChoiceChip(
               selected: _expiryFilter == filter.value,

@@ -34,38 +34,49 @@ Widget _wrap(Widget screen) {
 }
 
 void main() {
-  testWidgets('pilih chip mengisi harga otomatis dan mencatat record', (
-    tester,
-  ) async {
-    WasteRecord? added;
-    await tester.pumpWidget(
-      _wrap(
-        FoodWasteScreen(
-          recentMeals: const [_gado],
-          onAddRecord: (r) => added = r,
+  testWidgets(
+    'makanan siap saji menghitung estimasi otomatis dan mencatat record',
+    (tester) async {
+      WasteRecord? added;
+      await tester.pumpWidget(
+        _wrap(
+          FoodWasteScreen(
+            recentMeals: const [_gado],
+            onAddRecord: (r) => added = r,
+          ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.text('Gado-Gado Komplit'));
-    await tester.pump();
-    expect(find.text('7500'), findsOneWidget); // porsi bawaan: Setengah
+      await tester.tap(find.text('Makanan siap saji'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Sedikit'));
-    await tester.pump();
-    expect(find.text('3750'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Contoh: Nasi ayam'),
+        'Gado-Gado Komplit',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Harga satu porsi'),
+        '15000',
+      );
+      await tester.pump();
+      expect(find.text('Rp 7.500'), findsOneWidget); // porsi bawaan: 0.5
 
-    await tester.ensureVisible(find.text('Catat Makanan Terbuang').last);
-    await tester.tap(find.text('Catat Makanan Terbuang').last);
-    await tester.pump();
+      await tester.tap(find.byTooltip('Kurangi porsi'));
+      await tester.pump();
+      expect(find.text('Rp 3.750'), findsOneWidget);
 
-    expect(added, isNotNull);
-    expect(added!.itemName, 'Gado-Gado Komplit');
-    expect(added!.portion, WastePortions.sedikit);
-    expect(added!.estimatedLoss, 3750);
-  });
+      await tester.ensureVisible(find.text('Catat Makanan Terbuang').last);
+      await tester.tap(find.text('Catat Makanan Terbuang').last);
+      await tester.pump();
 
-  testWidgets('nama kosong menampilkan error dan tidak mencatat', (
+      expect(added, isNotNull);
+      expect(added!.itemName, 'Gado-Gado Komplit');
+      expect(added!.portion, '0.25 porsi');
+      expect(added!.estimatedLoss, 3750);
+    },
+  );
+
+  testWidgets('nama kosong menonaktifkan tombol dan tidak mencatat', (
     tester,
   ) async {
     WasteRecord? added;
@@ -73,11 +84,25 @@ void main() {
       _wrap(FoodWasteScreen(onAddRecord: (r) => added = r)),
     );
 
-    await tester.ensureVisible(find.text('Catat Makanan Terbuang').last);
-    await tester.tap(find.text('Catat Makanan Terbuang').last);
+    await tester.tap(find.text('Makanan siap saji'));
+    await tester.pumpAndSettle();
+
+    final submitFinder = find.byWidgetPredicate(
+      (widget) =>
+          widget is FilledButton &&
+          find
+              .descendant(
+                of: find.byWidget(widget),
+                matching: find.text('Catat Makanan Terbuang'),
+              )
+              .evaluate()
+              .isNotEmpty,
+    );
+    expect(tester.widget<FilledButton>(submitFinder).onPressed, isNull);
+    await tester.ensureVisible(submitFinder);
+    await tester.tap(submitFinder);
     await tester.pump();
 
-    expect(find.text('Nama item wajib diisi'), findsOneWidget);
     expect(added, isNull);
   });
 

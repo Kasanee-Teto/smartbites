@@ -1,5 +1,6 @@
 import 'package:budget_bites/core/constants/app_routes.dart';
 import 'package:budget_bites/core/theme/app_theme.dart';
+import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/asset_image.dart';
 import 'package:budget_bites/features/achievements/screens/achievements_screen.dart';
 import 'package:budget_bites/features/food_waste/screens/food_waste_screen.dart';
@@ -272,8 +273,24 @@ void main() {
       batches.fold<double>(0, (sum, item) => sum + item.quantity),
     );
     await _tap(tester, find.text('Sisa Makanan'));
-    await _tap(tester, find.text(garlic.name));
-    expect(find.text('${(totalValue / 2).round()}'), findsOneWidget);
+    await _tap(tester, find.byType(DropdownButtonFormField<String>));
+    await _tap(tester, find.text(garlic.name).last);
+    final qtyField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.decoration?.suffixText == garlic.unit,
+    );
+    final halfBatchQty = batches.first.quantity / 2;
+    await tester.enterText(
+      qtyField,
+      halfBatchQty == halfBatchQty.roundToDouble()
+          ? halfBatchQty.toInt().toString()
+          : halfBatchQty.toString(),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text(formatRupiah((batches.first.price / 2).round())),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -298,15 +315,16 @@ void main() {
     final before = eggs();
     home().onOpenFoodWaste!();
     await tester.pumpAndSettle();
-    await _tap(tester, find.widgetWithText(ChoiceChip, 'Telur Ayam'));
-    expect(
-      find.text('Porsi akan mengurangi stok Telur Ayam di pantry.'),
-      findsOneWidget,
+    await _tap(tester, find.byType(DropdownButtonFormField<String>));
+    await _tap(tester, find.text('Telur Ayam').last);
+    final qtyField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.decoration?.suffixText == 'butir',
     );
-    await _tap(
-      tester,
-      find.widgetWithText(FilledButton, 'Catat Makanan Terbuang'),
-    );
+    await tester.enterText(qtyField, '${(before / 2).round()}');
+    await tester.pumpAndSettle();
+    expect(find.text('Rp 3.400'), findsOneWidget);
+    await _tap(tester, find.text('Catat Makanan Terbuang').last);
     expect(eggs(), before / 2);
     final waste = tester.widget<FoodWasteScreen>(find.byType(FoodWasteScreen));
     expect(waste.records.last.itemName, 'Telur Ayam');

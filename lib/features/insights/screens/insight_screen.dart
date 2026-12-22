@@ -4,7 +4,6 @@
 import 'dart:math' as math;
 
 import 'package:budget_bites/core/constants/app_constants.dart';
-import 'package:budget_bites/core/theme/app_colors.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/widgets/responsive_layout.dart';
 import 'package:budget_bites/core/widgets/section_title.dart';
@@ -68,7 +67,9 @@ class InsightScreen extends StatelessWidget {
 
   StatusBadge _buildStatusBadge(int safeSpent, int safeBudget) {
     if (safeBudget <= 0) {
-      return safeSpent > 0 ? StatusBadge.melebihi() : StatusBadge.pas();
+      return safeSpent > 0
+          ? StatusBadge.melebihi()
+          : const StatusBadge(label: 'Belum diatur', icon: Icons.info_outline);
     }
     final ratio = safeSpent / safeBudget;
     if (ratio > 1.0) {
@@ -174,8 +175,10 @@ class InsightScreen extends StatelessWidget {
                   child: Text.rich(
                     TextSpan(
                       text: formatRupiah(safeSpent),
-                      style: textTheme.headlineSmall?.copyWith(
+                      style: textTheme.titleMedium?.copyWith(
+                        fontSize: 22,
                         fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                         color: isOverBudget
                             ? colorScheme.error
                             : colorScheme.onSurface,
@@ -349,7 +352,7 @@ class InsightScreen extends StatelessWidget {
                   final barColor = amount == 0
                       ? colorScheme.outlineVariant
                       : isAboveDailyTarget
-                      ? AppColors.harvestAmber
+                      ? colorScheme.secondary
                       : colorScheme.primary;
                   final shortK = amount >= 1000
                       ? '${(amount / 1000).round()}rb'
@@ -358,53 +361,59 @@ class InsightScreen extends StatelessWidget {
                   return Expanded(
                     child: Semantics(
                       label: '${_dayLabels[index]}: ${formatRupiah(amount)}',
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Text(
-                              shortK,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.labelSmall?.copyWith(
-                                fontSize: 10,
-                                color: colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
+                      child: Tooltip(
+                        triggerMode: TooltipTriggerMode.tap,
+                        message:
+                            '${_dayLabels[index]}: ${formatRupiah(amount)}',
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text(
+                                shortK,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.labelSmall?.copyWith(
+                                  fontSize: 10,
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.bottomCenter,
-                                child: FractionallySizedBox(
-                                  heightFactor: amount == 0 ? 0.06 : ratio,
-                                  widthFactor: 0.65,
-                                  child: Container(
-                                    key: Key('insight_bar_$index'),
-                                    decoration: BoxDecoration(
-                                      color: barColor,
-                                      borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(
-                                          AppConstants.radiusSm,
-                                        ),
+                              const SizedBox(height: 6),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: FractionallySizedBox(
+                                    heightFactor: amount == 0 ? 0.06 : ratio,
+                                    widthFactor: 0.65,
+                                    child: Container(
+                                      key: Key('insight_bar_$index'),
+                                      decoration: BoxDecoration(
+                                        color: barColor,
+                                        borderRadius:
+                                            const BorderRadius.vertical(
+                                              top: Radius.circular(
+                                                AppConstants.radiusSm,
+                                              ),
+                                            ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              _dayLabels[index],
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: colorScheme.onSurface,
+                              const SizedBox(height: 6),
+                              Text(
+                                _dayLabels[index],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: colorScheme.onSurface,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -424,7 +433,7 @@ class InsightScreen extends StatelessWidget {
                 ),
                 _buildLegendItem(
                   context,
-                  color: AppColors.harvestAmber,
+                  color: colorScheme.secondary,
                   label: 'Di atas rata-rata harian',
                 ),
               ],
@@ -478,19 +487,19 @@ class InsightScreen extends StatelessWidget {
         name: 'Sayuran & Buah Segar',
         share: 0.28,
         icon: Icons.eco_outlined,
-        fg: AppColors.hydrationBlue,
+        fg: colorScheme.tertiary,
       ),
       (
         name: 'Bahan Pokok (Beras, Oatmeal, Roti)',
         share: 0.20,
         icon: Icons.rice_bowl_outlined,
-        fg: AppColors.harvestAmber,
+        fg: colorScheme.secondary,
       ),
       (
         name: 'Bumbu & Pelengkap Dapur',
         share: 0.10,
         icon: Icons.spa_outlined,
-        fg: colorScheme.secondary,
+        fg: colorScheme.primary.withValues(alpha: 0.7),
       ),
     ];
 
@@ -509,7 +518,13 @@ class InsightScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SectionTitle(title: 'Alokasi Kategori Belanja'),
-            const SizedBox(height: AppConstants.spaceXs),
+            Text(
+              'Ilustrasi proporsi contoh berdasarkan estimasi mingguan',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppConstants.spaceSm),
             ...categories.map((cat) {
               final amount = (safeSpent * cat.share).round();
               final pct = (cat.share * 100).round();
@@ -525,7 +540,7 @@ class InsightScreen extends StatelessWidget {
                         Expanded(
                           child: Text(
                             cat.name,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               fontWeight: FontWeight.w600,
@@ -539,6 +554,7 @@ class InsightScreen extends StatelessWidget {
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: colorScheme.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
