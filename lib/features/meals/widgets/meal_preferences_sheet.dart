@@ -99,7 +99,7 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppConstants.spaceXs + 2),
                 Text(
                   'Alergi & bahan yang dihindari',
                   style: theme.textTheme.titleMedium,
@@ -111,7 +111,7 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppConstants.spaceSm + 6),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     const spacing = 8.0;
@@ -157,7 +157,7 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppConstants.spaceSm + 4),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -179,9 +179,9 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppConstants.spaceSm + 2),
                 Text('Anggaran & waktu', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppConstants.spaceSm + 2),
                 TextFormField(
                   controller: _price,
                   keyboardType: TextInputType.number,
@@ -196,7 +196,7 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                   validator: (text) =>
                       _validate(text, AppConstants.maxWeeklyBudget),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppConstants.spaceSm + 6),
                 TextFormField(
                   controller: _minutes,
                   keyboardType: TextInputType.number,
@@ -210,7 +210,7 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                   ),
                   validator: (text) => _validate(text, 1440),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppConstants.spaceMd + 4),
                 FilledButton.icon(
                   onPressed: () {
                     if (!_form.currentState!.validate()) return;
@@ -227,7 +227,7 @@ class _MealPreferencesSheetState extends State<MealPreferencesSheet> {
                   icon: const Icon(Icons.check),
                   label: const Text('Simpan preferensi'),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: AppConstants.spaceXs + 1),
                 TextButton(
                   onPressed: () => setState(() {
                     _allergies.clear();
@@ -328,7 +328,7 @@ class _IngredientTile extends StatelessWidget {
                                     ),
                             ),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: AppConstants.spaceSm + 2),
                           ExcludeSemantics(
                             child: Text(
                               label,

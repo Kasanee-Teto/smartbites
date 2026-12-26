@@ -48,7 +48,7 @@ class FeaturedMenuBanner extends StatelessWidget {
                           ),
                         ),
                         if (onOpenCollection != null) ...[
-                          const SizedBox(height: 20),
+                          const SizedBox(height: AppConstants.spaceMd + 4),
                           TextButton(
                             onPressed: onOpenCollection,
                             style: TextButton.styleFrom(

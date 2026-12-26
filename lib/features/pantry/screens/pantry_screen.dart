@@ -86,10 +86,6 @@ class _PantryScreenState extends State<PantryScreen> {
     super.dispose();
   }
 
-  // ==========================================================
-  // DISCARD INGREDIENT
-  // ==========================================================
-
   Future<void> _confirmDiscard(PantryItem item) async {
     final handler = widget.onDiscardItem;
 
@@ -120,10 +116,6 @@ class _PantryScreenState extends State<PantryScreen> {
       if (mounted) setState(() => _isDiscarding = false);
     }
   }
-
-  // ==========================================================
-  // MAIN SCREEN
-  // ==========================================================
 
   @override
   Widget build(BuildContext context) {
@@ -186,6 +178,7 @@ class _PantryScreenState extends State<PantryScreen> {
                 .clamp(1, 4);
 
         return CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -193,60 +186,6 @@ class _PantryScreenState extends State<PantryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Search and sort
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _search,
-                            onChanged: (_) => setState(() {}),
-                            decoration: InputDecoration(
-                              hintText: 'Cari bahan pantry',
-                              hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                                color: c.onSurfaceVariant,
-                              ),
-                              prefixIcon: const Icon(Icons.search_rounded),
-                              suffixIcon: query.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: 'Hapus pencarian',
-                                      icon: const Icon(Icons.close_rounded),
-                                      onPressed: () {
-                                        setState(_search.clear);
-                                      },
-                                    ),
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(width: AppConstants.spaceSm),
-
-                        PopupMenuButton<bool>(
-                          tooltip: 'Urutkan bahan',
-                          icon: const Icon(Icons.tune_rounded),
-                          color: colors.surface,
-                          onSelected: (value) {
-                            setState(() {
-                              _sortByName = value;
-                            });
-                          },
-                          itemBuilder: (_) => [
-                            CheckedPopupMenuItem(
-                              value: false,
-                              checked: !_sortByName,
-                              child: const Text('kadaluarsa terdekat'),
-                            ),
-                            CheckedPopupMenuItem(
-                              value: true,
-                              checked: _sortByName,
-                              child: const Text('Nama bahan'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 20),
                     if (widget.onScan != null) ...[
                       OutlinedButton.icon(
                         onPressed: widget.onScan,
@@ -295,7 +234,65 @@ class _PantryScreenState extends State<PantryScreen> {
                       ],
                     ),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppConstants.spaceMd),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _search,
+                            onChanged: (_) => setState(() {}),
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (_) {
+                              FocusScope.of(context).unfocus();
+                            },
+                            decoration: InputDecoration(
+                              hintText: 'Cari bahan pantry',
+                              hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                                color: c.onSurfaceVariant,
+                              ),
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              suffixIcon: query.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Hapus pencarian',
+                                      icon: const Icon(Icons.close_rounded),
+                                      onPressed: () {
+                                        setState(_search.clear);
+                                      },
+                                    ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: AppConstants.spaceSm),
+
+                        PopupMenuButton<bool>(
+                          tooltip: 'Urutkan bahan',
+                          icon: const Icon(Icons.swap_vert_rounded),
+                          color: colors.surface,
+                          onSelected: (value) {
+                            setState(() {
+                              _sortByName = value;
+                            });
+                          },
+                          itemBuilder: (_) => [
+                            CheckedPopupMenuItem(
+                              value: false,
+                              checked: !_sortByName,
+                              child: const Text('Kedaluwarsa terdekat'),
+                            ),
+                            CheckedPopupMenuItem(
+                              value: true,
+                              checked: _sortByName,
+                              child: const Text('Nama bahan'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppConstants.spaceSm),
 
                     _buildExpiryFilters(
                       colors,
@@ -350,10 +347,6 @@ class _PantryScreenState extends State<PantryScreen> {
     );
   }
 
-  // ==========================================================
-  // INVENTORY GRID ITEM
-  // ==========================================================
-
   Widget _buildGridItem(List<PantryItem> items, int index, DateTime today) {
     if (index >= items.length) {
       return const SizedBox.shrink();
@@ -371,10 +364,6 @@ class _PantryScreenState extends State<PantryScreen> {
           : null,
     );
   }
-
-  // ==========================================================
-  // EXPIRED INGREDIENT WARNING
-  // ==========================================================
 
   Widget _buildExpiredWarning(
     EditorialTheme colors,
@@ -442,7 +431,7 @@ class _PantryScreenState extends State<PantryScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: AppConstants.spaceXs),
+                    const SizedBox(height: AppConstants.spaceSm),
 
                     Text(
                       '${expiredItems.length} bahan perlu diperiksa',
@@ -564,10 +553,6 @@ class _PantryScreenState extends State<PantryScreen> {
       ),
     );
   }
-
-  // ==========================================================
-  // EXPIRATION FILTERS
-  // ==========================================================
 
   Widget _buildCategoryFilterButton(
     EditorialTheme colors, {
@@ -711,10 +696,6 @@ class _PantryScreenState extends State<PantryScreen> {
     );
   }
 
-  // ==========================================================
-  // EMPTY STATE
-  // ==========================================================
-
   Widget _buildEmptyState(EditorialTheme colors, {required bool isStockEmpty}) {
     final theme = colors.theme;
 
@@ -776,18 +757,12 @@ class _PantryScreenState extends State<PantryScreen> {
     );
   }
 
-  // ==========================================================
-  // COOK FROM PANTRY
-  // ==========================================================
-
   Widget _buildWasteReduction(
     EditorialTheme colors,
     List<PantryItem> usableStock,
   ) {
     final theme = colors.theme;
 
-    // Suggestions must be calculated from usable stock
-    // by the parent recipe recommendation logic.
     final suggestions =
         usableStock.isEmpty
               ? <PantryRecipeSuggestion>[]
@@ -804,7 +779,6 @@ class _PantryScreenState extends State<PantryScreen> {
         side: BorderSide(color: colors.border),
       ),
       child: ExpansionTile(
-        // Remove unwanted horizontal lines.
         shape: const Border(),
         collapsedShape: const Border(),
 

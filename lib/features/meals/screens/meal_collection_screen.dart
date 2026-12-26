@@ -222,7 +222,7 @@ class _CollectionRow extends StatelessWidget {
                         return Row(
                           children: [
                             Expanded(child: metadata),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: AppConstants.spaceSm + 4),
                             amount,
                           ],
                         );

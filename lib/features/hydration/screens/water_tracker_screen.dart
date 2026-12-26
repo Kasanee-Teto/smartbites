@@ -294,7 +294,7 @@ class _HydrationGauge extends StatelessWidget {
         child: Column(
           children: [
             Text('Skor hidrasi', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppConstants.spaceSm + 4),
             SizedBox.square(
               dimension: 188,
               child: Stack(
@@ -350,7 +350,7 @@ class _HydrationGauge extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppConstants.spaceSm + 4),
             Text(
               score >= goal
                   ? 'Target tercapai'
@@ -485,7 +485,7 @@ class _QuickDrinks extends StatelessWidget {
                               category.label,
                               style: theme.textTheme.labelLarge,
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: AppConstants.spaceXs - 2),
                             Text(
                               '+${category.defaultMl} ml',
                               style: theme.textTheme.labelSmall,

@@ -296,7 +296,7 @@ class HomeScreen extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppConstants.spaceXs - 2),
                 Semantics(
                   header: true,
                   child: Text(
@@ -414,7 +414,7 @@ class HomeScreen extends StatelessWidget {
         if (stackVertically) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [waterCard, const SizedBox(height: 12), wasteCard],
+            children: [waterCard, const SizedBox(height: AppConstants.spaceSm + 4), wasteCard],
           );
         }
         return IntrinsicHeight(
@@ -422,7 +422,7 @@ class HomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: waterCard),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppConstants.spaceSm + 4),
               Expanded(child: wasteCard),
             ],
           ),
@@ -471,7 +471,7 @@ class HomeScreen extends StatelessWidget {
                   Row(
                     children: [
                       Icon(Icons.restaurant_menu_outlined, color: colors.muted),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppConstants.spaceSm + 2),
                       Expanded(
                         child: Text(
                           'Belum ada menu terjadwal hari ini',
@@ -543,7 +543,7 @@ class HomeScreen extends StatelessWidget {
                         size: 20,
                         color: colors.green,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppConstants.spaceSm + 2),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -601,7 +601,7 @@ class HomeScreen extends StatelessWidget {
                   : () => onAddRestockToGrocery!(restockSuggestions),
               onDismiss: onDismissRestockSuggestions,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppConstants.spaceSm + 2),
           ] else
             const SizedBox(height: AppConstants.spaceXs),
           PantryPriorityCard(
@@ -671,7 +671,7 @@ class _CompactRouteCard extends StatelessWidget {
                   Row(
                     children: [
                       Icon(icon, color: foreground, size: 20),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppConstants.spaceXs + 2),
                       Expanded(
                         child: Text(
                           title,
@@ -688,7 +688,7 @@ class _CompactRouteCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppConstants.spaceSm + 2),
                   Text(
                     value,
                     style: theme.textTheme.titleMedium?.copyWith(
@@ -711,7 +711,7 @@ class _CompactRouteCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppConstants.spaceXs + 2),
                   Text(
                     subtitle,
                     style: theme.textTheme.labelSmall?.copyWith(
@@ -765,7 +765,7 @@ class _RestockSuggestionBanner extends StatelessWidget {
                   size: 20,
                   color: colors.onSecondaryFixed,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppConstants.spaceSm + 2),
                 Expanded(
                   child: Text(
                     'Stok menipis setelah memasak: $names',
@@ -777,7 +777,7 @@ class _RestockSuggestionBanner extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppConstants.spaceSm + 2),
             Wrap(
               spacing: 8,
               runSpacing: 6,
@@ -906,7 +906,7 @@ class _TodayMealSlotTile extends StatelessWidget {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: AppConstants.spaceXs - 1),
                     Text(
                       meal.name,
                       style: theme.textTheme.titleSmall?.copyWith(
@@ -917,7 +917,7 @@ class _TodayMealSlotTile extends StatelessWidget {
                             : null,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppConstants.spaceXs - 2),
                     Text(
                       'Est. ${formatRupiah(estCost)}',
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -926,7 +926,7 @@ class _TodayMealSlotTile extends StatelessWidget {
                       ),
                     ),
                     if (isSwapped) ...[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppConstants.spaceXs + 2),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,

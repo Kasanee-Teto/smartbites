@@ -137,14 +137,14 @@ class _MealEditorSheetState extends State<MealEditorSheet> {
                   }
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppConstants.spaceSm + 4),
               if (matchesAllergy(meal, widget.allergies))
                 Text(
                   'Perhatian: menu memuat alergen dalam profil Anda',
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               Text('${meal.source.label} • ${meal.category}'),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppConstants.spaceSm + 4),
               OutlinedButton.icon(
                 onPressed: _datePicker,
                 icon: const Icon(Icons.calendar_month),
@@ -159,7 +159,7 @@ class _MealEditorSheetState extends State<MealEditorSheet> {
                   '${_time.minute.toString().padLeft(2, '0')}',
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppConstants.spaceSm + 4),
               TextFormField(
                 controller: _servings,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -187,7 +187,7 @@ class _MealEditorSheetState extends State<MealEditorSheet> {
                   _dateError!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppConstants.spaceSm + 4),
               FilledButton(
                 onPressed: () {
                   if (!_form.currentState!.validate()) return;

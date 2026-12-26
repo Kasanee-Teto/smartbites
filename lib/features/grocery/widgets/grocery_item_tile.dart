@@ -76,7 +76,7 @@ class GroceryItemTile extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppConstants.spaceSm + 2),
             Text(
               item.name,
               maxLines: 2,
@@ -97,7 +97,7 @@ class GroceryItemTile extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppConstants.spaceMd + 4),
             if (selected &&
                 onPackChanged != null &&
                 (item.price > 0 || onEditPrice == null))

@@ -425,7 +425,7 @@ class _NutrientRow extends StatelessWidget {
               Expanded(
                 child: Text(nutrient.label, style: theme.textTheme.titleSmall),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppConstants.spaceSm + 4),
               Expanded(
                 child: Text(
                   text,
@@ -452,7 +452,7 @@ class _NutrientRow extends StatelessWidget {
                     ? theme.colorScheme.error
                     : theme.colorScheme.primary,
               ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppConstants.spaceXs + 2),
             Text(
               '${nutrient.isLimit ? 'Batas' : 'Target'}: '
               '${nutrientNumber(goal!)} ${nutrient.unit} • ${_status()}',

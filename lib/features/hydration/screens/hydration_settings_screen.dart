@@ -130,7 +130,7 @@ class _HydrationSettingsScreenState extends State<HydrationSettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text('Target harian', style: theme.textTheme.titleLarge),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppConstants.spaceSm + 4),
                     TextFormField(
                       controller: _goal,
                       keyboardType: TextInputType.number,
@@ -194,7 +194,7 @@ class _HydrationSettingsScreenState extends State<HydrationSettingsScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppConstants.spaceSm + 4),
                       DropdownButtonFormField<int>(
                         initialValue: _selectedInterval,
                         isExpanded: true,
@@ -214,7 +214,7 @@ class _HydrationSettingsScreenState extends State<HydrationSettingsScreen> {
                             setState(() => _selectedInterval = value ?? 60),
                       ),
                       if (_selectedInterval == 0) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppConstants.spaceSm + 4),
                         TextFormField(
                           controller: _custom,
                           keyboardType: TextInputType.number,

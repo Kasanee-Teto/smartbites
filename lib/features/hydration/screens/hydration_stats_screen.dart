@@ -96,7 +96,7 @@ class HydrationStatsScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppConstants.spaceSm + 4),
                     if (wide)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,7 +108,7 @@ class HydrationStatsScreen extends StatelessWidget {
                       )
                     else ...[
                       daily,
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppConstants.spaceSm + 4),
                       breakdown,
                     ],
                   ],
@@ -298,7 +298,7 @@ class _DrinkBreakdown extends StatelessWidget {
           dimension: 144,
           child: CustomPaint(painter: _PiePainter(slices)),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppConstants.spaceSm + 4),
         for (final category in DrinkCategory.values)
           if (volumes[category] case final volume?)
             Padding(

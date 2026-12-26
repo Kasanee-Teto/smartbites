@@ -102,7 +102,7 @@ class _DrinkEditorSheetState extends State<DrinkEditorSheet> {
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppConstants.spaceSm + 4),
               TextFormField(
                 controller: _volume,
                 keyboardType: TextInputType.number,

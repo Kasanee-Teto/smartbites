@@ -59,7 +59,7 @@ class WeeklyPlanSummary extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppConstants.spaceSm + 4),
         LinearProgressIndicator(
           value: ratio.clamp(0.0, 1.0),
           minHeight: 6,
@@ -67,7 +67,7 @@ class WeeklyPlanSummary extends StatelessWidget {
           color: accent,
           backgroundColor: colors.sage,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppConstants.spaceSm + 4),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           spacing: 12,
@@ -152,7 +152,7 @@ class PlanDateStrip extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppConstants.spaceSm + 4),
         LayoutBuilder(
           builder: (context, constraints) {
             const targetWidth = 48.0 * 7;

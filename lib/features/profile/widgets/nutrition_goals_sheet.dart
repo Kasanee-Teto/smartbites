@@ -25,10 +25,6 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
     _goals = Map<Nutrient, double>.from(widget.goals);
   }
 
-  // ----------------------------------------------------------
-  // NUTRIENT GROUPING
-  // ----------------------------------------------------------
-
   bool _isMicronutrient(Nutrient nutrient) {
     final label = nutrient.label.toLowerCase();
 
@@ -46,10 +42,6 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
 
   List<Nutrient> get _micronutrients =>
       Nutrient.values.where((n) => !n.isLimit && _isMicronutrient(n)).toList();
-
-  // ----------------------------------------------------------
-  // NUMERIC ADJUSTMENT
-  // ----------------------------------------------------------
 
   double _stepFor(Nutrient nutrient) {
     final label = nutrient.label.toLowerCase();
@@ -133,7 +125,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
                   child: _buildHeader(context, theme, colors),
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: AppConstants.spaceMd + 4),
 
                 Flexible(
                   child: SingleChildScrollView(
@@ -151,7 +143,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
                           initiallyExpanded: true,
                         ),
 
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppConstants.spaceSm + 4),
 
                         _buildSection(
                           theme,
@@ -161,7 +153,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
                           nutrients: _consumptionLimits,
                         ),
 
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppConstants.spaceSm + 4),
 
                         _buildSection(
                           theme,
@@ -227,7 +219,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
                 ),
               ),
 
-              const SizedBox(height: 6),
+              const SizedBox(height: AppConstants.spaceXs + 2),
 
               Text(
                 'Atur target dan batas konsumsi harianmu.',
@@ -384,7 +376,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
             children: [
               Expanded(child: information),
 
-              const SizedBox(width: 12),
+              const SizedBox(width: AppConstants.spaceSm + 4),
 
               control,
             ],
@@ -497,7 +489,7 @@ class _NutritionGoalsSheetState extends State<NutritionGoalsSheet> {
             onLongPress: onLongPress,
             customBorder: const CircleBorder(),
             child: SizedBox(
-              width: 48,
+              width: AppConstants.spaceXxl,
               height: 48,
               child: Icon(
                 icon,

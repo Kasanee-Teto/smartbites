@@ -72,7 +72,7 @@ class MealCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppConstants.spaceSm + 4),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,7 +122,7 @@ class MealCard extends StatelessWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppConstants.spaceSm + 4),
                   Wrap(
                     spacing: 12,
                     runSpacing: 6,
@@ -142,13 +142,13 @@ class MealCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppConstants.spaceXs + 2),
                   Text(
                     'Protein $protein g • Karbo $carbs g • Lemak $fat g',
                     style: theme.textTheme.bodySmall,
                   ),
                   if (meal.diet != null) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppConstants.spaceXs + 2),
                     Text(
                       'Tag resep: ${meal.diet!.label}',
                       style: theme.textTheme.bodySmall,
@@ -233,7 +233,7 @@ class MealCard extends StatelessWidget {
                       fallbackIcon: Icons.restaurant,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppConstants.spaceSm + 4),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,7 +265,7 @@ class MealCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: AppConstants.spaceXs + 2),
                         Text(
                           amount,
                           style: TextStyle(
