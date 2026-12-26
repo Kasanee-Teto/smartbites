@@ -254,14 +254,32 @@ void main() {
         matching: find.widgetWithText(InkWell, garlic.name),
       ),
     );
-    await _tap(tester, find.text('Setengah'));
+    final totalGarlicQty = batches.fold<double>(
+      0,
+      (sum, item) => sum + item.quantity,
+    );
+    final halfGarlicQty = totalGarlicQty / 2;
+    final inlineQtyField = find.descendant(
+      of: sheet,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.suffixText == garlic.unit,
+      ),
+    );
+    await tester.ensureVisible(inlineQtyField);
+    await tester.enterText(inlineQtyField, halfGarlicQty.toString());
+    await tester.pumpAndSettle();
+    await _tap(
+      tester,
+      find.descendant(of: sheet, matching: find.text('Catat')),
+    );
     expect(home().todayWasteCount, beforeCount + 1);
     expect(home().monthlyWasteLoss, beforeLoss + (totalValue / 2).round());
     expect(
       home().pantryItems
           .where((item) => item.name == garlic.name)
           .fold<double>(0, (sum, item) => sum + item.quantity),
-      batches.fold<double>(0, (sum, item) => sum + item.quantity) / 2,
+      halfGarlicQty,
     );
     await _tap(tester, find.text('Urungkan'));
     expect(home().todayWasteCount, beforeCount);
@@ -487,6 +505,82 @@ void main() {
       expect(groceries().spentThisWeek, previousSpend);
       expect(planner().pantry.length, pantryBefore);
       expect(planner().entries.map((entry) => entry.mealId), before);
+    },
+  );
+
+  testWidgets(
+    'grocery checkout opens expiry sheet, cancels safely, confirms custom expiry and undoes',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(theme: AppTheme.lightTheme, home: const MainNavigation()),
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Belanja'));
+      GroceryScreen groceries() =>
+          tester.widget<GroceryScreen>(find.byType(GroceryScreen));
+      final checkedItems = groceries().items
+          .where((item) => item.isChecked)
+          .toList();
+      final checkedCount = checkedItems.length;
+      final checkedCost = checkedItems.fold<int>(
+        0,
+        (sum, item) => sum + item.price,
+      );
+      final pantryBefore =
+          (groceries().pantryView! as PantryScreen).items.length;
+      HomeScreen home() => tester.widget<HomeScreen>(
+        find.byType(HomeScreen, skipOffstage: false),
+      );
+      final homeGroceryBefore = home().weeklyGrocerySpend;
+      final homeSpentBefore = home().currentSpent;
+
+      // Tap Konfirmasi belanja -> sheet opens
+      final checkout = find.text('Konfirmasi belanja ($checkedCount)');
+      await _tap(tester, checkout);
+      expect(find.text('Atur tanggal kadaluarsa'), findsOneWidget);
+
+      // Cancel does not move item
+      await _tap(tester, find.text('Batal'));
+      expect(find.text('Atur tanggal kadaluarsa'), findsNothing);
+      expect(
+        (groceries().pantryView! as PantryScreen).items.length,
+        pantryBefore,
+      );
+      expect(home().weeklyGrocerySpend, homeGroceryBefore);
+
+      // Re-open and confirm -> items moved with category & Home/Belanja share actual spend
+      await _tap(tester, checkout);
+      expect(find.text('Atur tanggal kadaluarsa'), findsOneWidget);
+      await _tap(tester, find.text('Simpan ke Pantry ($checkedCount)'));
+      final pantryAfter = (groceries().pantryView! as PantryScreen).items;
+      expect(pantryAfter.length, pantryBefore + checkedCount);
+      expect(
+        pantryAfter
+            .where((item) => item.name == 'Cabai Rawit Merah')
+            .last
+            .category,
+        'Bumbu',
+      );
+      expect(
+        pantryAfter.where((item) => item.name == 'Telur Ayam').last.category,
+        'Protein',
+      );
+      expect(home().weeklyGrocerySpend, homeGroceryBefore + checkedCost);
+      expect(home().currentSpent, homeSpentBefore + checkedCost);
+      expect(groceries().spentThisWeek, home().currentSpent);
+
+      await _tap(tester, find.text('Urungkan'));
+      expect(
+        (groceries().pantryView! as PantryScreen).items.length,
+        pantryBefore,
+      );
+      expect(home().weeklyGrocerySpend, homeGroceryBefore);
+      expect(home().currentSpent, homeSpentBefore);
+      expect(groceries().spentThisWeek, homeSpentBefore);
     },
   );
 

@@ -73,6 +73,25 @@ void main() {
         find.textContaining('Termasuk jajan / makan di luar: Rp 15.000'),
         findsOneWidget,
       );
+      expect(find.textContaining('Termasuk belanja bahan:'), findsNothing);
+
+      // 5. Grocery spend caption matches included actual spend
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: BudgetCard(
+              spent: 250000,
+              budget: 300000,
+              grocerySpend: 41500,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Rp 250.000'), findsOneWidget);
+      expect(find.textContaining('Rp 50.000'), findsOneWidget);
+      expect(find.text('Termasuk belanja bahan: Rp 41.500'), findsOneWidget);
     },
   );
 }

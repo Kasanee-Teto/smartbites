@@ -19,6 +19,7 @@ class BudgetCard extends StatelessWidget {
     this.subtitle,
     this.remainingDays = 3,
     this.externalSpend = 0,
+    this.grocerySpend = 0,
     this.onTap,
     super.key,
   });
@@ -44,6 +45,9 @@ class BudgetCard extends StatelessWidget {
 
   /// Pengeluaran jajan / makan di luar yang termasuk di dalam [spent].
   final int externalSpend;
+
+  /// Pengeluaran belanja bahan yang termasuk di dalam [spent].
+  final int grocerySpend;
 
   /// Callback opsional saat kartu ditekan (misal navigasi ke Insight atau Profil).
   final VoidCallback? onTap;
@@ -294,7 +298,7 @@ class BudgetCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          subtitle ?? 'Target minggu ini',
+                          subtitle ?? 'Pengeluaran tercatat minggu ini',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
@@ -456,6 +460,29 @@ class BudgetCard extends StatelessWidget {
                   child: Text(
                     'Termasuk jajan / makan di luar: '
                     '${formatRupiah(externalSpend)}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (grocerySpend > 0) ...[
+            const SizedBox(height: AppConstants.spaceXs + 2),
+            Row(
+              children: [
+                Icon(
+                  Icons.shopping_bag_outlined,
+                  size: 14,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppConstants.spaceXs),
+                Expanded(
+                  child: Text(
+                    'Termasuk belanja bahan: '
+                    '${formatRupiah(grocerySpend)}',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                       fontFeatures: const [FontFeature.tabularFigures()],
