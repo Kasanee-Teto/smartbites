@@ -291,7 +291,10 @@ the build succeeds. Version tags with a suffix such as `v1.0.0-rc.1` publish
 prereleases.
 
 The project's release APK currently uses Android debug signing for testing.
-Update the app version in `pubspec.yaml` before tagging a new version.
+The version tag supplies the Android version name without the leading `v`.
+Update `pubspec.yaml` with the new app version and an increased build number
+before tagging. CI checks the version name and build number inside both APKs
+before uploading them.
 
 ## Development Priorities
 
