@@ -1,5 +1,7 @@
 // Owner: Gilbert | FR-14, FR-15, FR-16, FR-17
 
+import 'dart:math' as math;
+
 import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
 import 'package:budget_bites/core/utils/quantity_rules.dart';
@@ -20,6 +22,7 @@ class GroceryScreen extends StatefulWidget {
     this.onUpdateItem,
     this.onDeleteItem,
     this.onClearChecked,
+    this.onConfirmCheckout,
     this.pantryView,
   });
   final List<GroceryItem> items;
@@ -31,6 +34,7 @@ class GroceryScreen extends StatefulWidget {
   final ValueChanged<GroceryItem>? onUpdateItem;
   final ValueChanged<String>? onDeleteItem;
   final VoidCallback? onClearChecked;
+  final Future<void> Function(List<GroceryItem> checked)? onConfirmCheckout;
   final Widget? pantryView;
   @override
   State<GroceryScreen> createState() => _GroceryScreenState();
@@ -62,14 +66,14 @@ class _GroceryScreenState extends State<GroceryScreen> {
   }
 
   int get _spent => widget.spentThisWeek ?? _sessionSpent;
-  int get _available => (widget.weeklyBudget - _spent).clamp(0, 1 << 62);
+  int get _available => math.max(0, widget.weeklyBudget - _spent);
   List<GroceryItem> get _selected =>
       widget.items.where((i) => i.isChecked).toList();
   int get _selectedTotal => _selected.fold<int>(0, (sum, i) => sum + i.price);
   bool get _unknown => _selected.any((i) => i.price <= 0);
   bool get _canBuy =>
       !_committing &&
-      widget.onClearChecked != null &&
+      (widget.onConfirmCheckout != null || widget.onClearChecked != null) &&
       _selected.isNotEmpty &&
       !_unknown &&
       _selectedTotal <= _available;
@@ -155,14 +159,19 @@ class _GroceryScreenState extends State<GroceryScreen> {
     }
   }
 
-  void _buy() {
+  Future<void> _buy() async {
     if (!_canBuy) return;
     final amount = _selectedTotal;
+    final selected = List<GroceryItem>.from(_selected);
     setState(() => _committing = true);
     try {
-      widget.onClearChecked!.call();
-      if (mounted && widget.spentThisWeek == null) {
-        setState(() => _sessionSpent += amount);
+      if (widget.onConfirmCheckout != null) {
+        await widget.onConfirmCheckout!(selected);
+      } else {
+        widget.onClearChecked!.call();
+        if (mounted && widget.spentThisWeek == null) {
+          setState(() => _sessionSpent += amount);
+        }
       }
     } finally {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -214,7 +223,6 @@ class _GroceryScreenState extends State<GroceryScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                 
                     TextFormField(
                       controller: name,
                       maxLength: 50,
@@ -272,16 +280,20 @@ class _GroceryScreenState extends State<GroceryScreen> {
                                 return 'Isi jumlah';
                               }
 
-                              final pattern = QuantityRules.isFractional(effectiveUnit)
+                              final pattern =
+                                  QuantityRules.isFractional(effectiveUnit)
                                   ? RegExp(r'^\d+([.,][05])?$')
                                   : QuantityRules.isMetric(effectiveUnit)
-                                      ? RegExp(r'^\d+([.,]\d{1,3})?$')
-                                      : RegExp(r'^\d+$');
+                                  ? RegExp(r'^\d+([.,]\d{1,3})?$')
+                                  : RegExp(r'^\d+$');
 
                               final amount = QuantityRules.parse(raw);
 
                               if (!pattern.hasMatch(raw) ||
-                                  !QuantityRules.isValid(effectiveUnit, amount)) {
+                                  !QuantityRules.isValid(
+                                    effectiveUnit,
+                                    amount,
+                                  )) {
                                 return QuantityRules.hint(effectiveUnit);
                               }
 
@@ -323,7 +335,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
                                     setDialogState(() {
                                       selectedUnit = value;
                                     });
-                                    
+
                                     form.currentState?.validate();
                                   },
 
@@ -511,7 +523,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
           ),
           const SizedBox(height: AppConstants.spaceSm),
           Text(
-            'Dipilih: ${formatRupiah(_selectedTotal)}  •  Sisa setelah belanja: ${formatRupiah((_available - _selectedTotal).clamp(0, 1 << 62))}',
+            'Dipilih: ${formatRupiah(_selectedTotal)}  •  Sisa setelah belanja: ${formatRupiah(math.max(0, _available - _selectedTotal))}',
             style: t.textTheme.bodySmall,
           ),
           if (over || _unknown) ...[
@@ -560,7 +572,8 @@ class _GroceryScreenState extends State<GroceryScreen> {
                 ),
               ],
             ),
-            if (widget.onClearChecked != null) ...[
+            if (widget.onConfirmCheckout != null ||
+                widget.onClearChecked != null) ...[
               const SizedBox(height: AppConstants.spaceSm + 2),
               FilledButton.icon(
                 onPressed: _canBuy ? _buy : null,
