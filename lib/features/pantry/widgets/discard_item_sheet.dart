@@ -68,7 +68,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
                   ),
                 ),
 
-                const SizedBox(width: 12),
+                const SizedBox(width: AppConstants.spaceSm + 4),
 
                 Expanded(
                   child: Column(
@@ -108,7 +108,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
                     borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                   ),
 
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppConstants.spaceSm + 4),
 
                   Expanded(
                     child: Column(
@@ -146,7 +146,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
               ),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: AppConstants.spaceMd + 4),
 
             _detailRow(
               context,
@@ -154,7 +154,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
               value: 'Kadaluwarsa',
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: AppConstants.spaceSm + 4),
 
             _detailRow(
               context,
@@ -191,7 +191,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: AppConstants.spaceSm + 4),
 
             Container(
               padding: const EdgeInsets.all(12),
@@ -282,7 +282,7 @@ class _DiscardItemSheetState extends State<DiscardItemSheet> {
           ),
         ),
 
-        const SizedBox(width: 12),
+        const SizedBox(width: AppConstants.spaceSm + 4),
 
         Flexible(
           child: Text(

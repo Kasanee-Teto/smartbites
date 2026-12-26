@@ -96,7 +96,7 @@ class PantryItemTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: AppConstants.spaceSm + 2),
 
               // Progress bar only for non-expired items
               if (!isExpired) ...[
@@ -140,7 +140,7 @@ class PantryItemTile extends StatelessWidget {
               ),
 
               if (isExpired && !compact && onDiscard != null) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: AppConstants.spaceSm + 2),
 
                 SizedBox(
                   width: double.infinity,
@@ -172,7 +172,7 @@ class PantryItemTile extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 10),
+        const SizedBox(height: AppConstants.spaceSm + 2),
 
         // Ingredient name
         Text(

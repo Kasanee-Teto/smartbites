@@ -181,7 +181,7 @@ class BudgetCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppConstants.spaceXs - 2),
                   Text(
                     formatRupiah(safeSpent),
                     style: theme.textTheme.titleLarge?.copyWith(
@@ -209,7 +209,7 @@ class BudgetCard extends StatelessWidget {
             valueColor: AlwaysStoppedAnimation<Color>(progressColor),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppConstants.spaceXs + 2),
 
         // Subtext Keterangan
         Wrap(
@@ -443,7 +443,7 @@ class BudgetCard extends StatelessWidget {
             ],
           ),
           if (externalSpend > 0) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: AppConstants.spaceXs + 2),
             Row(
               children: [
                 Icon(

@@ -350,7 +350,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
           ),
           child: Icon(Icons.add_circle_outline_rounded, color: colors.primary),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppConstants.spaceMd),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -449,7 +449,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                       ? colors.onPrimary
                       : colors.onSurfaceVariant,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppConstants.spaceSm),
                 Flexible(
                   child: Text(
                     label,
@@ -635,7 +635,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                       : colors.primary,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppConstants.spaceSm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -737,7 +737,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
           else
             for (final index in visible) ...[
               _buildWasteItem(index, theme, colors),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppConstants.spaceSm),
             ],
           if (entries.length > 3)
             TextButton.icon(
@@ -825,7 +825,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppConstants.spaceMd),
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     key: ValueKey(_wasteUnit),
@@ -869,7 +869,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                 prefixIcon: const Icon(Icons.payments_outlined),
               ),
             ),
-            const SizedBox(height: AppConstants.spaceSm),
+            const SizedBox(height: AppConstants.spaceMd),
             FilledButton.icon(
               onPressed: _submitWaste,
               icon: const Icon(Icons.check_rounded),
@@ -945,7 +945,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                         AppConstants.radiusDefault,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppConstants.spaceMd),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1055,7 +1055,7 @@ class _QuickLogSheetState extends State<QuickLogSheet> {
                       );
                     },
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppConstants.spaceSm),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(

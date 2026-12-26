@@ -380,7 +380,7 @@ class InsightScreen extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: AppConstants.spaceXs),
                               Expanded(
                                 child: Align(
                                   alignment: Alignment.bottomCenter,
@@ -402,7 +402,7 @@ class InsightScreen extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: AppConstants.spaceXs + 2),
                               Text(
                                 _dayLabels[index],
                                 maxLines: 1,
@@ -460,7 +460,7 @@ class InsightScreen extends StatelessWidget {
           height: 10,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: AppConstants.spaceXs + 2),
         Text(
           label,
           style: textTheme.labelSmall?.copyWith(
@@ -559,7 +559,7 @@ class InsightScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppConstants.spaceXs + 2),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(
                         AppConstants.radiusFull,
@@ -640,7 +640,7 @@ class InsightScreen extends StatelessWidget {
                         color: colorScheme.primary,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppConstants.spaceSm + 2),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -652,7 +652,7 @@ class InsightScreen extends StatelessWidget {
                               color: colorScheme.onSurface,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: AppConstants.spaceXs - 2),
                           Text(
                             tip.subtitle,
                             style: theme.textTheme.bodySmall?.copyWith(

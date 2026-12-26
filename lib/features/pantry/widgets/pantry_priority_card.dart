@@ -56,7 +56,7 @@ class PantryPriorityCard extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppConstants.spaceSm + 4),
         if (priority.isEmpty)
           Container(
             padding: const EdgeInsets.all(AppConstants.spaceMd),
@@ -89,7 +89,7 @@ class PantryPriorityCard extends StatelessWidget {
                       onTap: onOpenPantry,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppConstants.spaceSm + 4),
                 ],
               ],
             ),

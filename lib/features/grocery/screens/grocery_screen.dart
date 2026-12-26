@@ -1,6 +1,8 @@
 // Owner: Gilbert | FR-14, FR-15, FR-16, FR-17
+
 import 'package:budget_bites/core/constants/app_constants.dart';
 import 'package:budget_bites/core/utils/formatters.dart';
+import 'package:budget_bites/core/utils/quantity_rules.dart';
 import 'package:budget_bites/features/grocery/models/grocery_item.dart';
 import 'package:budget_bites/features/grocery/widgets/grocery_item_tile.dart';
 import 'package:budget_bites/features/pantry/screens/pantry_screen.dart';
@@ -173,105 +175,271 @@ class _GroceryScreenState extends State<GroceryScreen> {
     final name = TextEditingController();
     final price = TextEditingController();
     final quantity = TextEditingController(text: '1');
-    final unit = TextEditingController(text: 'pcs');
     final form = GlobalKey<FormState>();
+
+    var selectedUnit = 'pcs';
+
+    bool isWholeEgg(String value) {
+      final normalized = value.trim().toLowerCase().replaceAll(
+        RegExp(r'\s+'),
+        ' ',
+      );
+
+      return RegExp(
+        r'^telur(?:\s+(ayam|bebek|puyuh|itik|kampung|negeri|ras|asin|organik|omega|omega-3))*$',
+      ).hasMatch(normalized);
+    }
+
     try {
       final route = DialogRoute<GroceryItem>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          scrollable: true,
-          title: const Text('Tambah bahan'),
-          content: Form(
-            key: form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: name,
-                  maxLength: 50,
-                  decoration: const InputDecoration(labelText: 'Nama bahan'),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Masukkan nama bahan'
-                      : null,
-                ),
-                const SizedBox(height: AppConstants.spaceSm),
-                Row(
+        builder: (ctx) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            final theme = Theme.of(dialogContext);
+            final c = theme.colorScheme;
+
+            final requiresWholeEgg = isWholeEgg(name.text);
+
+            final effectiveUnit = requiresWholeEgg ? 'butir' : selectedUnit;
+
+            final allowsDecimal = QuantityRules.allowsDecimal(effectiveUnit);
+
+            return AlertDialog(
+              scrollable: true,
+              title: const Text('Tambah bahan'),
+              content: Form(
+                key: form,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: quantity,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(labelText: 'Jumlah'),
-                        validator: (v) {
-                          final amount = double.tryParse(
-                            (v ?? '').replaceAll(',', '.'),
-                          );
-                          return amount == null ||
-                                  !amount.isFinite ||
-                                  amount <= 0
-                              ? 'Jumlah tidak valid'
-                              : null;
-                        },
+                 
+                    TextFormField(
+                      controller: name,
+                      maxLength: 50,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Nama bahan',
+                        hintText: 'Contoh: Telur ayam',
                       ),
+                      onChanged: (value) {
+                        setDialogState(() {
+                          if (isWholeEgg(value)) {
+                            selectedUnit = 'butir';
+                          }
+                        });
+                      },
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Masukkan nama bahan';
+                        }
+
+                        return null;
+                      },
                     ),
-                    const SizedBox(width: AppConstants.spaceSm),
-                    Expanded(
-                      child: TextFormField(
-                        controller: unit,
-                        decoration: const InputDecoration(labelText: 'Satuan'),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Isi satuan' : null,
+
+                    const SizedBox(height: AppConstants.spaceSm),
+
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: quantity,
+
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
+
+                            keyboardType: TextInputType.numberWithOptions(
+                              decimal: allowsDecimal,
+                            ),
+
+                            inputFormatters: [
+                              QuantityRules.formatter(effectiveUnit),
+                            ],
+
+                            decoration: InputDecoration(
+                              labelText: 'Jumlah',
+                              hintText: allowsDecimal ? '0,5' : '1',
+                              errorMaxLines: 3,
+                            ),
+
+                            validator: (value) {
+                              final raw = value?.trim() ?? '';
+
+                              if (raw.isEmpty) {
+                                return 'Isi jumlah';
+                              }
+
+                              final pattern = QuantityRules.isFractional(effectiveUnit)
+                                  ? RegExp(r'^\d+([.,][05])?$')
+                                  : QuantityRules.isMetric(effectiveUnit)
+                                      ? RegExp(r'^\d+([.,]\d{1,3})?$')
+                                      : RegExp(r'^\d+$');
+
+                              final amount = QuantityRules.parse(raw);
+
+                              if (!pattern.hasMatch(raw) ||
+                                  !QuantityRules.isValid(effectiveUnit, amount)) {
+                                return QuantityRules.hint(effectiveUnit);
+                              }
+
+                              return null;
+                            },
+                          ),
+                        ),
+
+                        const SizedBox(width: AppConstants.spaceSm),
+
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            key: ValueKey(effectiveUnit),
+
+                            initialValue: effectiveUnit,
+                            isExpanded: true,
+
+                            decoration: InputDecoration(
+                              labelText: 'Satuan',
+                              suffixIcon: requiresWholeEgg
+                                  ? const Icon(Icons.lock_outline, size: 16)
+                                  : null,
+                            ),
+
+                            items: QuantityRules.selectableUnits
+                                .map(
+                                  (unit) => DropdownMenuItem<String>(
+                                    value: unit,
+                                    child: Text(unit),
+                                  ),
+                                )
+                                .toList(),
+
+                            onChanged: requiresWholeEgg
+                                ? null
+                                : (value) {
+                                    if (value == null) return;
+
+                                    setDialogState(() {
+                                      selectedUnit = value;
+                                    });
+                                    
+                                    form.currentState?.validate();
+                                  },
+
+                            validator: (value) {
+                              if (value == null ||
+                                  !QuantityRules.selectableUnits.contains(
+                                    value,
+                                  )) {
+                                return 'Pilih satuan';
+                              }
+
+                              return null;
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppConstants.spaceSm),
+
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          allowsDecimal
+                              ? Icons.scale_outlined
+                              : Icons.info_outline_rounded,
+                          size: 16,
+                          color: c.onSurfaceVariant,
+                        ),
+
+                        const SizedBox(width: AppConstants.spaceXs),
+
+                        Expanded(
+                          child: Text(
+                            QuantityRules.hint(effectiveUnit),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: c.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppConstants.spaceMd),
+
+                    TextFormField(
+                      controller: price,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Total harga (Rp)',
+                        hintText: 'Contoh: 15000',
                       ),
+                      validator: (value) {
+                        final amount = int.tryParse(value ?? '');
+
+                        if (amount == null || amount <= 0) {
+                          return 'Masukkan harga yang valid';
+                        }
+
+                        return null;
+                      },
                     ),
                   ],
                 ),
-                const SizedBox(height: 15),
-                TextFormField(
-                  controller: price,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Total harga (Rp)',
-                  ),
-                  validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
-                      ? 'Masukkan harga yang valid'
-                      : null,
+              ),
+
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Batal'),
+                ),
+
+                FilledButton(
+                  onPressed: () {
+                    if (!(form.currentState?.validate() ?? false)) {
+                      return;
+                    }
+
+                    final amount = QuantityRules.parse(quantity.text);
+
+                    final finalUnit = isWholeEgg(name.text)
+                        ? 'butir'
+                        : selectedUnit;
+
+                    if (amount == null ||
+                        !QuantityRules.isValid(finalUnit, amount)) {
+                      return;
+                    }
+
+                    Navigator.pop(
+                      ctx,
+                      GroceryItem(
+                        id: 'g_${DateTime.now().microsecondsSinceEpoch}',
+                        name: name.text.trim().replaceAll(RegExp(r'\s+'), ' '),
+                        quantity: amount,
+                        unit: finalUnit,
+                        price: int.parse(price.text),
+                      ),
+                    );
+                  },
+                  child: const Text('Tambah'),
                 ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (form.currentState!.validate()) {
-                  Navigator.pop(
-                    ctx,
-                    GroceryItem(
-                      id: 'g_${DateTime.now().microsecondsSinceEpoch}',
-                      name: name.text.trim().replaceAll(RegExp(r'\s+'), ' '),
-                      quantity: double.parse(
-                        quantity.text.replaceAll(',', '.'),
-                      ),
-                      unit: unit.text.trim(),
-                      price: int.parse(price.text),
-                    ),
-                  );
-                }
-              },
-              child: const Text('Tambah'),
-            ),
-          ],
+            );
+          },
         ),
       );
+
       final item = await Navigator.of(context, rootNavigator: true).push(route);
+
       await route.completed;
+
       if (mounted && item != null) {
         widget.onAddItem?.call(item);
+
         setState(() {
           _cartOnly = false;
           _query = '';
@@ -282,7 +450,6 @@ class _GroceryScreenState extends State<GroceryScreen> {
       name.dispose();
       price.dispose();
       quantity.dispose();
-      unit.dispose();
     }
   }
 
@@ -335,7 +502,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppConstants.spaceSm + 4),
           LinearProgressIndicator(
             value: progress,
             minHeight: 6,
@@ -394,7 +561,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
               ],
             ),
             if (widget.onClearChecked != null) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: AppConstants.spaceSm + 2),
               FilledButton.icon(
                 onPressed: _canBuy ? _buy : null,
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
@@ -468,7 +635,7 @@ class _GroceryScreenState extends State<GroceryScreen> {
                             '${_products.length} bahan • ${_selected.length} dipilih',
                             style: t.textTheme.bodySmall,
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppConstants.spaceSm + 4),
                           TextField(
                             controller: _searchController,
                             style: t.textTheme.bodyMedium,

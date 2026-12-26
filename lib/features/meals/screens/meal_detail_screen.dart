@@ -326,13 +326,13 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
             MediaQuery.textScalerOf(context).scale(14) > 19) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [details, const SizedBox(height: 12), controls],
+            children: [details, const SizedBox(height: AppConstants.spaceSm + 4), controls],
           );
         }
         return Row(
           children: [
             Expanded(child: details),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppConstants.spaceSm + 4),
             controls,
           ],
         );
@@ -395,7 +395,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 20),
+      const SizedBox(height: AppConstants.spaceMd + 4),
       if (_recipeTab == 0) _ingredients() else _instructions(),
     ],
   );
@@ -451,7 +451,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         '${meal.ingredients.length} bahan',
         style: theme.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: AppConstants.spaceSm + 4),
       if (meal.ingredients.isEmpty) const Text('Bahan resep belum tersedia'),
       for (final item in meal.ingredients)
         Padding(
@@ -465,7 +465,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
             child: Row(
               children: [
                 _tileIcon(Icons.shopping_basket_outlined),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppConstants.spaceSm + 4),
                 Expanded(
                   child: Text(
                     item,
@@ -546,7 +546,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppConstants.spaceSm + 2),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 5),
@@ -576,7 +576,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Beli siap makan', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppConstants.spaceXs + 2),
         const Text('Tidak ada daftar bahan dan resep pada makanan siap saji'),
       ],
     ),

@@ -261,7 +261,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: AppConstants.spaceXs + 1),
                 Text(
                   'Sesuaikan SmartBites dengan '
                   'kebutuhan dan gaya hidupmu',
@@ -294,7 +294,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           subtitle: 'Atur anggaran makan selama 7 hari',
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: AppConstants.spaceMd + 2),
 
         Text(
           'Jumlah anggaran',
@@ -357,7 +357,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: AppConstants.spaceSm + 4),
 
         Row(
           children: [
@@ -415,7 +415,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           subtitle: 'Sesuaikan kebutuhan hidrasi',
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: AppConstants.spaceMd + 2),
 
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -427,7 +427,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            const SizedBox(width: 5),
+            const SizedBox(width: AppConstants.spaceXs + 1),
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
@@ -448,7 +448,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
 
-        const SizedBox(height: 6),
+        const SizedBox(height: AppConstants.spaceXs + 2),
 
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
@@ -505,7 +505,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: AppConstants.spaceSm + 4),
 
         Text(
           'Catatan: setara sekitar $waterGlasses gelas '
@@ -615,7 +615,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onTap: widget.onUpdateProfile == null ? null : _editMealPreferences,
         ),
 
-        const SizedBox(height: 14),
+        const SizedBox(height: AppConstants.spaceSm + 6),
 
         Container(
           padding: const EdgeInsets.all(14),
@@ -629,14 +629,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: 'Pilihan makanan',
                 value: prefs.diet?.label ?? 'Bebas',
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppConstants.spaceSm + 4),
               _SummaryRow(
                 label: 'Anggaran per porsi',
                 value: prefs.maxPrice == null
                     ? 'Tanpa batas'
                     : formatRupiah(prefs.maxPrice!),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppConstants.spaceSm + 4),
               _SummaryRow(
                 label: 'Waktu masak',
                 value: prefs.maxCookMinutes == null
@@ -762,7 +762,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   _buildProfileHeader(),
 
-                  const SizedBox(height: 26),
+                  const SizedBox(height: AppConstants.spaceLg + 2),
 
                   if (isCompact) ...[
                     budgetSection,
@@ -788,7 +788,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 20),
+                        const SizedBox(width: AppConstants.spaceMd + 4),
                         Expanded(child: foodSection),
                       ],
                     ),
@@ -928,7 +928,7 @@ class _SettingHeading extends StatelessWidget {
     return Row(
       children: [
         _SettingsIcon(icon: icon, color: iconColor, background: iconBackground),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppConstants.spaceSm + 4),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -999,7 +999,7 @@ class _SettingsTile extends StatelessWidget {
                 background: iconBackground,
               ),
 
-              const SizedBox(width: 12),
+              const SizedBox(width: AppConstants.spaceSm + 4),
 
               Expanded(
                 child: Column(
@@ -1065,7 +1065,7 @@ class _SummaryRow extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppConstants.spaceSm + 4),
         Flexible(
           child: Text(
             value,

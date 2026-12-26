@@ -801,8 +801,8 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
             label: const Text('Target & batas'),
           ),
         ),
-        const SizedBox(height: 12),
-        if (due != null) ...[_mealReminder(due), const SizedBox(height: 12)],
+        const SizedBox(height: AppConstants.spaceSm + 4),
+        if (due != null) ...[_mealReminder(due), const SizedBox(height: AppConstants.spaceSm + 4)],
         NutritionSummary(
           entries: eaten,
           meals: widget.meals,
@@ -873,7 +873,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
               ),
             ),
 
-            const SizedBox(width: 12),
+            const SizedBox(width: AppConstants.spaceSm + 4),
 
             Expanded(
               child: Column(
@@ -957,7 +957,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
         padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 32),
         children: [
           _navigation(),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppConstants.spaceSm + 4),
           if (_section == 0)
             _header(context)
           else
@@ -989,14 +989,14 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
               daySpacing: compact ? AppConstants.spaceXs : AppConstants.spaceSm,
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: AppConstants.spaceSm + 4),
           if (widget.onScanMeal != null && _section != 0) ...[
             OutlinedButton.icon(
               onPressed: widget.onScanMeal,
               icon: const Icon(Icons.document_scanner_outlined),
               label: const Text('Pindai makanan'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppConstants.spaceSm + 4),
           ],
           if (_section == 0) _calendar(),
           if (_section == 1) ...[_nutrition()],

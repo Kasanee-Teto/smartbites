@@ -375,7 +375,7 @@ class _MealCatalogState extends State<MealCatalog> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppConstants.spaceSm + 4),
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -426,10 +426,10 @@ class _MealCatalogState extends State<MealCatalog> {
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppConstants.spaceMd + 4),
         if (!filtered && results.length > 3) ...[
           _heading('Pilihan untukmu'),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppConstants.spaceSm + 4),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: IntrinsicHeight(
@@ -437,7 +437,7 @@ class _MealCatalogState extends State<MealCatalog> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final meal in results.take(6)) ...[
-                    if (meal != results.first) const SizedBox(width: 12),
+                    if (meal != results.first) const SizedBox(width: AppConstants.spaceSm + 4),
                     _featured(meal),
                   ],
                 ],
