@@ -356,8 +356,9 @@ const _ingredientNutrition = <String, ScanNutrition>{
 
 String scanIngredientCategory(String name) {
   final value = name.toLowerCase();
-  if (RegExp('ayam|ikan|udang|kerang|kepiting|daging|telur|tahu|tempe|paru')
-      .hasMatch(value)) {
+  if (RegExp(
+    r'\b(ayam|ikan|udang|kerang|kepiting|daging|telur|tahu|tempe|paru)\b',
+  ).hasMatch(value)) {
     return 'Protein';
   }
   if (RegExp('beras|nasi|mie|tepung|oatmeal|lontong').hasMatch(value)) {
@@ -376,20 +377,23 @@ String scanIngredientCategory(String name) {
   return 'Lainnya';
 }
 
-int _checkDays(GroceryItem item) {
-  final name = item.name.toLowerCase();
-  if (RegExp('ayam|ikan|udang|kerang|kepiting|daging|paru').hasMatch(name) &&
-      !name.contains('telur')) {
+int suggestedExpiryDaysForIngredient(String name) {
+  final lower = name.toLowerCase();
+  if (RegExp(r'\b(ayam|ikan|udang|kerang|kepiting|daging|paru)\b')
+          .hasMatch(lower) &&
+      !lower.contains('telur')) {
     return 1;
   }
-  if (name.contains('nasi') || name.contains('kaldu')) return 3;
-  if (scanIngredientCategory(item.name) == 'Sayuran' ||
-      name.contains('tahu') ||
-      name.contains('tempe')) {
+  if (lower.contains('nasi') || lower.contains('kaldu')) return 3;
+  if (scanIngredientCategory(name) == 'Sayuran' ||
+      lower.contains('tahu') ||
+      lower.contains('tempe')) {
     return 2;
   }
   return 7;
 }
+
+int _checkDays(GroceryItem item) => suggestedExpiryDaysForIngredient(item.name);
 
 List<ScanCandidate> ingredientScanCandidates(List<GroceryItem> groceries) => [
   for (final item in groceries)

@@ -39,6 +39,7 @@ class HomeScreen extends StatelessWidget {
     this.totalWeeklyBudget = AppConstants.defaultWeeklyBudget,
     this.currentSpent = 0,
     this.weeklyExternalSpend = 0,
+    this.weeklyGrocerySpend = 0,
     this.remainingDays = 3,
     this.todayWaterMl = 0,
     this.todayWasteCount = 0,
@@ -81,6 +82,7 @@ class HomeScreen extends StatelessWidget {
   final int totalWeeklyBudget;
   final int currentSpent;
   final int weeklyExternalSpend;
+  final int weeklyGrocerySpend;
   final int remainingDays;
   final int todayWaterMl;
   final int todayWasteCount;
@@ -147,6 +149,7 @@ class HomeScreen extends StatelessWidget {
               budget: totalWeeklyBudget,
               remainingDays: remainingDays,
               externalSpend: weeklyExternalSpend,
+              grocerySpend: weeklyGrocerySpend,
               onTap: onOpenInsight,
             );
 
@@ -414,7 +417,11 @@ class HomeScreen extends StatelessWidget {
         if (stackVertically) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [waterCard, const SizedBox(height: AppConstants.spaceSm + 4), wasteCard],
+            children: [
+              waterCard,
+              const SizedBox(height: AppConstants.spaceSm + 4),
+              wasteCard,
+            ],
           );
         }
         return IntrinsicHeight(

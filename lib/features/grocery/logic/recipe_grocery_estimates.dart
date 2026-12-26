@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:budget_bites/features/grocery/models/grocery_item.dart';
 
 const _catalogNames = {
@@ -113,7 +115,7 @@ GroceryItem estimateRecipeGrocery(
             estimatedPrice != null &&
             estimatedPrice.isFinite &&
             estimatedPrice > 0
-        ? estimatedPrice.round().clamp(1, 1 << 62)
+        ? math.max(1, estimatedPrice.round())
         : ingredient.price,
   );
 }

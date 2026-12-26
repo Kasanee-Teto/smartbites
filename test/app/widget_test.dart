@@ -366,6 +366,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final manualToggle = find.text('Catat makanan di luar pantry');
+      await tester.ensureVisible(manualToggle);
+      await tester.tap(manualToggle);
+      await tester.pumpAndSettle();
       final nameField = find.widgetWithText(TextField, 'Nama makanan / bahan');
       await tester.ensureVisible(nameField);
       await tester.enterText(nameField, 'Nasi Putih');
@@ -501,15 +505,35 @@ void main() {
       await tester.tap(find.text('Beranda').last);
       await tester.pumpAndSettle();
       expect(tester.widget<BudgetCard>(find.byType(BudgetCard)).budget, 100000);
-      expect(find.text('Perlu Hemat'), findsOneWidget);
+      expect(
+        find.textContaining('Sisa uang makan: Rp 100.000', findRichText: true),
+        findsOneWidget,
+      );
 
       // Switch to Menu
       await tester.tap(find.text('Menu').last);
       await tester.pumpAndSettle();
       expect(find.text('dari Rp 100.000'), findsOneWidget);
 
+      // Switch to Belanja -> reflects updated weeklyBudget & available balance
+      await tester.tap(find.text('Belanja').last);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<GroceryScreen>(find.byType(GroceryScreen)).weeklyBudget,
+        100000,
+      );
+      expect(find.text('Rp 100.000'), findsOneWidget);
+
       // Undo restores Rp 300.000
       await tester.tap(find.text('Urungkan'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<GroceryScreen>(find.byType(GroceryScreen)).weeklyBudget,
+        300000,
+      );
+      expect(find.text('Rp 300.000'), findsOneWidget);
+
+      await tester.tap(find.text('Menu').last);
       await tester.pumpAndSettle();
       expect(find.text('dari Rp 300.000'), findsOneWidget);
 
@@ -520,7 +544,7 @@ void main() {
   );
 
   testWidgets(
-    'FR-10, FR-13: Deleting a planned meal updates totals on Meal Planner and Home, and Undo restores them',
+    'FR-10, FR-13: Deleting a planned meal updates Meal Planner estimate while Home tracks actual spending with Undo',
     (tester) async {
       tester.view.physicalSize = const Size(390 * 2.0, 844 * 2.0);
       tester.view.devicePixelRatio = 2.0;
@@ -535,20 +559,23 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final mealPlan = tester.widget<MealPlanScreen>(
-        find.byType(MealPlanScreen),
+      MealPlanScreen mealPlan() =>
+          tester.widget<MealPlanScreen>(find.byType(MealPlanScreen));
+      GroceryScreen groceries() => tester.widget<GroceryScreen>(
+        find.byType(GroceryScreen, skipOffstage: false),
       );
-      final initialCost = plannedCost(mealPlan.entries, {
-        for (final m in mealPlan.meals) m.id: m,
+      final initialPlan = mealPlan();
+      final initialCost = plannedCost(initialPlan.entries, {
+        for (final m in initialPlan.meals) m.id: m,
       });
       expect(find.text(formatRupiah(initialCost)), findsOneWidget);
 
-      final entryToDelete = mealPlan.entries.first;
-      final mealCatalog = {for (final m in mealPlan.meals) m.id: m};
+      final entryToDelete = initialPlan.entries.first;
+      final mealCatalog = {for (final m in initialPlan.meals) m.id: m};
       final deletedMealPrice =
           (mealCatalog[entryToDelete.mealId]?.price ?? 0) *
           entryToDelete.servings;
-      mealPlan.onDelete(entryToDelete.id);
+      initialPlan.onDelete(entryToDelete.id);
       await tester.pumpAndSettle();
 
       final reducedCost = initialCost - deletedMealPrice.round();
@@ -556,17 +583,38 @@ void main() {
 
       await tester.tap(find.text('Beranda').last);
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<BudgetCard>(find.byType(BudgetCard)).spent,
-        reducedCost,
-      );
+      expect(tester.widget<BudgetCard>(find.byType(BudgetCard)).spent, 0);
+      expect(groceries().spentThisWeek, 0);
 
       await tester.tap(find.text('Urungkan'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Menu').last);
+      await tester.pumpAndSettle();
+      expect(find.text(formatRupiah(initialCost)), findsOneWidget);
+
+      // Eating a bought meal counts as actual spending on both Home & Belanja
+      final buyMeal = mockBuyMeals.first;
+      final eatenBuyEntry = PlannedMeal(
+        id: 'buy_actual_spend_test',
+        mealId: buyMeal.id,
+        scheduledAt: calendarDay(DateTime.now()),
+        isEaten: true,
+      );
+      mealPlan().onSave(eatenBuyEntry);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Beranda').last);
+      await tester.pumpAndSettle();
       expect(
         tester.widget<BudgetCard>(find.byType(BudgetCard)).spent,
-        initialCost,
+        buyMeal.price,
       );
+      expect(groceries().spentThisWeek, buyMeal.price);
+
+      await tester.tap(find.text('Urungkan'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<BudgetCard>(find.byType(BudgetCard)).spent, 0);
+      expect(groceries().spentThisWeek, 0);
     },
   );
 

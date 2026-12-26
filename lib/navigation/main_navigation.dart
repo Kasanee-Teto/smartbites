@@ -16,6 +16,7 @@ import 'package:budget_bites/features/food_waste/screens/food_waste_screen.dart'
 import 'package:budget_bites/features/grocery/logic/recipe_grocery_estimates.dart';
 import 'package:budget_bites/features/grocery/models/grocery_item.dart';
 import 'package:budget_bites/features/grocery/screens/grocery_screen.dart';
+import 'package:budget_bites/features/grocery/widgets/grocery_expiry_sheet.dart';
 import 'package:budget_bites/features/home/screens/home_screen.dart';
 import 'package:budget_bites/features/home/widgets/quick_log_sheet.dart';
 import 'package:budget_bites/features/hydration/logic/hydration.dart';
@@ -27,7 +28,6 @@ import 'package:budget_bites/features/hydration/services/hydration_notifications
 import 'package:budget_bites/features/insights/logic/streak_logic.dart';
 import 'package:budget_bites/features/insights/models/daily_log.dart';
 import 'package:budget_bites/features/insights/screens/insight_screen.dart';
-import 'package:budget_bites/features/meals/logic/budget_status.dart';
 import 'package:budget_bites/features/meals/logic/meal_planning.dart';
 import 'package:budget_bites/features/meals/models/meal.dart';
 import 'package:budget_bites/features/meals/models/planned_meal.dart';
@@ -625,6 +625,32 @@ class _MainNavigationState extends State<MainNavigation>
     setState(() => _restockSuggestions = []);
   }
 
+  DateTime _defaultExpiryForGrocery(GroceryItem item) {
+    final today = calendarDay(_now());
+    final days = suggestedExpiryDaysForIngredient(item.name);
+    return DateTime(today.year, today.month, today.day + days);
+  }
+
+  Future<void> _handleConfirmGroceryCheckout(List<GroceryItem> checked) async {
+    if (checked.isEmpty) return;
+    final today = calendarDay(_now());
+    final selectedExpiries = await showGroceryExpirySheet(
+      context,
+      items: checked,
+      today: today,
+      initialExpiryFor: _defaultExpiryForGrocery,
+    );
+    if (!mounted || selectedExpiries == null) return;
+    _moveGroceriesToPantry([
+      for (final g in checked)
+        GroceryTransferInput(
+          item: g,
+          expiryDate: selectedExpiries[g.id] ?? _defaultExpiryForGrocery(g),
+          category: scanIngredientCategory(g.name),
+        ),
+    ]);
+  }
+
   /// Kontrak upgrade Belanja -> Pantry dengan `expiryDate` dan `category`.
   void _moveGroceriesToPantry(List<GroceryTransferInput> transfers) {
     if (transfers.isEmpty) return;
@@ -982,12 +1008,18 @@ class _MainNavigationState extends State<MainNavigation>
                   if (stock.quantity > remainingToDeduct) {
                     nextPantry.add(
                       stock.copyWith(
-                        quantity: stock.quantity - remainingToDeduct,
+                        quantity: double.parse(
+                          (stock.quantity - remainingToDeduct).toStringAsFixed(
+                            3,
+                          ),
+                        ),
                       ),
                     );
                     remainingToDeduct = 0;
                   } else {
-                    remainingToDeduct -= stock.quantity;
+                    remainingToDeduct = double.parse(
+                      (remainingToDeduct - stock.quantity).toStringAsFixed(3),
+                    );
                   }
                 } else {
                   nextPantry.add(stock);
@@ -2082,15 +2114,22 @@ class _MainNavigationState extends State<MainNavigation>
     final effectivePlanEntries = weekEntries.where(
       (e) => !replacedIds.contains(e.id),
     );
+    final mealMap = {for (final meal in _meals) meal.id: meal};
     final weeklyExternalSpend = weekExternalMeals.fold<int>(
       0,
       (sum, e) => sum + e.cost,
     );
-    final totalWeeklySpent =
-        weeklyTotal(effectivePlanEntries, _meals) + weeklyExternalSpend;
+    final weeklyGrocerySpend = _grocerySpending[dateOnly(monday)] ?? 0;
+    final weeklyEatenBuySpend = effectivePlanEntries
+        .where((e) => e.isEaten && mealMap[e.mealId]?.source == MealSource.buy)
+        .fold<int>(
+          0,
+          (sum, e) =>
+              sum + ((mealMap[e.mealId]?.price ?? 0) * e.servings).round(),
+        );
+    final actualWeeklySpent =
+        weeklyGrocerySpend + weeklyExternalSpend + weeklyEatenBuySpend;
     final remainingDays = 7 - today.weekday;
-
-    final mealMap = {for (final meal in _meals) meal.id: meal};
     final todayEntries = mealsOnDay(
       _plan,
       today,
@@ -2130,8 +2169,9 @@ class _MainNavigationState extends State<MainNavigation>
         onDismissRestockSuggestions: _dismissRestockSuggestions,
         today: today,
         totalWeeklyBudget: _profile.weeklyBudget,
-        currentSpent: totalWeeklySpent,
+        currentSpent: actualWeeklySpent,
         weeklyExternalSpend: weeklyExternalSpend,
+        weeklyGrocerySpend: weeklyGrocerySpend,
         remainingDays: remainingDays,
         todayWaterMl: todayWater,
         todayWasteCount: todayWasteCount,
@@ -2161,7 +2201,7 @@ class _MainNavigationState extends State<MainNavigation>
           MaterialPageRoute<void>(
             settings: const RouteSettings(name: AppRoutes.insight),
             builder: (navContext) => InsightScreen(
-              currentSpent: totalWeeklySpent,
+              currentSpent: actualWeeklySpent,
               weeklyBudget: _profile.weeklyBudget,
               onBack: () => Navigator.of(navContext).pop(),
             ),
@@ -2191,7 +2231,7 @@ class _MainNavigationState extends State<MainNavigation>
         items: _grocery,
         catalog: mockGroceryItems,
         weeklyBudget: _profile.weeklyBudget,
-        spentThisWeek: _grocerySpending[dateOnly(mondayOf(_now()))] ?? 0,
+        spentThisWeek: actualWeeklySpent,
         onUpdateItem: (updated) {
           final index = _grocery.indexWhere((item) => item.id == updated.id);
           if (index < 0) return;
@@ -2260,13 +2300,17 @@ class _MainNavigationState extends State<MainNavigation>
             },
           );
         },
+        onConfirmCheckout: _handleConfirmGroceryCheckout,
         onClearChecked: () {
           final checked = _grocery.where((g) => g.isChecked).toList();
           if (checked.isEmpty) return;
-          final defaultExpiry = _now().add(const Duration(days: 7));
           _moveGroceriesToPantry([
             for (final g in checked)
-              GroceryTransferInput(item: g, expiryDate: defaultExpiry),
+              GroceryTransferInput(
+                item: g,
+                expiryDate: _defaultExpiryForGrocery(g),
+                category: scanIngredientCategory(g.name),
+              ),
           ]);
         },
         pantryView: _buildPantryView(),
